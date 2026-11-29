@@ -18,8 +18,9 @@ class CommercialIntelligenceController extends Controller
             'cliente' => ['nullable', 'integer'],
             'producto' => ['nullable', 'string', 'max:160'],
             'prioridad' => ['nullable', 'in:ALTA,MEDIA,SEGUIMIENTO,ATENDIDO'],
-            'vista' => ['nullable', 'in:matriz,clientes,detalle'],
+            'vista' => ['nullable', 'in:matriz,clientes,detalle,productos,graficos'],
             'cliente_detalle' => ['nullable', 'integer'],
+            'categoria' => ['nullable', 'string', 'max:120'],
         ]);
 
         $desde = $validated['desde'] ?? null;
@@ -59,6 +60,7 @@ class CommercialIntelligenceController extends Controller
             ->selectRaw('SUM(od.cantidad_solicitada) AS solicitadas')
             ->selectRaw('SUM(od.cantidad_despachada) AS despachadas')
             ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0) - COALESCE(od.cantidad_despachada,0),0)) AS faltantes')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0) * COALESCE(od.precio_unitario,0)) AS venta_solicitada')
             ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0) * COALESCE(od.precio_unitario,0)) AS venta_despachada')
             ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0) * COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
             ->groupBy('tipo')->orderByDesc('faltantes')->get();
@@ -199,10 +201,72 @@ class CommercialIntelligenceController extends Controller
             }
         }
 
+
+        // Ranking comercial por producto: ordenado por valor total de venta solicitada.
+        $categoriasProducto = (clone $base)->whereNotNull('p.categoria')
+            ->whereRaw("TRIM(COALESCE(p.categoria, '')) <> ''")
+            ->select('p.categoria')->distinct()->orderBy('p.categoria')->pluck('p.categoria');
+
+        $productosRanking = (clone $base)
+            ->when(!empty($validated['categoria']), fn ($q) => $q->where('p.categoria', $validated['categoria']))
+            ->when(!empty($validated['producto']), function ($q) use ($validated) {
+                $term = trim($validated['producto']);
+                $q->where(function ($w) use ($term) {
+                    $w->where('p.nombre', 'ILIKE', '%'.$term.'%')
+                      ->orWhere('p.sku', 'ILIKE', '%'.$term.'%');
+                });
+            })
+            ->select('p.id as product_id', 'p.sku', 'p.nombre as producto', 'p.categoria')
+            ->selectRaw('COUNT(DISTINCT o.id) AS pedidos')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)) AS solicitadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)) AS despachadas')
+            ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)) AS faltantes')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)*COALESCE(od.precio_unitario,0)) AS venta_despachada')
+            ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
+            ->groupBy('p.id','p.sku','p.nombre','p.categoria')
+            ->orderByDesc('venta_solicitada')->orderBy('p.nombre')->get()
+            ->map(function ($r) {
+                $sol = (float) $r->solicitadas;
+                $des = (float) $r->despachadas;
+                $ventaSol = (float) $r->venta_solicitada;
+                $r->precio_unitario_promedio = $sol > 0 ? $ventaSol / $sol : 0;
+                $r->atencion = $sol > 0 ? ($des / $sol) * 100 : 0;
+                $r->perdida_comercial_pct = $ventaSol > 0 ? ((float) $r->valor_no_despachado / $ventaSol) * 100 : 0;
+                return $r;
+            })->values();
+
+        // Datos agregados para los gráficos de gestión.
+        $evolucionSemanal = (clone $base)
+            ->selectRaw("TO_CHAR(DATE_TRUNC('week', o.fecha_pedido), 'YYYY-MM-DD') AS semana")
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)*COALESCE(od.precio_unitario,0)) AS venta_despachada')
+            ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
+            ->groupByRaw("DATE_TRUNC('week', o.fecha_pedido)")
+            ->orderByRaw("DATE_TRUNC('week', o.fecha_pedido)")->get();
+
+        $ventasPorTipo = (clone $base)
+            ->selectRaw("COALESCE(NULLIF(UPPER(c.tipo_cliente), ''), 'SIN CLASIFICAR') AS tipo")
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)*COALESCE(od.precio_unitario,0)) AS venta_despachada')
+            ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
+            ->groupBy('tipo')->orderByDesc('venta_solicitada')->get();
+
+        $topProductosVenta = (clone $base)
+            ->select('p.id','p.nombre as producto','p.sku')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->groupBy('p.id','p.nombre','p.sku')->orderByDesc('venta_solicitada')->limit(10)->get();
+
+        $topProductosPerdida = (clone $base)
+            ->select('p.id','p.nombre as producto','p.sku')
+            ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
+            ->groupBy('p.id','p.nombre','p.sku')->orderByDesc('valor_no_despachado')->limit(10)->get();
+
         return view('commercial-intelligence.index', compact(
             'desde', 'hasta', 'validated', 'tipoCliente', 'vista', 'totales', 'solicitadas', 'despachadas', 'faltantes', 'atencion',
             'porTipo', 'topProductos', 'matrix', 'matrixClientes', 'clientes', 'productosFiltro', 'matrixTotales',
-            'resumenClientes', 'clienteDetalle', 'productosCliente'
+            'resumenClientes', 'clienteDetalle', 'productosCliente', 'productosRanking', 'categoriasProducto',
+            'evolucionSemanal', 'ventasPorTipo', 'topProductosVenta', 'topProductosPerdida'
         ));
     }
 
@@ -219,7 +283,7 @@ class CommercialIntelligenceController extends Controller
             'cliente_detalle' => ['nullable', 'integer'],
             'producto' => ['nullable', 'string', 'max:160'],
             'prioridad' => ['nullable', 'in:ALTA,MEDIA,SEGUIMIENTO,ATENDIDO'],
-            'vista' => ['nullable', 'in:matriz,clientes,detalle'],
+            'vista' => ['nullable', 'in:matriz,clientes,detalle,productos,graficos'],
         ]);
 
         $desde = $validated['desde'] ?? null;

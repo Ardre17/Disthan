@@ -16,8 +16,7 @@
 .ci-info-btn{width:19px;height:19px;border:1px solid #93c5fd;border-radius:50%;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:900;line-height:17px;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .ci-info-btn:hover,.ci-info-btn[aria-expanded=true]{background:#1d4ed8;color:#fff}
 .ci-info-panel{position:absolute;z-index:50;top:27px;left:0;width:min(340px,calc(100vw - 48px));white-space:normal;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;box-shadow:0 12px 28px rgba(15,23,42,.18);color:#334155;font-size:11px;font-weight:400;line-height:1.55;text-transform:none;letter-spacing:normal}
-.ci-info-panel strong{color:#1e3a5f}.ci-info-panel ul{padding-left:17px;margin:6px 0}.ci-info-panel li{margin:3px 0}.ci-info-panel p{margin:5px 0}
-
+.ci-info-panel ul{padding-left:17px;margin:6px 0}.ci-info-panel li{margin:3px 0}
 </style>
 
 @php
@@ -27,9 +26,12 @@
         'tipo_cliente' => $tipoCliente,
         'producto' => $validated['producto'] ?? '',
         'prioridad' => $validated['prioridad'] ?? '',
+        'categoria' => $validated['categoria'] ?? '',
     ], fn($v) => $v !== null && $v !== '');
     $matrixParams = array_merge($filterParams, ['vista' => 'matriz']);
     $clientParams = array_merge($filterParams, ['vista' => 'clientes']);
+    $productParams = array_merge($filterParams, ['vista' => 'productos']);
+    $chartParams = array_merge($filterParams, ['vista' => 'graficos']);
     $pdfParams = array_merge($filterParams, ['vista' => $vista]);
     if (!empty($validated['cliente'])) $pdfParams['cliente'] = $validated['cliente'];
     if (!empty($validated['cliente_detalle'])) $pdfParams['cliente_detalle'] = $validated['cliente_detalle'];
@@ -54,7 +56,7 @@
                 @endforeach
             </select>
         </div>
-        @if($vista === 'matriz')
+        @if(in_array($vista, ['matriz','productos'], true))
             <div class="ci-field product-field"><label for="ci-producto">Producto o SKU</label>
                 <input id="ci-producto" type="search" name="producto" list="ci-productos" placeholder="Escriba el nombre del producto..." value="{{ $validated['producto'] ?? '' }}" autocomplete="off">
                 <datalist id="ci-productos">
@@ -63,40 +65,102 @@
                     @endforeach
                 </datalist>
             </div>
-            <div class="ci-field"><label for="ci-prioridad">Prioridad</label>
-                <select id="ci-prioridad" name="prioridad">
-                    <option value="">Todas</option>
-                    @foreach(['ALTA'=>'Alta','MEDIA'=>'Media','SEGUIMIENTO'=>'Seguimiento','ATENDIDO'=>'Atendido'] as $valor=>$texto)
-                        <option value="{{ $valor }}" @selected(($validated['prioridad'] ?? '') === $valor)>{{ $texto }}</option>
-                    @endforeach
-                </select>
-            </div>
+            @if($vista === 'productos')
+                <div class="ci-field"><label for="ci-categoria">Categoría</label>
+                    <select id="ci-categoria" name="categoria">
+                        <option value="">Todas las categorías</option>
+                        @foreach($categoriasProducto as $categoria)
+                            <option value="{{ $categoria }}" @selected(($validated['categoria'] ?? '') === $categoria)>{{ $categoria }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @else
+                <div class="ci-field"><label for="ci-prioridad">Prioridad</label>
+                    <select id="ci-prioridad" name="prioridad">
+                        <option value="">Todas</option>
+                        @foreach(['ALTA'=>'Alta','MEDIA'=>'Media','SEGUIMIENTO'=>'Seguimiento','ATENDIDO'=>'Atendido'] as $valor=>$texto)
+                            <option value="{{ $valor }}" @selected(($validated['prioridad'] ?? '') === $valor)>{{ $texto }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            @endif
         @endif
         <button type="submit" class="ci-btn">Aplicar filtros</button>
         <a class="ci-btn light" href="{{ route('commercial-intelligence.index', ['vista'=>$vista]) }}">Limpiar</a>
-        <a class="ci-btn" style="background:#0f766e" href="{{ route('commercial-intelligence.pdf', $pdfParams) }}" target="_blank" rel="noopener">Descargar PDF</a>
+        @if(!in_array($vista, ['productos','graficos'], true))
+            <a class="ci-btn" style="background:#0f766e" href="{{ route('commercial-intelligence.pdf', $pdfParams) }}" target="_blank" rel="noopener">Descargar PDF</a>
+        @endif
     </form>
 
     <nav class="ci-tabs" aria-label="Secciones de Inteligencia Comercial">
         <a class="ci-tab {{ $vista === 'matriz' ? 'active' : '' }}" href="{{ route('commercial-intelligence.index', $matrixParams) }}">Matriz de prioridad</a>
         <a class="ci-tab {{ in_array($vista, ['clientes','detalle'], true) ? 'active' : '' }}" href="{{ route('commercial-intelligence.index', $clientParams) }}">Análisis por cliente</a>
+        <a class="ci-tab {{ $vista === 'productos' ? 'active' : '' }}" href="{{ route('commercial-intelligence.index', $productParams) }}">Análisis por producto</a>
+        <a class="ci-tab {{ $vista === 'graficos' ? 'active' : '' }}" href="{{ route('commercial-intelligence.index', $chartParams) }}">Gráficos</a>
     </nav>
 
-    @if($vista === 'matriz')
+
+    @if($vista === 'productos')
+        <article class="ci-card">
+            <h2>Ranking de productos por valor de venta solicitada <span class="ci-sub">{{ number_format($productosRanking->count()) }} productos · orden descendente</span></h2>
+            <p class="ci-foot" style="margin:0 0 10px">Identifica qué productos generan mayor valor de venta en DISTAN, sin ordenar por faltantes.</p>
+            <div class="ci-table-wrap"><table class="ci-table ci-table--detail">
+                <thead><tr><th>Posición</th><th>Producto</th><th>SKU</th><th>Categoría</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Valor de venta solicitada (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-num">% Pérdida comercial</th></tr></thead>
+                <tbody>
+                @forelse($productosRanking as $i=>$p)
+                    <tr><td><strong>{{ $i+1 }}</strong></td><td>{{ $p->producto }}</td><td><strong>{{ $p->sku }}</strong></td><td>{{ $p->categoria ?: 'Sin categoría' }}</td><td class="ci-num">{{ number_format($p->pedidos) }}</td><td class="ci-num">{{ number_format($p->solicitadas,0) }}</td><td class="ci-num">{{ number_format($p->despachadas,0) }}</td><td class="ci-num ci-money"><strong>S/ {{ number_format($p->venta_solicitada,2) }}</strong></td><td class="ci-num ci-money">S/ {{ number_format($p->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($p->valor_no_despachado,2) }}</td><td class="ci-num">{{ number_format($p->atencion,2) }}%</td><td class="ci-num">{{ number_format($p->perdida_comercial_pct,2) }}%</td></tr>
+                @empty<tr><td colspan="12" class="ci-empty">No hay productos para los filtros seleccionados.</td></tr>@endforelse
+                </tbody>
+            </table></div>
+            <p class="ci-foot"><strong>Fórmulas:</strong> venta solicitada = unidades solicitadas × precio unitario; venta despachada = unidades despachadas × precio unitario; valor no despachado = faltante por línea × precio unitario; cumplimiento = despachado / solicitado × 100; pérdida comercial = valor no despachado / venta solicitada × 100.</p>
+        </article>
+
+    @elseif($vista === 'graficos')
+        @php
+            $maxVentaSemanal = max(1, (float)($evolucionSemanal->max('venta_solicitada') ?? 0));
+            $maxTipoVenta = max(1, (float)($ventasPorTipo->max('venta_solicitada') ?? 0));
+            $maxTopVenta = max(1, (float)($topProductosVenta->max('venta_solicitada') ?? 0));
+            $maxTopPerdida = max(1, (float)($topProductosPerdida->max('valor_no_despachado') ?? 0));
+        @endphp
+        <section class="ci-grid">
+            <article class="ci-card"><h2>Evolución semanal de venta solicitada</h2><div class="ci-bars">
+                @forelse($evolucionSemanal as $r)
+                    <div class="ci-bar-row"><div><strong>{{ \Carbon\Carbon::parse($r->semana)->format('d/m/Y') }}</strong></div><div class="ci-bar-track"><div class="ci-bar-fill" style="width:{{ min(100,((float)$r->venta_solicitada/$maxVentaSemanal)*100) }}%"></div></div><strong class="ci-num">S/ {{ number_format($r->venta_solicitada,0) }}</strong></div>
+                @empty<div class="ci-empty">Sin datos para el período.</div>@endforelse
+            </div><p class="ci-foot">Suma semanal de unidades solicitadas × precio unitario, agrupada por fecha del pedido.</p></article>
+            <article class="ci-card"><h2>Valor de venta solicitada por tipo de cliente</h2><div class="ci-bars">
+                @forelse($ventasPorTipo as $r)
+                    <div class="ci-bar-row"><div><strong>{{ $r->tipo }}</strong></div><div class="ci-bar-track"><div class="ci-bar-fill" style="width:{{ min(100,((float)$r->venta_solicitada/$maxTipoVenta)*100) }}%"></div></div><strong class="ci-num">S/ {{ number_format($r->venta_solicitada,0) }}</strong></div>
+                @empty<div class="ci-empty">Sin datos para el período.</div>@endforelse
+            </div></article>
+        </section>
+        <section class="ci-grid">
+            <article class="ci-card"><h2>Top 10 productos por valor de venta solicitada</h2><div class="ci-bars">
+                @forelse($topProductosVenta as $r)
+                    <div class="ci-bar-row"><div title="{{ $r->producto }}"><strong>{{ $r->producto }}</strong><br><small>SKU: {{ $r->sku }}</small></div><div class="ci-bar-track"><div class="ci-bar-fill" style="width:{{ min(100,((float)$r->venta_solicitada/$maxTopVenta)*100) }}%"></div></div><strong class="ci-num">S/ {{ number_format($r->venta_solicitada,0) }}</strong></div>
+                @empty<div class="ci-empty">Sin datos.</div>@endforelse
+            </div></article>
+            <article class="ci-card"><h2>Top 10 productos por valor comercial no despachado</h2><div class="ci-bars">
+                @forelse($topProductosPerdida as $r)
+                    <div class="ci-bar-row"><div title="{{ $r->producto }}"><strong>{{ $r->producto }}</strong><br><small>SKU: {{ $r->sku }}</small></div><div class="ci-bar-track"><div class="ci-bar-fill" style="width:{{ min(100,((float)$r->valor_no_despachado/$maxTopPerdida)*100) }}%"></div></div><strong class="ci-num">S/ {{ number_format($r->valor_no_despachado,0) }}</strong></div>
+                @empty<div class="ci-empty">Sin datos.</div>@endforelse
+            </div></article>
+        </section>
+    @elseif($vista === 'matriz')
         @if(empty($validated['cliente']))
             <article class="ci-card">
-                <h2>Clientes · Matriz de prioridad <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre matriz de prioridad" aria-expanded="false" aria-controls="ci-info-matrix" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-matrix" role="note" hidden><strong>Metodología de prioridad</strong><ul><li><b>Faltante:</b> suma por línea de MAX(solicitado − despachado, 0).</li><li><b>V:</b> faltante del producto / máximo faltante entre los productos del cliente × 100.</li><li><b>B:</b> 100 − cumplimiento de despacho.</li><li><b>F:</b> pedidos del producto / máximo de pedidos entre los productos del cliente × 100.</li><li><b>Índice:</b> 0.40 × V + 0.35 × B + 0.25 × F.</li></ul><p>ALTA ≥ 70; MEDIA ≥ 45 y menor de 70; SEGUIMIENTO menor de 45. Sin faltantes = ATENDIDO. El cálculo es por línea y no compensa excedentes entre SKU.</p></span></span> <span class="ci-sub">{{ number_format($matrixClientes->count()) }} clientes · {{ number_format($matrixTotales['filas']) }} combinaciones producto/cliente</span></h2>
+                <h2>Clientes · Matriz de prioridad <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre matriz de prioridad" aria-expanded="false" aria-controls="ci-info-matrix" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-matrix" role="note" hidden><b>Índice:</b> 0.40 × V + 0.35 × B + 0.25 × F. V compara el faltante del producto con el máximo faltante del cliente; B es 100 menos el cumplimiento de despacho; F compara los pedidos del producto con el máximo del cliente. Faltantes calculados por línea con MAX(solicitado − despachado, 0).</span></span> <span class="ci-sub">{{ number_format($matrixClientes->count()) }} clientes · {{ number_format($matrixTotales['filas']) }} combinaciones producto/cliente</span></h2>
                 <div class="ci-legend"><span><i class="ci-dot" style="background:#ef4444"></i>ALTA: ≥ 70</span><span><i class="ci-dot" style="background:#f59e0b"></i>MEDIA: 45–69.99</span><span><i class="ci-dot" style="background:#3b82f6"></i>SEGUIMIENTO: menor de 45</span><span><i class="ci-dot" style="background:#16a34a"></i>ATENDIDO: sin faltante</span></div>
                 <p class="ci-foot" style="margin:8px 0 10px">Se muestra un solo registro por cliente. Seleccione «Ver productos» para consultar sus productos y prioridades.</p>
                 <div class="ci-table-wrap"><table class="ci-table ci-table--summary">
-                    <thead><tr><th>Cliente</th><th class="ci-num">Productos</th><th class="ci-num">Solicitado</th><th class="ci-num">Despachado</th><th class="ci-num">Faltante</th><th class="ci-num">Precio prom. (S/)</th><th class="ci-num">Venta despachada (S/)</th><th class="ci-num">Valor no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th>Prioridad</th><th class="ci-num">Índice máx.</th><th class="ci-action-cell">Detalle</th></tr></thead>
+                    <thead><tr><th>Cliente</th><th class="ci-num">Productos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th><th class="ci-num">Precio unitario promedio (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th>Prioridad</th><th class="ci-num">Índice máximo de prioridad</th><th class="ci-action-cell">Detalle</th></tr></thead>
                     <tbody>
                     @forelse($matrixClientes as $r)
                         @php $cls = $priorityClass[$r->prioridad] ?? 'p-atendido'; @endphp
                         <tr>
                             <td><strong>{{ $r->cliente }}</strong></td><td class="ci-num">{{ number_format($r->productos) }}</td>
                             <td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td>
-                            <td class="ci-num"><strong>{{ number_format($r->faltantes,0) }}</strong></td><td class="ci-num">S/ {{ number_format($r->precio_unitario_promedio,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num"><strong>{{ number_format((float)$r->solicitadas > 0 ? ((float)$r->despachadas / (float)$r->solicitadas) * 100 : 0, 2) }}%</strong></td><td><span class="ci-pill {{ $cls }}">{{ $r->prioridad }}</span></td>
+                            <td class="ci-num"><strong>{{ number_format($r->faltantes,0) }}</strong></td><td class="ci-num">S/ {{ number_format($r->precio_unitario_promedio,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_solicitada,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num"><strong>{{ number_format((float)$r->solicitadas > 0 ? ((float)$r->despachadas / (float)$r->solicitadas) * 100 : 0, 2) }}%</strong></td><td><span class="ci-pill {{ $cls }}">{{ $r->prioridad }}</span></td>
                             <td class="ci-num">{{ number_format($r->indice,2) }}</td>
                             <td class="ci-action-cell"><a class="ci-link" href="{{ route('commercial-intelligence.index', array_merge($filterParams, ['vista'=>'matriz','cliente'=>$r->client_id])) }}">Ver productos →</a></td>
                         </tr>
@@ -112,6 +176,7 @@
                             <th class="ci-num">{{ number_format($sumSol,0) }}</th><th class="ci-num">{{ number_format($matrixClientes->sum('despachadas'),0) }}</th>
                             <th class="ci-num">{{ number_format($matrixClientes->sum('faltantes'),0) }}</th>
                             <th class="ci-num">S/ {{ number_format($sumSol > 0 ? $sumVentaSol/$sumSol : 0,2) }}</th>
+                            <th class="ci-num ci-money">S/ {{ number_format($sumVentaSol,2) }}</th>
                             <th class="ci-num ci-money">S/ {{ number_format($matrixClientes->sum('venta_despachada'),2) }}</th>
                             <th class="ci-num ci-money-loss">S/ {{ number_format($matrixClientes->sum('valor_no_despachado'),2) }}</th>
                             <th class="ci-num">{{ number_format((float)$matrixClientes->sum('solicitadas') > 0 ? ((float)$matrixClientes->sum('despachadas') / (float)$matrixClientes->sum('solicitadas')) * 100 : 0, 2) }}%</th>
@@ -125,12 +190,12 @@
             @php $clienteSeleccionado = $clientes->firstWhere('id', (int)$validated['cliente']); @endphp
             <article class="ci-card">
                 <a class="ci-back" href="{{ route('commercial-intelligence.index', $matrixParams) }}">← Volver a todos los clientes</a>
-                <div class="ci-detail-head"><h2>Productos y prioridad · {{ $clienteSeleccionado->nombre ?? 'Cliente seleccionado' }} <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre detalle por producto" aria-expanded="false" aria-controls="ci-info-detail" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-detail" role="note" hidden><strong>Fórmulas por producto</strong><ul><li>Pedidos: cantidad de pedidos distintos.</li><li>Solicitado y despachado: suma de unidades de las líneas.</li><li>Faltante: suma de MAX(solicitado − despachado, 0) por línea.</li><li>Precio promedio: venta solicitada / unidades solicitadas.</li><li>Venta despachada: suma de despachado × precio unitario.</li><li>Valor no despachado: suma de faltante × precio unitario por línea.</li><li>Cumplimiento: despachado / solicitado × 100.</li></ul><p>Si no hay unidades solicitadas, el porcentaje es 0%.</p></span></span> <span class="ci-sub">{{ number_format($matrix->count()) }} productos</span></h2></div>
+                <div class="ci-detail-head"><h2>Productos y prioridad · {{ $clienteSeleccionado->nombre ?? 'Cliente seleccionado' }} <span class="ci-sub">{{ number_format($matrix->count()) }} productos</span></h2></div>
                 <div class="ci-legend"><span><i class="ci-dot" style="background:#ef4444"></i>ALTA: ≥ 70</span><span><i class="ci-dot" style="background:#f59e0b"></i>MEDIA: 45–69.99</span><span><i class="ci-dot" style="background:#3b82f6"></i>SEGUIMIENTO: menor de 45</span><span><i class="ci-dot" style="background:#16a34a"></i>ATENDIDO: sin faltante</span></div>
-                <div class="ci-table-wrap"><table class="ci-table ci-table--detail"><thead><tr><th>Prioridad</th><th>Producto</th><th>SKU</th><th class="ci-num">Pedidos</th><th class="ci-num">Solicitado</th><th class="ci-num">Despachado</th><th class="ci-num">Faltante</th><th class="ci-num">Precio prom. (S/)</th><th class="ci-num">Venta despachada (S/)</th><th class="ci-num">Valor no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-num">Índice</th></tr></thead><tbody>
+                <div class="ci-table-wrap"><table class="ci-table ci-table--detail"><thead><tr><th>Prioridad</th><th>Producto</th><th>SKU</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th><th class="ci-num">Precio unitario promedio (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-num">Índice de prioridad</th></tr></thead><tbody>
                     @forelse($matrix as $r)
                         @php $cls = $priorityClass[$r->prioridad] ?? 'p-atendido'; @endphp
-                        <tr><td><span class="ci-pill {{ $cls }}">{{ $r->prioridad }}</span></td><td>{{ $r->producto }}</td><td><strong>{{ $r->sku }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num"><strong>{{ number_format($r->faltantes,0) }}</strong></td><td class="ci-num">S/ {{ number_format($r->precio_unitario_promedio,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num" title="Unidades despachadas / unidades solicitadas × 100">{{ number_format($r->atencion,2) }}%</td><td class="ci-num">{{ number_format($r->indice,2) }}</td></tr>
+                        <tr><td><span class="ci-pill {{ $cls }}">{{ $r->prioridad }}</span></td><td>{{ $r->producto }}</td><td><strong>{{ $r->sku }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num"><strong>{{ number_format($r->faltantes,0) }}</strong></td><td class="ci-num">S/ {{ number_format($r->precio_unitario_promedio,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_solicitada,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num" title="Unidades despachadas / unidades solicitadas × 100">{{ number_format($r->atencion,2) }}%</td><td class="ci-num">{{ number_format($r->indice,2) }}</td></tr>
                     @empty<tr><td colspan="12" class="ci-empty">No hay productos que coincidan con los filtros.</td></tr>@endforelse
                 </tbody>
                 @if($matrix->isNotEmpty())
@@ -139,6 +204,7 @@
                         <th colspan="4">TOTAL</th><th class="ci-num">{{ number_format($sumSolDet,0) }}</th>
                         <th class="ci-num">{{ number_format($matrix->sum('despachadas'),0) }}</th><th class="ci-num">{{ number_format($matrix->sum('faltantes'),0) }}</th>
                         <th class="ci-num">S/ {{ number_format($sumSolDet>0?$sumVentaSolDet/$sumSolDet:0,2) }}</th>
+                        <th class="ci-num ci-money">S/ {{ number_format($sumVentaSolDet,2) }}</th>
                         <th class="ci-num ci-money">S/ {{ number_format($matrix->sum('venta_despachada'),2) }}</th>
                         <th class="ci-num ci-money-loss">S/ {{ number_format($matrix->sum('valor_no_despachado'),2) }}</th><th colspan="2"></th>
                     </tr></tfoot>
@@ -148,14 +214,14 @@
         @endif
 
         <section class="ci-grid">
-            <article class="ci-card"><h2>Demanda y atención por segmento <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre demanda por segmento" aria-expanded="false" aria-controls="ci-info-segment" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-segment" role="note" hidden><strong>Cálculos por tipo de cliente</strong><ul><li>Pedidos: conteo de pedidos distintos.</li><li>Unidades solicitadas, despachadas y faltantes: sumas de las líneas.</li><li>Venta despachada: suma de despachado × precio unitario.</li><li>Valor no despachado: suma de MAX(solicitado − despachado, 0) × precio unitario.</li><li>Cumplimiento: total despachado / total solicitado × 100.</li></ul></span></span></h2>
-                <div class="ci-table-wrap"><table class="ci-table"><thead><tr><th>Segmento</th><th class="ci-num">Pedidos</th><th class="ci-num">Solicitadas</th><th class="ci-num">Despachadas</th><th class="ci-num">Faltantes</th><th class="ci-num">Venta despachada (S/)</th><th class="ci-num">Valor no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th></tr></thead><tbody>
+            <article class="ci-card"><h2>Demanda y atención por segmento <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre demanda por segmento" aria-expanded="false" aria-controls="ci-info-segment" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-segment" role="note" hidden>Pedidos distintos y sumas de unidades por tipo de cliente. Venta despachada = despachado × precio unitario. Valor no despachado = MAX(solicitado − despachado, 0) × precio unitario por línea. Cumplimiento = unidades despachadas / solicitadas × 100.</span></span></h2>
+                <div class="ci-table-wrap"><table class="ci-table"><thead><tr><th>Segmento</th><th class="ci-num">Pedidos</th><th class="ci-num">Solicitadas</th><th class="ci-num">Despachadas</th><th class="ci-num">Faltantes</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th></tr></thead><tbody>
                 @forelse($porTipo as $r) @php $pct = (float)$r->solicitadas > 0 ? ((float)$r->despachadas/(float)$r->solicitadas)*100 : 0; @endphp
-                    <tr><td><strong>{{ $r->tipo }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num">{{ number_format($r->faltantes,0) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num">{{ number_format($pct,2) }}%</td></tr>
+                    <tr><td><strong>{{ $r->tipo }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num">{{ number_format($r->faltantes,0) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->solicitadas * 0 + ($r->venta_solicitada ?? 0),2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num">{{ number_format($pct,2) }}%</td></tr>
                 @empty<tr><td colspan="8" class="ci-empty">No hay información para el período seleccionado.</td></tr>@endforelse
                 </tbody></table></div>
             </article>
-            <article class="ci-card"><h2>Top productos con faltantes <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre top de productos con faltantes" aria-expanded="false" aria-controls="ci-info-missing" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-missing" role="note" hidden><strong>Cómo se ordena</strong><p>Los productos se agrupan y ordenan de mayor a menor por unidades faltantes. Faltante = suma de MAX(solicitado − despachado, 0) por línea. El importe es faltante × precio unitario, sumado por línea.</p><p>Este gráfico mide faltantes en unidades; no es el ranking por valor de venta solicitada.</p></span></span> <span class="ci-sub">Por unidades</span></h2>
+            <article class="ci-card"><h2>Top productos con faltantes <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre productos con faltantes" aria-expanded="false" aria-controls="ci-info-missing" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-missing" role="note" hidden>Ordenado por unidades faltantes, de mayor a menor. El importe es el valor comercial no despachado, calculado por línea. Este análisis no es el ranking por venta solicitada.</span></span> <span class="ci-sub">Por unidades</span></h2>
                 <div class="ci-bars">@php $maxF = max(1, (float)($topProductos->max('faltantes') ?? 0)); @endphp
                     @forelse($topProductos as $p)
                         <div class="ci-bar-row"><div title="{{ $p->nombre }}"><strong>{{ $p->nombre }}</strong><br><span class="ci-muted">SKU: {{ $p->sku }}</span></div><div class="ci-bar-track"><div class="ci-bar-fill" style="width:{{ min(100,((float)$p->faltantes/$maxF)*100) }}%"></div></div><strong class="ci-num">{{ number_format($p->faltantes,0) }}<br><small class="ci-money-loss">S/ {{ number_format($p->valor_no_despachado,2) }}</small></strong></div>
@@ -166,9 +232,9 @@
 
     @elseif($vista === 'clientes')
         <article class="ci-card">
-            <h2>Clientes · {{ $tipoCliente ? str_replace('_',' ', $tipoCliente) : 'Todos los tipos' }} <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre resumen de clientes" aria-expanded="false" aria-controls="ci-info-clients" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-clients" role="note" hidden><strong>Indicadores por cliente</strong><ul><li>Pedidos: pedidos distintos del cliente.</li><li>Unidades y faltantes: sumas de las líneas.</li><li>Valor no despachado: suma de MAX(solicitado − despachado, 0) × precio unitario.</li><li>Venta despachada: suma de despachado × precio unitario.</li><li>Cumplimiento: despachado / solicitado × 100.</li></ul></span></span> <span class="ci-sub">{{ number_format($resumenClientes->count()) }} clientes con pedidos en el período</span></h2>
+            <h2>Clientes · {{ $tipoCliente ? str_replace('_',' ', $tipoCliente) : 'Todos los tipos' }} <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre resumen de clientes" aria-expanded="false" aria-controls="ci-info-clients" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-clients" role="note" hidden>Pedidos distintos y totales de unidades por cliente. Cumplimiento = unidades despachadas / unidades solicitadas × 100. Valor comercial no despachado = suma del faltante por línea × precio unitario.</span></span> <span class="ci-sub">{{ number_format($resumenClientes->count()) }} clientes con pedidos en el período</span></h2>
             <p class="ci-foot" style="margin:0 0 10px">Seleccione un cliente para consultar su detalle de productos.</p>
-            <div class="ci-table-wrap"><table class="ci-table ci-table--summary"><thead><tr><th>Cliente</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Faltantes</th><th class="ci-num">Venta despachada (S/)</th><th class="ci-num">Valor no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-action-cell">Detalle</th></tr></thead><tbody>
+            <div class="ci-table-wrap"><table class="ci-table ci-table--summary"><thead><tr><th>Cliente</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Faltantes</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num"% Cumplimiento de despacho</th><th class="ci-action-cell">Detalle</th></tr></thead><tbody>
             @forelse($resumenClientes as $r)
                 <tr><td><strong>{{ $r->cliente }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num">{{ number_format($r->faltantes,0) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num" title="Unidades despachadas / unidades solicitadas × 100">{{ number_format($r->atencion,2) }}%</td><td class="ci-action-cell"><a class="ci-link" href="{{ route('commercial-intelligence.index', array_merge($filterParams, ['vista'=>'detalle','cliente_detalle'=>$r->client_id])) }}">Ver productos →</a></td></tr>
             @empty<tr><td colspan="9" class="ci-empty">No hay clientes con pedidos para los filtros seleccionados.</td></tr>@endforelse
@@ -188,10 +254,10 @@
         <article class="ci-card">
             <a class="ci-back" href="{{ route('commercial-intelligence.index', $clientParams) }}">← Volver a todos los clientes</a>
             @if($clienteDetalle)
-                <div class="ci-detail-head"><h2>Productos solicitados por {{ $clienteDetalle->nombre }} <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre detalle de productos del cliente" aria-expanded="false" aria-controls="ci-info-client-detail" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-client-detail" role="note" hidden><strong>Indicadores por producto</strong><ul><li>Pedidos: pedidos distintos que incluyen el producto.</li><li>Faltante: MAX(solicitado − despachado, 0) por línea.</li><li>Precio promedio: venta solicitada / unidades solicitadas.</li><li>Venta despachada: suma de despachado × precio unitario.</li><li>Valor no despachado: suma de faltante × precio unitario.</li><li>Cumplimiento: despachado / solicitado × 100.</li></ul><p>Orden actual: unidades solicitadas, de mayor a menor.</p></span></span></h2><span class="ci-sub">Ordenados de mayor a menor por unidades solicitadas</span></div>
-                <div class="ci-table-wrap"><table class="ci-table ci-table--detail"><thead><tr><th>#</th><th>Producto</th><th>SKU</th><th class="ci-num">Pedidos</th><th class="ci-num">Solicitado</th><th class="ci-num">Despachado</th><th class="ci-num">Faltante</th><th class="ci-num">Precio prom. (S/)</th><th class="ci-num">Venta despachada (S/)</th><th class="ci-num">Valor no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th></tr></thead><tbody>
+                <div class="ci-detail-head"><h2>Productos solicitados por {{ $clienteDetalle->nombre }} <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre detalle de productos del cliente" aria-expanded="false" aria-controls="ci-info-client-detail" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-client-detail" role="note" hidden>Los importes se calculan por línea: solicitado × precio, despachado × precio y MAX(solicitado − despachado, 0) × precio. Cumplimiento = despachado / solicitado × 100.</span></span></h2><span class="ci-sub">Ordenados de mayor a menor por unidades solicitadas</span></div>
+                <div class="ci-table-wrap"><table class="ci-table ci-table--detail"><thead><tr><th>#</th><th>Producto</th><th>SKU</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th><th class="ci-num">Precio unitario promedio (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th></tr></thead><tbody>
                 @forelse($productosCliente as $i=>$p)
-                    <tr><td>{{ $i+1 }}</td><td><strong>{{ $p->producto }}</strong></td><td>{{ $p->sku }}</td><td class="ci-num">{{ number_format($p->pedidos) }}</td><td class="ci-num"><strong>{{ number_format($p->solicitadas,0) }}</strong></td><td class="ci-num">{{ number_format($p->despachadas,0) }}</td><td class="ci-num">{{ number_format($p->faltantes,0) }}</td><td class="ci-num">S/ {{ number_format($p->precio_unitario_promedio,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($p->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($p->valor_no_despachado,2) }}</td><td class="ci-num" title="Unidades despachadas / unidades solicitadas × 100">{{ number_format($p->atencion,2) }}%</td></tr>
+                    <tr><td>{{ $i+1 }}</td><td><strong>{{ $p->producto }}</strong></td><td>{{ $p->sku }}</td><td class="ci-num">{{ number_format($p->pedidos) }}</td><td class="ci-num"><strong>{{ number_format($p->solicitadas,0) }}</strong></td><td class="ci-num">{{ number_format($p->despachadas,0) }}</td><td class="ci-num">{{ number_format($p->faltantes,0) }}</td><td class="ci-num">S/ {{ number_format($p->precio_unitario_promedio,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($p->venta_solicitada,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($p->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($p->valor_no_despachado,2) }}</td><td class="ci-num" title="Unidades despachadas / unidades solicitadas × 100">{{ number_format($p->atencion,2) }}%</td></tr>
                 @empty<tr><td colspan="11" class="ci-empty">No hay productos registrados para este cliente en el período.</td></tr>@endforelse
                 </tbody>
                 @if($productosCliente->isNotEmpty())
@@ -213,19 +279,15 @@
 
 <script>
 document.addEventListener('click',function(e){
- const btn=e.target.closest('[data-ci-info]');
- document.querySelectorAll('.ci-info-wrap').forEach(function(w){
-  const b=w.querySelector('[data-ci-info]'),p=w.querySelector('.ci-info-panel');
-  if(!b||!p)return;
-  if(btn&&w.contains(btn)){
-   const open=p.hidden;
-   document.querySelectorAll('.ci-info-panel').forEach(x=>x.hidden=true);
-   document.querySelectorAll('[data-ci-info]').forEach(x=>x.setAttribute('aria-expanded','false'));
-   p.hidden=!open;b.setAttribute('aria-expanded',open?'true':'false');
-  }else if(!w.contains(e.target)){p.hidden=true;b.setAttribute('aria-expanded','false');}
+ const b=e.target.closest('[data-ci-info]');
+ document.querySelectorAll('.ci-info-wrap').forEach(w=>{
+  const x=w.querySelector('[data-ci-info]'),p=w.querySelector('.ci-info-panel');
+  if(!x||!p)return;
+  if(b&&w.contains(b)){const open=p.hidden;document.querySelectorAll('.ci-info-panel').forEach(y=>y.hidden=true);document.querySelectorAll('[data-ci-info]').forEach(y=>y.setAttribute('aria-expanded','false'));p.hidden=!open;x.setAttribute('aria-expanded',open?'true':'false');}
+  else if(!w.contains(e.target)){p.hidden=true;x.setAttribute('aria-expanded','false');}
  });
 });
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){document.querySelectorAll('.ci-info-panel').forEach(p=>p.hidden=true);document.querySelectorAll('[data-ci-info]').forEach(b=>b.setAttribute('aria-expanded','false'));}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.ci-info-panel').forEach(p=>p.hidden=true);document.querySelectorAll('[data-ci-info]').forEach(b=>b.setAttribute('aria-expanded','false'));}});
 </script>
 
 @endsection
