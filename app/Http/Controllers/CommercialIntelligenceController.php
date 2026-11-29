@@ -106,6 +106,9 @@ class CommercialIntelligenceController extends Controller
             $des = (float) $row->despachadas;
             $fal = (float) $row->faltantes;
             $row->atencion = $sol > 0 ? ($des / $sol) * 100 : 0;
+            $row->unidades_no_despachadas_pct = $sol > 0 ? ($fal / $sol) * 100 : 0;
+            $row->perdida_comercial_pct = (float) $row->venta_solicitada > 0
+                ? ((float) $row->valor_no_despachado / (float) $row->venta_solicitada) * 100 : 0;
             $row->valor_faltante = $fal > 0 ? ($fal / $max['faltantes']) * 100 : 0;
             $row->brecha_atencion = max(0, 100 - $row->atencion);
             $row->frecuencia = ((float) $row->pedidos / $max['pedidos']) * 100;
@@ -145,6 +148,9 @@ class CommercialIntelligenceController extends Controller
                 'valor_no_despachado' => (float) $rows->sum('valor_no_despachado'),
                 'precio_unitario_promedio' => $solicitadas > 0 ? ((float) $rows->sum('venta_solicitada') / $solicitadas) : 0,
                 'atencion' => $solicitadas > 0 ? ($despachadas / $solicitadas) * 100 : 0,
+                'unidades_no_despachadas_pct' => $solicitadas > 0 ? ($faltantes / $solicitadas) * 100 : 0,
+                'perdida_comercial_pct' => (float) $rows->sum('venta_solicitada') > 0
+                    ? ((float) $rows->sum('valor_no_despachado') / (float) $rows->sum('venta_solicitada')) * 100 : 0,
                 'prioridad' => $prioridad,
                 'indice' => (float) $rows->max('indice'),
             ];
@@ -170,11 +176,17 @@ class CommercialIntelligenceController extends Controller
             ->selectRaw('SUM(od.cantidad_solicitada) AS solicitadas')
             ->selectRaw('SUM(od.cantidad_despachada) AS despachadas')
             ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0) - COALESCE(od.cantidad_despachada,0),0)) AS faltantes')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0) * COALESCE(od.precio_unitario,0)) AS venta_solicitada')
             ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0) * COALESCE(od.precio_unitario,0)) AS venta_despachada')
             ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0) * COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
             ->groupBy('c.id', 'c.nombre_comercial', 'c.razon_social')->orderBy('cliente')->get()
             ->map(function ($r) {
-                $r->atencion = (float) $r->solicitadas > 0 ? ((float) $r->despachadas / (float) $r->solicitadas) * 100 : 0;
+                $sol = (float) $r->solicitadas;
+                $des = (float) $r->despachadas;
+                $r->atencion = $sol > 0 ? ($des / $sol) * 100 : 0;
+                $r->unidades_no_despachadas_pct = $sol > 0 ? ((float) $r->faltantes / $sol) * 100 : 0;
+                $ventaSol = (float) $r->venta_solicitada;
+                $r->perdida_comercial_pct = $ventaSol > 0 ? ((float) $r->valor_no_despachado / $ventaSol) * 100 : 0;
                 return $r;
             });
 
@@ -195,7 +207,11 @@ class CommercialIntelligenceController extends Controller
                     ->selectRaw('CASE WHEN SUM(COALESCE(od.cantidad_solicitada,0)) > 0 THEN SUM(COALESCE(od.cantidad_solicitada,0) * COALESCE(od.precio_unitario,0)) / SUM(COALESCE(od.cantidad_solicitada,0)) ELSE 0 END AS precio_unitario_promedio')
                     ->groupBy('p.id', 'p.sku', 'p.nombre')->orderByDesc('solicitadas')->orderBy('p.nombre')->get()
                     ->map(function ($r) {
-                        $r->atencion = (float) $r->solicitadas > 0 ? ((float) $r->despachadas / (float) $r->solicitadas) * 100 : 0;
+                        $sol = (float) $r->solicitadas;
+                        $ventaSol = (float) $r->venta_solicitada;
+                        $r->atencion = $sol > 0 ? ((float) $r->despachadas / $sol) * 100 : 0;
+                        $r->unidades_no_despachadas_pct = $sol > 0 ? ((float) $r->faltantes / $sol) * 100 : 0;
+                        $r->perdida_comercial_pct = $ventaSol > 0 ? ((float) $r->valor_no_despachado / $ventaSol) * 100 : 0;
                         return $r;
                     });
             }
@@ -232,41 +248,135 @@ class CommercialIntelligenceController extends Controller
                 $ventaSol = (float) $r->venta_solicitada;
                 $r->precio_unitario_promedio = $sol > 0 ? $ventaSol / $sol : 0;
                 $r->atencion = $sol > 0 ? ($des / $sol) * 100 : 0;
+                $r->unidades_no_despachadas_pct = $sol > 0 ? ((float) $r->faltantes / $sol) * 100 : 0;
                 $r->perdida_comercial_pct = $ventaSol > 0 ? ((float) $r->valor_no_despachado / $ventaSol) * 100 : 0;
                 return $r;
             })->values();
 
-        // Datos agregados para los gráficos de gestión.
-        $evolucionSemanal = (clone $base)
-            ->selectRaw("TO_CHAR(DATE_TRUNC('week', o.fecha_pedido), 'YYYY-MM-DD') AS semana")
+        // Filtros opcionales de producto/categoría para el análisis visual.
+        $chartBase = (clone $base)
+            ->when(!empty($validated['categoria']), fn($q) => $q->where('p.categoria', $validated['categoria']))
+            ->when(!empty($validated['producto']), function($q) use ($validated) {
+                $term = trim($validated['producto']);
+                $q->where(function($w) use ($term) {
+                    $w->where('p.nombre', 'ILIKE', '%'.$term.'%')->orWhere('p.sku', 'ILIKE', '%'.$term.'%');
+                });
+            });
+
+        $totalesGraficos = (clone $chartBase)
+            ->selectRaw('COALESCE(SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)),0) AS venta_solicitada')
+            ->selectRaw('COALESCE(SUM(COALESCE(od.cantidad_despachada,0)*COALESCE(od.precio_unitario,0)),0) AS venta_despachada')
+            ->selectRaw('COALESCE(SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)),0) AS valor_no_despachado')
+            ->first();
+
+        // Datos analíticos para la pestaña Gráficos.
+        $evolucionSemanal = (clone $chartBase)
+            ->selectRaw("DATE_TRUNC('week', o.fecha_pedido)::date AS semana")
             ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
             ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)*COALESCE(od.precio_unitario,0)) AS venta_despachada')
             ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
             ->groupByRaw("DATE_TRUNC('week', o.fecha_pedido)")
             ->orderByRaw("DATE_TRUNC('week', o.fecha_pedido)")->get();
 
-        $ventasPorTipo = (clone $base)
+        $ventasPorTipo = (clone $chartBase)
             ->selectRaw("COALESCE(NULLIF(UPPER(c.tipo_cliente), ''), 'SIN CLASIFICAR') AS tipo")
             ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
             ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)*COALESCE(od.precio_unitario,0)) AS venta_despachada')
             ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
             ->groupBy('tipo')->orderByDesc('venta_solicitada')->get();
 
-        $topProductosVenta = (clone $base)
+        $ventasPorCategoria = (clone $chartBase)
+            ->selectRaw("COALESCE(NULLIF(TRIM(p.categoria), ''), 'SIN CATEGORÍA') AS categoria")
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->groupBy('categoria')->orderByDesc('venta_solicitada')->get();
+
+        $productosScatter = (clone $chartBase)
+            ->select('p.id','p.nombre as producto','p.sku')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)) AS solicitadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)) AS despachadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
+            ->groupBy('p.id','p.nombre','p.sku')
+            ->orderByDesc('venta_solicitada')->get()
+            ->map(function ($r) {
+                $r->cumplimiento = (float)$r->solicitadas > 0
+                    ? ((float)$r->despachadas / (float)$r->solicitadas) * 100 : 0;
+                return $r;
+            });
+
+        $topProductosVenta = (clone $chartBase)
             ->select('p.id','p.nombre as producto','p.sku')
             ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
-            ->groupBy('p.id','p.nombre','p.sku')->orderByDesc('venta_solicitada')->limit(10)->get();
+            ->groupBy('p.id','p.nombre','p.sku')->orderByDesc('venta_solicitada')->limit(15)->get();
 
-        $topProductosPerdida = (clone $base)
+        $topProductosPerdida = (clone $chartBase)
             ->select('p.id','p.nombre as producto','p.sku')
             ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
             ->groupBy('p.id','p.nombre','p.sku')->orderByDesc('valor_no_despachado')->limit(10)->get();
+
+        // Pareto de productos: top 15 por valor solicitado y porcentaje acumulado.
+        $totalVentaProductos = (float) (clone $chartBase)
+            ->selectRaw('COALESCE(SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)),0) AS total')
+            ->value('total');
+        $acumuladoPareto = 0.0;
+        $paretoProductos = $topProductosVenta->map(function ($r) use (&$acumuladoPareto, $totalVentaProductos) {
+            $acumuladoPareto += (float)$r->venta_solicitada;
+            $r->porcentaje_acumulado = $totalVentaProductos > 0 ? ($acumuladoPareto / $totalVentaProductos) * 100 : 0;
+            return $r;
+        });
+
+        // Completar semanas sin pedidos con cero para no distorsionar la escala temporal.
+        if ($evolucionSemanal->isNotEmpty()) {
+            $semanasIndexadas = $evolucionSemanal->keyBy(fn($r) => \Carbon\Carbon::parse($r->semana)->toDateString());
+            $inicioSemana = \Carbon\Carbon::parse($evolucionSemanal->first()->semana)->startOfWeek();
+            $finSemana = \Carbon\Carbon::parse($evolucionSemanal->last()->semana)->startOfWeek();
+            $semanasCompletas = collect();
+            for ($fechaSemana = $inicioSemana->copy(); $fechaSemana->lte($finSemana); $fechaSemana->addWeek()) {
+                $claveSemana = $fechaSemana->toDateString();
+                $semanasCompletas->push($semanasIndexadas->get($claveSemana, (object)[
+                    'semana' => $claveSemana,
+                    'venta_solicitada' => 0,
+                    'venta_despachada' => 0,
+                    'valor_no_despachado' => 0,
+                ]));
+            }
+            $evolucionSemanal = $semanasCompletas;
+        }
+
+        // Proyección lineal simple a cuatro semanas. Se omite si hay menos de cuatro semanas históricas.
+        $proyeccionSemanal = collect();
+        $historialSuficiente = $evolucionSemanal->count() >= 4;
+        if ($historialSuficiente) {
+            $ys = $evolucionSemanal->pluck('venta_solicitada')->map(fn($n)=>(float)$n)->values();
+            $n = $ys->count();
+            $sumX = ($n - 1) * $n / 2;
+            $sumY = $ys->sum();
+            $sumXY = 0.0;
+            $sumX2 = 0.0;
+            foreach ($ys as $i => $y) {
+                $sumXY += $i * $y;
+                $sumX2 += $i * $i;
+            }
+            $den = ($n * $sumX2) - ($sumX * $sumX);
+            $slope = abs($den) > 0.000001 ? (($n * $sumXY) - ($sumX * $sumY)) / $den : 0;
+            $intercept = ($sumY - ($slope * $sumX)) / $n;
+            $lastWeek = \Carbon\Carbon::parse($evolucionSemanal->last()->semana);
+            for ($step = 1; $step <= 4; $step++) {
+                $x = ($n - 1) + $step;
+                $proyeccionSemanal->push((object)[
+                    'semana' => $lastWeek->copy()->addWeeks($step)->toDateString(),
+                    'venta_proyectada' => max(0, $intercept + ($slope * $x)),
+                ]);
+            }
+        }
 
         return view('commercial-intelligence.index', compact(
             'desde', 'hasta', 'validated', 'tipoCliente', 'vista', 'totales', 'solicitadas', 'despachadas', 'faltantes', 'atencion',
             'porTipo', 'topProductos', 'matrix', 'matrixClientes', 'clientes', 'productosFiltro', 'matrixTotales',
             'resumenClientes', 'clienteDetalle', 'productosCliente', 'productosRanking', 'categoriasProducto',
-            'evolucionSemanal', 'ventasPorTipo', 'topProductosVenta', 'topProductosPerdida'
+            'evolucionSemanal', 'ventasPorTipo', 'ventasPorCategoria', 'productosScatter',
+            'topProductosVenta', 'topProductosPerdida', 'paretoProductos', 'totalVentaProductos',
+            'proyeccionSemanal', 'historialSuficiente', 'totalesGraficos'
         ));
     }
 
