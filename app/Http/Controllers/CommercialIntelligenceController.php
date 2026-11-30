@@ -506,4 +506,234 @@ class CommercialIntelligenceController extends Controller
         return $pdf->download($file);
     }
 
+
+
+    /**
+     * Exporta los resultados completos de Inteligencia Comercial a un libro Excel
+     * compatible con Excel (SpreadsheetML 2003), sin dependencias externas.
+     * scope=current exporta la pestaña solicitada; scope=all genera varias hojas.
+     */
+    public function exportExcel(Request $request)
+    {
+        abort_unless(in_array(auth()->user()->role ?? '', ['admin', 'gerencia'], true), 403);
+
+        $scope = $request->query('scope', 'current');
+        abort_unless(in_array($scope, ['current', 'all'], true), 422);
+
+        $baseParams = $request->only([
+            'desde', 'hasta', 'tipo_cliente', 'cliente', 'cliente_detalle',
+            'producto', 'prioridad', 'categoria'
+        ]);
+        $vistaActual = $request->query('vista', 'matriz');
+        abort_unless(in_array($vistaActual, ['matriz', 'clientes', 'detalle', 'productos', 'graficos'], true), 422);
+
+        $obtenerDatos = function (string $vista) use ($baseParams) {
+            $subRequest = Request::create(route('commercial-intelligence.index'), 'GET', array_merge($baseParams, ['vista' => $vista]));
+            $response = $this->index($subRequest);
+            return (object) $response->getData();
+        };
+
+        $aFilas = function ($collection, array $columns) {
+            return collect($collection ?? [])->map(function ($row) use ($columns) {
+                $out = [];
+                foreach ($columns as $key => $label) {
+                    $out[] = data_get($row, $key);
+                }
+                return $out;
+            })->values()->all();
+        };
+
+        $hojas = [];
+
+        if ($scope === 'current') {
+            $data = $obtenerDatos($vistaActual);
+            if ($vistaActual === 'graficos') { $hojas = array_merge($hojas, $this->excelGraphicSheets($data, $aFilas)); }
+            else { $hojas[] = $this->excelSheetForView($vistaActual, $data, $aFilas); }
+        } else {
+            $dataMatriz = $obtenerDatos('matriz');
+            $dataClientes = $obtenerDatos('clientes');
+            $dataProductos = $obtenerDatos('productos');
+            $dataGraficos = $obtenerDatos('graficos');
+
+            $hojas[] = $this->excelSheetForView('matriz', $dataMatriz, $aFilas);
+            $hojas[] = $this->excelSheetForView('clientes', $dataClientes, $aFilas);
+            $hojas[] = $this->excelSheetForView('productos', $dataProductos, $aFilas);
+            $hojas = array_merge($hojas, $this->excelGraphicSheets($dataGraficos, $aFilas));
+
+            if (!empty($baseParams['cliente_detalle'])) {
+                $dataDetalle = $obtenerDatos('detalle');
+                $hojas[] = $this->excelSheetForView('detalle', $dataDetalle, $aFilas);
+            }
+        }
+
+        $xml = $this->buildSpreadsheetXml($hojas);
+        $filename = 'inteligencia-comercial-' . ($scope === 'all' ? 'informe-completo-' : 'vista-' . $vistaActual . '-') . now()->format('Ymd-His') . '.xls';
+
+        return response($xml, 200, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
+    private function excelGraphicSheets($data, callable $aFilas): array
+    {
+        $sets = [
+            ['Ventas por tipo', $data->ventasPorTipo, [
+                'tipo'=>'Tipo de cliente', 'venta_solicitada'=>'Venta solicitada (S/)',
+                'venta_despachada'=>'Venta despachada (S/)', 'valor_no_despachado'=>'Valor no despachado (S/)']],
+            ['Ventas por categoria', $data->ventasPorCategoria, [
+                'categoria'=>'Categoría', 'venta_solicitada'=>'Venta solicitada (S/)']],
+            ['Evolucion semanal', $data->evolucionSemanal, [
+                'semana'=>'Semana', 'venta_solicitada'=>'Venta solicitada (S/)',
+                'venta_despachada'=>'Venta despachada (S/)', 'valor_no_despachado'=>'Valor no despachado (S/)']],
+            ['Productos dispersion', $data->productosScatter, [
+                'sku'=>'SKU', 'producto'=>'Producto', 'solicitadas'=>'Unidades solicitadas',
+                'despachadas'=>'Unidades despachadas', 'venta_solicitada'=>'Venta solicitada (S/)',
+                'cumplimiento'=>'Cumplimiento (%)', 'valor_no_despachado'=>'Valor no despachado (S/)']],
+            ['Pareto productos', $data->paretoProductos, [
+                'sku'=>'SKU', 'producto'=>'Producto', 'venta_solicitada'=>'Venta solicitada (S/)',
+                'porcentaje_acumulado'=>'Porcentaje acumulado (%)']],
+            ['Productos mayor perdida', $data->topProductosPerdida, [
+                'sku'=>'SKU', 'producto'=>'Producto', 'valor_no_despachado'=>'Valor no despachado (S/)']],
+        ];
+
+        $out = [];
+        foreach ($sets as [$name, $collection, $columns]) {
+            $out[] = [
+                'name' => $name,
+                'headers' => array_values($columns),
+                'rows' => $aFilas($collection, $columns),
+            ];
+        }
+        return $out;
+    }
+
+    private function excelSheetForView(string $vista, $data, callable $aFilas): array
+    {
+        $num = fn ($v) => is_numeric($v) ? (float) $v : ($v ?? '');
+        switch ($vista) {
+            case 'matriz':
+                if (!empty($data->validated['cliente'])) {
+                    $cols = [
+                        'sku' => 'SKU', 'producto' => 'Producto', 'pedidos' => 'Pedidos',
+                        'solicitadas' => 'Unidades solicitadas', 'despachadas' => 'Unidades despachadas',
+                        'faltantes' => 'Unidades no despachadas', 'precio_unitario_promedio' => 'Precio unitario promedio',
+                        'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
+                        'valor_no_despachado' => 'Valor no despachado (S/)',
+                    ];
+                    $rows = $aFilas($data->matrix, $cols);
+                    $headers = array_values($cols);
+                    $name = 'Matriz detalle';
+                } else {
+                    $cols = [
+                        'cliente' => 'Cliente', 'productos' => 'Productos', 'solicitadas' => 'Unidades solicitadas',
+                        'despachadas' => 'Unidades despachadas', 'faltantes' => 'Unidades no despachadas',
+                        'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
+                        'valor_no_despachado' => 'Valor no despachado (S/)', 'atencion' => 'Cumplimiento (%)',
+                        'prioridad' => 'Prioridad', 'indice' => 'Índice de prioridad',
+                    ];
+                    $rows = $aFilas($data->matrixClientes, $cols);
+                    $headers = array_values($cols);
+                    $name = 'Matriz prioridad';
+                }
+                break;
+
+            case 'clientes':
+                $cols = [
+                    'cliente' => 'Cliente', 'pedidos' => 'Pedidos', 'solicitadas' => 'Unidades solicitadas',
+                    'despachadas' => 'Unidades despachadas', 'faltantes' => 'Unidades no despachadas',
+                    'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
+                    'valor_no_despachado' => 'Valor no despachado (S/)', 'atencion' => 'Cumplimiento (%)',
+                    'unidades_no_despachadas_pct' => '% unidades no despachadas', 'perdida_comercial_pct' => '% pérdida comercial',
+                ];
+                $rows = $aFilas($data->resumenClientes, $cols);
+                $headers = array_values($cols);
+                $name = 'Analisis clientes';
+                break;
+
+            case 'detalle':
+                $cols = [
+                    'sku' => 'SKU', 'producto' => 'Producto', 'pedidos' => 'Pedidos',
+                    'solicitadas' => 'Unidades solicitadas', 'despachadas' => 'Unidades despachadas',
+                    'faltantes' => 'Unidades no despachadas', 'precio_unitario_promedio' => 'Precio unitario promedio',
+                    'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
+                    'valor_no_despachado' => 'Valor no despachado (S/)', 'atencion' => 'Cumplimiento (%)',
+                ];
+                $rows = $aFilas($data->productosCliente, $cols);
+                $headers = array_values($cols);
+                $name = 'Detalle cliente';
+                break;
+
+            case 'productos':
+                $cols = [
+                    'sku' => 'SKU', 'producto' => 'Producto', 'categoria' => 'Categoría', 'pedidos' => 'Pedidos',
+                    'solicitadas' => 'Unidades solicitadas', 'despachadas' => 'Unidades despachadas',
+                    'faltantes' => 'Unidades no despachadas', 'precio_unitario_promedio' => 'Precio unitario promedio',
+                    'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
+                    'valor_no_despachado' => 'Valor no despachado (S/)', 'atencion' => 'Cumplimiento (%)',
+                    'unidades_no_despachadas_pct' => '% unidades no despachadas', 'perdida_comercial_pct' => '% pérdida comercial',
+                ];
+                $rows = $aFilas($data->productosRanking, $cols);
+                $headers = array_values($cols);
+                $name = 'Analisis productos';
+                break;
+
+            case 'graficos':
+                $cols = [
+                    'producto' => 'Producto', 'sku' => 'SKU', 'solicitadas' => 'Unidades solicitadas',
+                    'despachadas' => 'Unidades despachadas', 'venta_solicitada' => 'Venta solicitada (S/)',
+                    'cumplimiento' => 'Cumplimiento (%)', 'valor_no_despachado' => 'Valor no despachado (S/)',
+                ];
+                $rows = $aFilas($data->productosScatter, $cols);
+                $headers = array_values($cols);
+                $name = 'Datos graficos';
+                break;
+
+            default:
+                $headers = ['Información'];
+                $rows = [];
+                $name = 'Datos';
+        }
+
+        return ['name' => $name, 'headers' => $headers, 'rows' => $rows];
+    }
+
+    /** Construye un libro SpreadsheetML con varias hojas, legible por Microsoft Excel. */
+    private function buildSpreadsheetXml(array $sheets): string
+    {
+        $escape = fn ($value) => htmlspecialchars((string) ($value ?? ''), ENT_XML1 | ENT_COMPAT, 'UTF-8');
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        $xml .= '<?mso-application progid="Excel.Sheet"?>' . "\n";
+        $xml .= '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">';
+        $xml .= '<Styles><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#17365D" ss:Pattern="Solid"/></Style></Styles>';
+
+        foreach ($sheets as $sheet) {
+            $sheetName = mb_substr(preg_replace('/[\\\\\\/\\?\\*\\[\\]:]/u', ' ', $sheet['name']), 0, 31);
+            $xml .= '<Worksheet ss:Name="' . $escape($sheetName) . '"><Table>';
+            $xml .= '<Row>';
+            foreach ($sheet['headers'] as $header) {
+                $xml .= '<Cell ss:StyleID="Header"><Data ss:Type="String">' . $escape($header) . '</Data></Cell>';
+            }
+            $xml .= '</Row>';
+
+            foreach ($sheet['rows'] as $row) {
+                $xml .= '<Row>';
+                foreach ($row as $value) {
+                    if ($value === null) {
+                        $xml .= '<Cell><Data ss:Type="String"></Data></Cell>';
+                    } elseif (is_numeric($value) && !is_string($value)) {
+                        $xml .= '<Cell><Data ss:Type="Number">' . $escape($value) . '</Data></Cell>';
+                    } else {
+                        $xml .= '<Cell><Data ss:Type="String">' . $escape($value) . '</Data></Cell>';
+                    }
+                }
+                $xml .= '</Row>';
+            }
+            $xml .= '</Table></Worksheet>';
+        }
+
+        return $xml . '</Workbook>';
+    }
+
 }
