@@ -77,6 +77,41 @@
 @media(max-width:850px){.ci-chart-grid{grid-template-columns:1fr}.ci-span-2,.ci-span-3,.ci-chart-full,.ci-span-2.ci-span-md-full{grid-column:auto}.ci-chart-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.ci-chart-scroll{overflow-x:auto}.ci-chart-scroll .ci-chart-box{min-width:540px}.ci-chart-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ci-donut{flex-direction:column;align-items:stretch}.ci-donut svg{align-self:center}.ci-donut-list{max-height:none}}
 
+/* ===== Análisis en tablas ===== */
+.ci-kpis--tight .ci-kpi strong{font-size:clamp(15px,1.35vw,20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-kpis--tight .ci-kpi span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-bottom:14px}
+.ci-insight{background:#fff;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:10px 12px;font-size:11.5px;line-height:1.5;color:#334155;min-width:0}
+.ci-insight b{color:var(--navy)}
+.ci-insight small{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.04em;font-weight:800;color:var(--muted);margin-bottom:3px}
+.ci-insight.warn{border-left-color:#f59e0b}.ci-insight.bad{border-left-color:#dc2626}.ci-insight.ok{border-left-color:#16a34a}
+.ci-prio-bar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:#edf2f7;margin:4px 0 8px}
+.ci-prio-bar i{display:block;height:100%}
+.ci-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.ci-toolbar input[type=search]{height:32px;border:1px solid #cbd5e1;border-radius:7px;padding:0 10px;font:inherit;font-size:12px;min-width:220px;flex:1;max-width:340px;background:#fff;color:#172033}
+.ci-toolbar .ci-btn{height:32px;font-size:11px}
+.ci-toolbar .ci-count{font-size:11px;color:var(--muted);margin-left:auto}
+.ci-toolbar .ci-hint{flex-basis:100%;font-size:10px;color:var(--muted);line-height:1.5}
+.ci-table-wrap--scroll{max-height:70vh;overflow:auto}
+.ci-table-wrap--scroll thead th{position:sticky;top:0;z-index:3;box-shadow:0 1px 0 var(--line)}
+.ci-table[data-ci-sort] thead th{cursor:pointer;user-select:none}
+.ci-table[data-ci-sort] thead th.ci-action-cell{cursor:default}
+.ci-table[data-ci-sort] thead th.is-asc::after{content:' ▲';font-size:8px;color:#1d4ed8}
+.ci-table[data-ci-sort] thead th.is-desc::after{content:' ▼';font-size:8px;color:#1d4ed8}
+.ci-sticky-first thead th:first-child{position:sticky;left:0;z-index:5;background:#f8fafc}
+.ci-sticky-first tbody td:first-child{position:sticky;left:0;z-index:2;background:#fff}
+.ci-sticky-first tbody tr:hover td:first-child{background:#f8fbff}
+.ci-sticky-first tfoot th:first-child{position:sticky;left:0;z-index:2;background:#f1f5f9}
+.ci-meter{display:inline-block;width:44px;height:6px;border-radius:99px;background:#edf2f7;vertical-align:middle;margin-right:6px;overflow:hidden}
+.ci-meter i{display:block;height:100%;border-radius:99px}
+.ci-meter i.g{background:#16a34a}.ci-meter i.a{background:#f59e0b}.ci-meter i.r{background:#ef4444}
+.ci-share{display:block;font-size:9.5px;font-weight:500;color:#94a3b8;font-family:'Segoe UI',Arial,sans-serif}
+.ci-hot{color:#b91c1c!important}
+.ci-abc{display:inline-flex;min-width:18px;justify-content:center;padding:2px 5px;border-radius:5px;font-size:9px;font-weight:900;margin-left:6px;vertical-align:middle}
+.ci-abc.a{background:#dbeafe;color:#1d4ed8}.ci-abc.b{background:#fef3c7;color:#92400e}.ci-abc.c{background:#f1f5f9;color:#64748b}
+.ci-row-alta td:first-child{box-shadow:inset 3px 0 0 #ef4444}.ci-row-media td:first-child{box-shadow:inset 3px 0 0 #f59e0b}.ci-row-seguimiento td:first-child{box-shadow:inset 3px 0 0 #3b82f6}.ci-row-atendido td:first-child{box-shadow:inset 3px 0 0 #16a34a}
+@media(max-width:650px){.ci-toolbar input[type=search]{min-width:0;max-width:none}.ci-toolbar .ci-count{margin-left:0}}
+
 </style>
 
 @php
@@ -96,6 +131,38 @@
     if (!empty($validated['cliente'])) $pdfParams['cliente'] = $validated['cliente'];
     if (!empty($validated['cliente_detalle'])) $pdfParams['cliente_detalle'] = $validated['cliente_detalle'];
     $priorityClass = ['ALTA'=>'p-alta','MEDIA'=>'p-media','SEGUIMIENTO'=>'p-seguimiento','ATENDIDO'=>'p-atendido'];
+@endphp
+
+@php
+    // ---- Ayudas de presentación para el análisis en tablas (no tocan datos ni rutas) ----
+    $ciMeter = function ($pct) {
+        $pct = (float)$pct; $w = max(0, min(100, $pct));
+        $c = $pct >= 95 ? 'g' : ($pct >= 80 ? 'a' : 'r');
+        return '<span class="ci-meter"><i class="'.$c.'" style="width:'.round($w, 1).'%"></i></span>';
+    };
+    $ciShare = function ($v, $total) {
+        return (float)$total > 0 ? number_format(((float)$v / (float)$total) * 100, 1).'% del total' : '';
+    };
+    $ciHot = function ($v, $avg) {
+        return ((float)$v > 0 && (float)$v > ((float)$avg * 1.5)) ? ' ci-hot' : '';
+    };
+    $ciKpiRow = function (array $items) {
+        $h = '<section class="ci-kpis ci-kpis--tight">';
+        foreach ($items as $it) {
+            $h .= '<div class="ci-kpi"><small>'.e($it[0]).'</small><strong>'.e($it[1]).'</strong><span>'.e($it[2] ?? '').'</span></div>';
+        }
+        return $h.'</section>';
+    };
+    $ciInsightRow = function (array $items) {
+        $h = '<section class="ci-insights">';
+        foreach ($items as $it) {
+            $h .= '<div class="ci-insight '.$it[0].'"><small>'.e($it[1]).'</small>'.$it[2].'</div>';
+        }
+        return $h.'</section>';
+    };
+    $ciToolbar = function ($id, $placeholder, $file) {
+        return '<div class="ci-toolbar"><input type="search" placeholder="'.e($placeholder).'" aria-label="'.e($placeholder).'" data-ci-filter="'.e($id).'"><button type="button" class="ci-btn light" data-ci-export="'.e($id).'" data-ci-file="'.e($file).'">Exportar CSV</button><span class="ci-count" data-ci-count="'.e($id).'"></span><span class="ci-hint">Clic en un encabezado para ordenar. Barra de cumplimiento: verde ≥ 95 %, ámbar 80–95 %, rojo &lt; 80 %. % de pérdida en rojo: más de 1.5 veces el promedio del listado.</span></div>';
+    };
 @endphp
 
 <div class="ci">
@@ -161,17 +228,61 @@
 
 
     @if($vista === 'productos')
+        @php
+            $pTot = ['sol'=>(float)$productosRanking->sum('solicitadas'),'des'=>(float)$productosRanking->sum('despachadas'),'vs'=>(float)$productosRanking->sum('venta_solicitada'),'vd'=>(float)$productosRanking->sum('venta_despachada'),'nd'=>(float)$productosRanking->sum('valor_no_despachado')];
+            $pCump = $pTot['sol'] > 0 ? ($pTot['des'] / $pTot['sol']) * 100 : 0;
+            $pPerd = $pTot['vs'] > 0 ? ($pTot['nd'] / $pTot['vs']) * 100 : 0;
+            $abcMap = []; $accV = 0;
+            foreach ($productosRanking as $pk => $pp) {
+                $prevShare = $pTot['vs'] > 0 ? ($accV / $pTot['vs']) * 100 : 0;
+                $abcMap[$pk] = $prevShare < 80 ? 'A' : ($prevShare < 95 ? 'B' : 'C');
+                $accV += (float)$pp->venta_solicitada;
+            }
+            $pN = max(1, $productosRanking->count());
+        @endphp
+        @if($productosRanking->isNotEmpty())
+            @php
+                $pClaseA = $productosRanking->filter(fn($p, $k) => ($abcMap[$k] ?? '') === 'A');
+                $pClaseAVS = (float)$pClaseA->sum('venta_solicitada');
+                $pTopND = $productosRanking->sortByDesc(fn($p) => (float)$p->valor_no_despachado)->first();
+                $pCat = $productosRanking->groupBy(fn($p) => $p->categoria ?: 'Sin categoría')->map(fn($g) => (float)$g->sum('venta_solicitada'))->sortDesc();
+                $pCatNombre = (string)($pCat->keys()->first() ?? ''); $pCatVal = (float)($pCat->first() ?? 0);
+                $pPeorA = $pClaseA->sortBy(fn($p) => (float)$p->atencion)->first();
+            @endphp
+            {!! $ciKpiRow([
+                ['Productos en el ranking', number_format($productosRanking->count()), 'Con pedidos en el período'],
+                ['Clase A (80% de la venta)', number_format($pClaseA->count()), number_format(($pClaseA->count() / $pN) * 100, 1).'% de los productos'],
+                ['Venta solicitada', 'S/ '.number_format($pTot['vs'], 2), 'Valor no despachado S/ '.number_format($pTot['nd'], 2)],
+                ['Pérdida comercial', number_format($pPerd, 2).'%', 'Valor no despachado / solicitado'],
+                ['Cumplimiento de despacho', number_format($pCump, 2).'%', number_format($pTot['des'], 0).' de '.number_format($pTot['sol'], 0).' uds'],
+            ]) !!}
+            {!! $ciInsightRow([
+                ['', 'Concentración (ABC)', '<b>'.number_format($pClaseA->count()).'</b> de '.number_format($productosRanking->count()).' productos generan el <b>'.number_format($pTot['vs'] > 0 ? ($pClaseAVS / $pTot['vs']) * 100 : 0, 1).'%</b> de la venta solicitada. Son los que más conviene proteger.'],
+                ['warn', 'Mayor valor no despachado', '<b>'.e($pTopND->producto ?? '—').'</b> deja de despacharse por <b>S/ '.number_format((float)($pTopND->valor_no_despachado ?? 0), 2).'</b> (pérdida comercial '.number_format((float)($pTopND->perdida_comercial_pct ?? 0), 2).'%).'],
+                ['', 'Categoría líder', '<b>'.e($pCatNombre).'</b> aporta el <b>'.number_format($pTot['vs'] > 0 ? ($pCatVal / $pTot['vs']) * 100 : 0, 1).'%</b> de la venta solicitada (S/ '.number_format($pCatVal, 2).').'],
+                [($pPeorA && (float)$pPeorA->atencion < 95) ? 'bad' : 'ok', 'Clase A con menor cumplimiento', $pPeorA ? '<b>'.e($pPeorA->producto).'</b> cumple solo el <b>'.number_format((float)$pPeorA->atencion, 2).'%</b> de lo solicitado.' : 'Sin datos.'],
+            ]) !!}
+        @endif
         <article class="ci-card">
             <h2>Ranking de productos por valor de venta solicitada <span class="ci-sub">{{ number_format($productosRanking->count()) }} productos · orden descendente</span></h2>
             <p class="ci-foot" style="margin:0 0 10px">Identifica qué productos generan mayor valor de venta en DISTAN, sin ordenar por faltantes.</p>
-            <div class="ci-table-wrap"><table class="ci-table ci-table--detail">
+            {!! $ciToolbar('ci-tbl-productos', 'Buscar por producto, SKU o categoría...', 'ranking-productos') !!}
+            <div class="ci-table-wrap ci-table-wrap--scroll"><table class="ci-table ci-table--detail" id="ci-tbl-productos" data-ci-sort>
                 <thead><tr><th>Posición</th><th>Producto</th><th>SKU</th><th>Categoría</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Valor de venta solicitada (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-num">% Unidades no despachadas</th><th class="ci-num">% Pérdida comercial</th></tr></thead>
                 <tbody>
                 @forelse($productosRanking as $i=>$p)
-                    <tr><td><strong>{{ $i+1 }}</strong></td><td>{{ $p->producto }}</td><td><strong>{{ $p->sku }}</strong></td><td>{{ $p->categoria ?: 'Sin categoría' }}</td><td class="ci-num">{{ number_format($p->pedidos) }}</td><td class="ci-num">{{ number_format($p->solicitadas,0) }}</td><td class="ci-num">{{ number_format($p->despachadas,0) }}</td><td class="ci-num ci-money"><strong>S/ {{ number_format($p->venta_solicitada,2) }}</strong></td><td class="ci-num ci-money">S/ {{ number_format($p->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($p->valor_no_despachado,2) }}</td><td class="ci-num">{{ number_format($p->atencion,2) }}%</td><td class="ci-num">{{ number_format($p->unidades_no_despachadas_pct,2) }}%</td><td class="ci-num">{{ number_format($p->perdida_comercial_pct,2) }}%</td></tr>
+                    <tr><td><strong>{{ $i+1 }}</strong>@if(isset($abcMap[$i]))<span class="ci-abc {{ strtolower($abcMap[$i]) }}" title="Clase {{ $abcMap[$i] }} (análisis ABC por venta solicitada)">{{ $abcMap[$i] }}</span>@endif</td><td>{{ $p->producto }}</td><td><strong>{{ $p->sku }}</strong></td><td>{{ $p->categoria ?: 'Sin categoría' }}</td><td class="ci-num">{{ number_format($p->pedidos) }}</td><td class="ci-num">{{ number_format($p->solicitadas,0) }}</td><td class="ci-num">{{ number_format($p->despachadas,0) }}</td><td class="ci-num ci-money"><strong>S/ {{ number_format($p->venta_solicitada,2) }}</strong><span class="ci-share">{{ $ciShare($p->venta_solicitada, $pTot['vs']) }}</span></td><td class="ci-num ci-money">S/ {{ number_format($p->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($p->valor_no_despachado,2) }}<span class="ci-share">{{ $ciShare($p->valor_no_despachado, $pTot['nd']) }}</span></td><td class="ci-num">{!! $ciMeter($p->atencion) !!}{{ number_format($p->atencion,2) }}%</td><td class="ci-num">{{ number_format($p->unidades_no_despachadas_pct,2) }}%</td><td class="ci-num{{ $ciHot($p->perdida_comercial_pct, $pPerd) }}">{{ number_format($p->perdida_comercial_pct,2) }}%</td></tr>
                 @empty<tr><td colspan="13" class="ci-empty">No hay productos para los filtros seleccionados.</td></tr>@endforelse
                 </tbody>
+                @if($productosRanking->isNotEmpty())
+                    <tfoot><tr><th colspan="5">TOTAL</th>
+                        <th class="ci-num">{{ number_format($pTot['sol'],0) }}</th><th class="ci-num">{{ number_format($pTot['des'],0) }}</th>
+                        <th class="ci-num ci-money">S/ {{ number_format($pTot['vs'],2) }}</th><th class="ci-num ci-money">S/ {{ number_format($pTot['vd'],2) }}</th><th class="ci-num ci-money-loss">S/ {{ number_format($pTot['nd'],2) }}</th>
+                        <th class="ci-num">{{ number_format($pCump,2) }}%</th><th class="ci-num">—</th><th class="ci-num ci-money-loss">{{ number_format($pPerd,2) }}%</th>
+                    </tr></tfoot>
+                @endif
             </table></div>
+            <p class="ci-foot"><strong>Clasificación ABC:</strong> los productos se acumulan en el orden del ranking. Clase A = los que reúnen hasta el 80 % de la venta solicitada; clase B = hasta el 95 %; clase C = el resto. «% del total» indica la participación del producto sobre el total del listado.</p>
             <p class="ci-foot"><strong>Fórmulas:</strong> venta solicitada = unidades solicitadas × precio unitario; venta despachada = unidades despachadas × precio unitario; valor no despachado = faltante por línea × precio unitario; cumplimiento = unidades despachadas / solicitadas × 100; unidades no despachadas = faltantes / solicitadas × 100; pérdida comercial = valor no despachado / venta solicitada × 100.</p>
         </article>
 
@@ -517,11 +628,48 @@
         <p class="ci-foot" style="margin:0 0 14px">Pase el cursor sobre puntos, barras y segmentos para ver el detalle de cada dato. Use el botón «i» de cada gráfico para ver cómo se interpreta.</p>
 @elseif($vista === 'matriz')
         @if(empty($validated['cliente']))
+            @php
+                $mTot = ['sol'=>(float)$matrixClientes->sum('solicitadas'),'des'=>(float)$matrixClientes->sum('despachadas'),'vs'=>(float)$matrixClientes->sum('venta_solicitada'),'vd'=>(float)$matrixClientes->sum('venta_despachada'),'nd'=>(float)$matrixClientes->sum('valor_no_despachado')];
+                $mCump = $mTot['sol'] > 0 ? ($mTot['des'] / $mTot['sol']) * 100 : 0;
+                $mPerd = $mTot['vs'] > 0 ? ($mTot['nd'] / $mTot['vs']) * 100 : 0;
+                $mN = max(1, $matrixClientes->count());
+            @endphp
+            @if($matrixClientes->isNotEmpty())
+                @php
+                    $mAlta = $matrixClientes->where('prioridad', 'ALTA');
+                    $mAltaND = (float)$mAlta->sum('valor_no_despachado');
+                    $mTopND = $matrixClientes->sortByDesc(fn($r) => (float)$r->valor_no_despachado)->values();
+                    $mTop1 = $mTopND->first();
+                    $mTop3 = $mTot['nd'] > 0 ? ((float)$mTopND->take(3)->sum('valor_no_despachado') / $mTot['nd']) * 100 : 0;
+                    $mPrioColor = ['ALTA'=>'#ef4444','MEDIA'=>'#f59e0b','SEGUIMIENTO'=>'#3b82f6','ATENDIDO'=>'#16a34a'];
+                    $prioBar = '<div class="ci-prio-bar">'; $prioLeg = '<div class="ci-legend" style="margin:0">';
+                    foreach ($mPrioColor as $pk => $pcol) {
+                        $pn = $matrixClientes->where('prioridad', $pk)->count();
+                        if ($pn > 0) $prioBar .= '<i style="width:'.round(($pn / $mN) * 100, 2).'%;background:'.$pcol.'" title="'.$pk.': '.$pn.'"></i>';
+                        $prioLeg .= '<span><i class="ci-dot" style="background:'.$pcol.'"></i>'.$pk.' '.$pn.'</span>';
+                    }
+                    $prioBar .= '</div>'; $prioLeg .= '</div>';
+                @endphp
+                {!! $ciKpiRow([
+                    ['Clientes analizados', number_format($matrixClientes->count()), number_format($matrixTotales['filas']).' combinaciones producto/cliente'],
+                    ['Clientes en prioridad ALTA', number_format($mAlta->count()), number_format(($mAlta->count() / $mN) * 100, 1).'% de los clientes'],
+                    ['Valor no despachado', 'S/ '.number_format($mTot['nd'], 2), 'Sobre S/ '.number_format($mTot['vs'], 2).' solicitados'],
+                    ['Pérdida comercial', number_format($mPerd, 2).'%', 'Valor no despachado / solicitado'],
+                    ['Cumplimiento de despacho', number_format($mCump, 2).'%', number_format($mTot['des'], 0).' de '.number_format($mTot['sol'], 0).' uds'],
+                ]) !!}
+                {!! $ciInsightRow([
+                    [$mAlta->count() > 0 ? 'bad' : 'ok', 'Prioridad ALTA', $mAlta->count() > 0 ? '<b>'.$mAlta->count().'</b> '.($mAlta->count() === 1 ? 'cliente concentra' : 'clientes concentran').' <b>S/ '.number_format($mAltaND, 2).'</b> ('.number_format($mTot['nd'] > 0 ? ($mAltaND / $mTot['nd']) * 100 : 0, 1).'%) del valor no despachado. Conviene atenderlos primero.' : 'Ningún cliente está en prioridad ALTA en este período.'],
+                    ['warn', 'Mayor valor no despachado', '<b>'.e($mTop1->cliente ?? '—').'</b> acumula <b>S/ '.number_format((float)($mTop1->valor_no_despachado ?? 0), 2).'</b> ('.number_format($mTot['nd'] > 0 ? ((float)($mTop1->valor_no_despachado ?? 0) / $mTot['nd']) * 100 : 0, 1).'% del total) con cumplimiento de '.number_format((float)($mTop1->atencion ?? 0), 2).'%.'],
+                    ['', 'Concentración del faltante', 'Los 3 clientes con mayor valor no despachado explican el <b>'.number_format($mTop3, 1).'%</b> del total.'],
+                    ['', 'Distribución por prioridad', $prioBar.$prioLeg],
+                ]) !!}
+            @endif
             <article class="ci-card">
                 <h2>Clientes · Matriz de prioridad <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre matriz de prioridad" aria-expanded="false" aria-controls="ci-info-matrix" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-matrix" role="note" hidden><b>Índice:</b> 0.40 × V + 0.35 × B + 0.25 × F. V compara el faltante del producto con el máximo faltante del cliente; B es 100 menos el cumplimiento de despacho; F compara los pedidos del producto con el máximo del cliente. Faltantes calculados por línea con MAX(solicitado − despachado, 0). % Unidades no despachadas = unidades faltantes / solicitadas × 100. % Pérdida comercial = valor no despachado / valor de venta solicitada × 100.</span></span> <span class="ci-sub">{{ number_format($matrixClientes->count()) }} clientes · {{ number_format($matrixTotales['filas']) }} combinaciones producto/cliente</span></h2>
                 <div class="ci-legend"><span><i class="ci-dot" style="background:#ef4444"></i>ALTA: ≥ 70</span><span><i class="ci-dot" style="background:#f59e0b"></i>MEDIA: 45–69.99</span><span><i class="ci-dot" style="background:#3b82f6"></i>SEGUIMIENTO: menor de 45</span><span><i class="ci-dot" style="background:#16a34a"></i>ATENDIDO: sin faltante</span></div>
                 <p class="ci-foot" style="margin:8px 0 10px">Se muestra un solo registro por cliente. Seleccione «Ver productos» para consultar sus productos y prioridades.</p>
-                <div class="ci-table-wrap"><table class="ci-table ci-table--summary">
+                {!! $ciToolbar('ci-tbl-matriz', 'Buscar cliente...', 'matriz-prioridad') !!}
+                <div class="ci-table-wrap ci-table-wrap--scroll"><table class="ci-table ci-table--summary ci-sticky-first" id="ci-tbl-matriz" data-ci-sort>
                     <thead><tr>
                         <th>Cliente</th><th class="ci-num">Productos</th>
                         <th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th>
@@ -532,19 +680,19 @@
                     <tbody>
                     @forelse($matrixClientes as $r)
                         @php $cls = $priorityClass[$r->prioridad] ?? 'p-atendido'; @endphp
-                        <tr>
+                        <tr class="ci-row-{{ strtolower($r->prioridad) }}">
                             <td><strong>{{ $r->cliente }}</strong></td>
                             <td class="ci-num">{{ number_format($r->productos) }}</td>
                             <td class="ci-num">{{ number_format($r->solicitadas,0) }}</td>
                             <td class="ci-num">{{ number_format($r->despachadas,0) }}</td>
                             <td class="ci-num"><strong>{{ number_format($r->faltantes,0) }}</strong></td>
-                            <td class="ci-num ci-money"><strong>S/ {{ number_format($r->venta_solicitada,2) }}</strong></td>
+                            <td class="ci-num ci-money"><strong>S/ {{ number_format($r->venta_solicitada,2) }}</strong><span class="ci-share">{{ $ciShare($r->venta_solicitada, $mTot['vs']) }}</span></td>
                             <td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td>
-                            <td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td>
-                            <td class="ci-num"><strong>{{ number_format($r->atencion,2) }}%</strong></td>
+                            <td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}<span class="ci-share">{{ $ciShare($r->valor_no_despachado, $mTot['nd']) }}</span></td>
+                            <td class="ci-num">{!! $ciMeter($r->atencion) !!}<strong>{{ number_format($r->atencion,2) }}%</strong></td>
                             <td class="ci-num">{{ number_format($r->unidades_no_despachadas_pct,2) }}%</td>
-                            <td class="ci-num ci-money-loss"><strong>{{ number_format($r->perdida_comercial_pct,2) }}%</strong></td>
-                            <td><span class="ci-pill {{ $cls }}">{{ $r->prioridad }}</span></td>
+                            <td class="ci-num ci-money-loss{{ $ciHot($r->perdida_comercial_pct, $mPerd) }}"><strong>{{ number_format($r->perdida_comercial_pct,2) }}%</strong></td>
+                            <td data-v="{{ $r->indice }}"><span class="ci-pill {{ $cls }}">{{ $r->prioridad }}</span></td>
                             <td class="ci-num">{{ number_format($r->indice,2) }}</td>
                             <td class="ci-action-cell"><a class="ci-link" href="{{ route('commercial-intelligence.index', array_merge($filterParams, ['vista'=>'matriz','cliente'=>$r->client_id])) }}">Ver productos →</a></td>
                         </tr>
@@ -581,11 +729,39 @@
             <article class="ci-card">
                 <a class="ci-back" href="{{ route('commercial-intelligence.index', $matrixParams) }}">← Volver a todos los clientes</a>
                 <div class="ci-detail-head"><h2>Productos y prioridad · {{ $clienteSeleccionado->nombre ?? 'Cliente seleccionado' }} <span class="ci-sub">{{ number_format($matrix->count()) }} productos</span></h2></div>
+                @php
+                    $dTot = ['sol'=>(float)$matrix->sum('solicitadas'),'des'=>(float)$matrix->sum('despachadas'),'vs'=>(float)$matrix->sum('venta_solicitada'),'nd'=>(float)$matrix->sum('valor_no_despachado')];
+                    $dCump = $dTot['sol'] > 0 ? ($dTot['des'] / $dTot['sol']) * 100 : 0;
+                    $dPerd = $dTot['vs'] > 0 ? ($dTot['nd'] / $dTot['vs']) * 100 : 0;
+                    $dN = max(1, $matrix->count());
+                @endphp
+                @if($matrix->isNotEmpty())
+                    @php
+                        $dAlta = $matrix->where('prioridad', 'ALTA');
+                        $dAltaND = (float)$dAlta->sum('valor_no_despachado');
+                        $dTopIdx = $matrix->sortByDesc(fn($r) => (float)$r->indice)->first();
+                        $dTopND = $matrix->sortByDesc(fn($r) => (float)$r->valor_no_despachado)->first();
+                    @endphp
+                    {!! $ciKpiRow([
+                        ['Productos del cliente', number_format($matrix->count()), 'Con pedidos en el período'],
+                        ['Productos en prioridad ALTA', number_format($dAlta->count()), number_format(($dAlta->count() / $dN) * 100, 1).'% de sus productos'],
+                        ['Valor no despachado', 'S/ '.number_format($dTot['nd'], 2), 'Sobre S/ '.number_format($dTot['vs'], 2).' solicitados'],
+                        ['Pérdida comercial', number_format($dPerd, 2).'%', 'Valor no despachado / solicitado'],
+                        ['Cumplimiento de despacho', number_format($dCump, 2).'%', number_format($dTot['des'], 0).' de '.number_format($dTot['sol'], 0).' uds'],
+                    ]) !!}
+                    {!! $ciInsightRow([
+                        [$dAlta->count() > 0 ? 'bad' : 'ok', 'Prioridad ALTA', $dAlta->count() > 0 ? '<b>'.$dAlta->count().'</b> '.($dAlta->count() === 1 ? 'producto suma' : 'productos suman').' <b>S/ '.number_format($dAltaND, 2).'</b> ('.number_format($dTot['nd'] > 0 ? ($dAltaND / $dTot['nd']) * 100 : 0, 1).'%) del valor no despachado de este cliente.' : 'Este cliente no tiene productos en prioridad ALTA.'],
+                        ['warn', 'Índice de prioridad más alto', '<b>'.e($dTopIdx->producto ?? '—').'</b> con índice <b>'.number_format((float)($dTopIdx->indice ?? 0), 2).'</b> ('.e($dTopIdx->prioridad ?? '—').').'],
+                        ['', 'Mayor valor no despachado', '<b>'.e($dTopND->producto ?? '—').'</b> deja <b>S/ '.number_format((float)($dTopND->valor_no_despachado ?? 0), 2).'</b> sin despachar (cumplimiento '.number_format((float)($dTopND->atencion ?? 0), 2).'%).'],
+                    ]) !!}
+                @endif
+
                 <div class="ci-legend"><span><i class="ci-dot" style="background:#ef4444"></i>ALTA: ≥ 70</span><span><i class="ci-dot" style="background:#f59e0b"></i>MEDIA: 45–69.99</span><span><i class="ci-dot" style="background:#3b82f6"></i>SEGUIMIENTO: menor de 45</span><span><i class="ci-dot" style="background:#16a34a"></i>ATENDIDO: sin faltante</span></div>
-                <div class="ci-table-wrap"><table class="ci-table ci-table--detail"><thead><tr><th>Prioridad</th><th>Producto</th><th>SKU</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th><th class="ci-num">Valor de venta solicitada (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-num">% Unidades no despachadas</th><th class="ci-num">% Pérdida comercial</th><th class="ci-num">Índice de prioridad</th></tr></thead><tbody>
+                {!! $ciToolbar('ci-tbl-matriz-cliente', 'Buscar producto o SKU...', 'matriz-cliente-productos') !!}
+                <div class="ci-table-wrap ci-table-wrap--scroll"><table class="ci-table ci-table--detail" id="ci-tbl-matriz-cliente" data-ci-sort><thead><tr><th>Prioridad</th><th>Producto</th><th>SKU</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th><th class="ci-num">Valor de venta solicitada (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-num">% Unidades no despachadas</th><th class="ci-num">% Pérdida comercial</th><th class="ci-num">Índice de prioridad</th></tr></thead><tbody>
                     @forelse($matrix as $r)
                         @php $cls = $priorityClass[$r->prioridad] ?? 'p-atendido'; @endphp
-                        <tr><td><span class="ci-pill {{ $cls }}">{{ $r->prioridad }}</span></td><td>{{ $r->producto }}</td><td><strong>{{ $r->sku }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num"><strong>{{ number_format($r->faltantes,0) }}</strong></td><td class="ci-num ci-money">S/ {{ number_format($r->venta_solicitada,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num">{{ number_format($r->atencion,2) }}%</td><td class="ci-num">{{ number_format($r->unidades_no_despachadas_pct,2) }}%</td><td class="ci-num ci-money-loss">{{ number_format($r->perdida_comercial_pct,2) }}%</td><td class="ci-num">{{ number_format($r->indice,2) }}</td></tr>
+                        <tr class="ci-row-{{ strtolower($r->prioridad) }}"><td data-v="{{ $r->indice }}"><span class="ci-pill {{ $cls }}">{{ $r->prioridad }}</span></td><td>{{ $r->producto }}</td><td><strong>{{ $r->sku }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num"><strong>{{ number_format($r->faltantes,0) }}</strong></td><td class="ci-num ci-money">S/ {{ number_format($r->venta_solicitada,2) }}<span class="ci-share">{{ $ciShare($r->venta_solicitada, $dTot['vs']) }}</span></td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}<span class="ci-share">{{ $ciShare($r->valor_no_despachado, $dTot['nd']) }}</span></td><td class="ci-num">{!! $ciMeter($r->atencion) !!}{{ number_format($r->atencion,2) }}%</td><td class="ci-num">{{ number_format($r->unidades_no_despachadas_pct,2) }}%</td><td class="ci-num ci-money-loss{{ $ciHot($r->perdida_comercial_pct, $dPerd) }}">{{ number_format($r->perdida_comercial_pct,2) }}%</td><td class="ci-num">{{ number_format($r->indice,2) }}</td></tr>
                     @empty<tr><td colspan="14" class="ci-empty">No hay productos que coincidan con los filtros.</td></tr>@endforelse
                 </tbody>
                 @if($matrix->isNotEmpty())
@@ -607,9 +783,10 @@
 
         <section class="ci-grid">
             <article class="ci-card"><h2>Demanda y atención por segmento <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre demanda por segmento" aria-expanded="false" aria-controls="ci-info-segment" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-segment" role="note" hidden>Pedidos distintos y sumas de unidades por tipo de cliente. Venta despachada = despachado × precio unitario. Valor no despachado = MAX(solicitado − despachado, 0) × precio unitario por línea. Cumplimiento = unidades despachadas / solicitadas × 100.</span></span></h2>
+                @php $segVS = (float)$porTipo->sum('venta_solicitada'); @endphp
                 <div class="ci-table-wrap"><table class="ci-table"><thead><tr><th>Segmento</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th><th class="ci-num">Valor de venta solicitada (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th></tr></thead><tbody>
                 @forelse($porTipo as $r) @php $pct = (float)$r->solicitadas > 0 ? ((float)$r->despachadas/(float)$r->solicitadas)*100 : 0; @endphp
-                    <tr><td><strong>{{ $r->tipo }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num">{{ number_format($r->faltantes,0) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_solicitada,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num">{{ number_format($pct,2) }}%</td></tr>
+                    <tr><td><strong>{{ $r->tipo }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num">{{ number_format($r->faltantes,0) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_solicitada,2) }}<span class="ci-share">{{ $ciShare($r->venta_solicitada, $segVS) }}</span></td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num">{!! $ciMeter($pct) !!}{{ number_format($pct,2) }}%</td></tr>
                 @empty<tr><td colspan="8" class="ci-empty">No hay información para el período seleccionado.</td></tr>@endforelse
                 </tbody></table></div>
             </article>
@@ -623,15 +800,53 @@
         </section>
 
     @elseif($vista === 'clientes')
+        @php
+            $cTot = ['ped'=>(float)$resumenClientes->sum('pedidos'),'sol'=>(float)$resumenClientes->sum('solicitadas'),'des'=>(float)$resumenClientes->sum('despachadas'),'fal'=>(float)$resumenClientes->sum('faltantes'),'vs'=>(float)$resumenClientes->sum('venta_solicitada'),'vd'=>(float)$resumenClientes->sum('venta_despachada'),'nd'=>(float)$resumenClientes->sum('valor_no_despachado')];
+            $cCump = $cTot['sol'] > 0 ? ($cTot['des'] / $cTot['sol']) * 100 : 0;
+            $cFalt = $cTot['sol'] > 0 ? ($cTot['fal'] / $cTot['sol']) * 100 : 0;
+            $cPerd = $cTot['vs'] > 0 ? ($cTot['nd'] / $cTot['vs']) * 100 : 0;
+            $cN = max(1, $resumenClientes->count());
+        @endphp
+        @if($resumenClientes->isNotEmpty())
+            @php
+                $cTopVS = $resumenClientes->sortByDesc(fn($r) => (float)$r->venta_solicitada)->values();
+                $cTop3VS = $cTot['vs'] > 0 ? ((float)$cTopVS->take(3)->sum('venta_solicitada') / $cTot['vs']) * 100 : 0;
+                $cTop3Nombres = $cTopVS->take(3)->map(fn($r) => '<b>'.e($r->cliente).'</b>')->implode(', ');
+                $cTopND = $resumenClientes->sortByDesc(fn($r) => (float)$r->valor_no_despachado)->first();
+                $cProm = $cTot['vs'] / $cN;
+                $cAtender = $resumenClientes->filter(fn($r) => (float)$r->venta_solicitada >= $cProm && (float)$r->valor_no_despachado > 0)->sortBy(fn($r) => (float)$r->atencion)->first();
+            @endphp
+            {!! $ciKpiRow([
+                ['Clientes con pedidos', number_format($resumenClientes->count()), number_format($cTot['ped']).' pedidos en el período'],
+                ['Venta solicitada', 'S/ '.number_format($cTot['vs'], 2), 'Promedio por cliente S/ '.number_format($cProm, 2)],
+                ['Valor no despachado', 'S/ '.number_format($cTot['nd'], 2), 'Valor comercial pendiente'],
+                ['Pérdida comercial', number_format($cPerd, 2).'%', 'Valor no despachado / solicitado'],
+                ['Cumplimiento de despacho', number_format($cCump, 2).'%', number_format($cTot['des'], 0).' de '.number_format($cTot['sol'], 0).' uds'],
+            ]) !!}
+            {!! $ciInsightRow([
+                ['', 'Concentración de cartera', $cTop3Nombres.' concentran el <b>'.number_format($cTop3VS, 1).'%</b> de la venta solicitada.'],
+                ['warn', 'Mayor valor no despachado', '<b>'.e($cTopND->cliente ?? '—').'</b> acumula <b>S/ '.number_format((float)($cTopND->valor_no_despachado ?? 0), 2).'</b> ('.number_format($cTot['nd'] > 0 ? ((float)($cTopND->valor_no_despachado ?? 0) / $cTot['nd']) * 100 : 0, 1).'% del total).'],
+                [$cAtender ? 'bad' : 'ok', 'Cliente a atender primero', $cAtender ? '<b>'.e($cAtender->cliente).'</b>: compra por encima del promedio (S/ '.number_format((float)$cAtender->venta_solicitada, 2).') pero solo recibe el <b>'.number_format((float)$cAtender->atencion, 2).'%</b> de lo solicitado.' : 'Ningún cliente de venta superior al promedio presenta faltantes.'],
+            ]) !!}
+        @endif
         <article class="ci-card">
             <h2>Clientes · {{ $tipoCliente ? str_replace('_',' ', $tipoCliente) : 'Todos los tipos' }} <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre resumen de clientes" aria-expanded="false" aria-controls="ci-info-clients" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-clients" role="note" hidden>Pedidos distintos y totales de unidades por cliente. Cumplimiento = unidades despachadas / unidades solicitadas × 100. Valor comercial no despachado = suma del faltante por línea × precio unitario.</span></span> <span class="ci-sub">{{ number_format($resumenClientes->count()) }} clientes con pedidos en el período</span></h2>
             <p class="ci-foot" style="margin:0 0 10px">Seleccione un cliente para consultar su detalle de productos.</p>
-            <div class="ci-table-wrap"><table class="ci-table ci-table--summary">
+            {!! $ciToolbar('ci-tbl-clientes', 'Buscar cliente...', 'resumen-clientes') !!}
+            <div class="ci-table-wrap ci-table-wrap--scroll"><table class="ci-table ci-table--summary ci-sticky-first" id="ci-tbl-clientes" data-ci-sort>
                 <thead><tr><th>Cliente</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th><th class="ci-num">Valor de venta solicitada (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-num">% Unidades no despachadas</th><th class="ci-num">% Pérdida comercial</th><th class="ci-action-cell">Detalle</th></tr></thead><tbody>
                 @forelse($resumenClientes as $r)
-                    <tr><td><strong>{{ $r->cliente }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num">{{ number_format($r->faltantes,0) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_solicitada,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}</td><td class="ci-num">{{ number_format($r->atencion,2) }}%</td><td class="ci-num">{{ number_format($r->unidades_no_despachadas_pct,2) }}%</td><td class="ci-num ci-money-loss">{{ number_format($r->perdida_comercial_pct,2) }}%</td><td class="ci-action-cell"><a class="ci-link" href="{{ route('commercial-intelligence.index', array_merge($clientParams, ['vista'=>'detalle','cliente_detalle'=>$r->client_id])) }}">Ver productos →</a></td></tr>
+                    <tr><td><strong>{{ $r->cliente }}</strong></td><td class="ci-num">{{ number_format($r->pedidos) }}</td><td class="ci-num">{{ number_format($r->solicitadas,0) }}</td><td class="ci-num">{{ number_format($r->despachadas,0) }}</td><td class="ci-num">{{ number_format($r->faltantes,0) }}</td><td class="ci-num ci-money">S/ {{ number_format($r->venta_solicitada,2) }}<span class="ci-share">{{ $ciShare($r->venta_solicitada, $cTot['vs']) }}</span></td><td class="ci-num ci-money">S/ {{ number_format($r->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($r->valor_no_despachado,2) }}<span class="ci-share">{{ $ciShare($r->valor_no_despachado, $cTot['nd']) }}</span></td><td class="ci-num">{!! $ciMeter($r->atencion) !!}{{ number_format($r->atencion,2) }}%</td><td class="ci-num">{{ number_format($r->unidades_no_despachadas_pct,2) }}%</td><td class="ci-num ci-money-loss{{ $ciHot($r->perdida_comercial_pct, $cPerd) }}">{{ number_format($r->perdida_comercial_pct,2) }}%</td><td class="ci-action-cell"><a class="ci-link" href="{{ route('commercial-intelligence.index', array_merge($clientParams, ['vista'=>'detalle','cliente_detalle'=>$r->client_id])) }}">Ver productos →</a></td></tr>
                 @empty<tr><td colspan="12" class="ci-empty">No hay clientes para los filtros seleccionados.</td></tr>@endforelse
-                </tbody></table></div>
+                </tbody>
+                @if($resumenClientes->isNotEmpty())
+                    <tfoot><tr><th>TOTAL</th><th class="ci-num">{{ number_format($cTot['ped']) }}</th>
+                        <th class="ci-num">{{ number_format($cTot['sol'],0) }}</th><th class="ci-num">{{ number_format($cTot['des'],0) }}</th><th class="ci-num">{{ number_format($cTot['fal'],0) }}</th>
+                        <th class="ci-num ci-money">S/ {{ number_format($cTot['vs'],2) }}</th><th class="ci-num ci-money">S/ {{ number_format($cTot['vd'],2) }}</th><th class="ci-num ci-money-loss">S/ {{ number_format($cTot['nd'],2) }}</th>
+                        <th class="ci-num">{{ number_format($cCump,2) }}%</th><th class="ci-num">{{ number_format($cFalt,2) }}%</th><th class="ci-num ci-money-loss">{{ number_format($cPerd,2) }}%</th><th></th>
+                    </tr></tfoot>
+                @endif
+                </table></div>
         </article>
 
     @else
@@ -639,9 +854,36 @@
             <a class="ci-back" href="{{ route('commercial-intelligence.index', $clientParams) }}">← Volver a todos los clientes</a>
             @if($clienteDetalle)
                 <div class="ci-detail-head"><h2>Productos solicitados por {{ $clienteDetalle->nombre }} <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre detalle de productos del cliente" aria-expanded="false" aria-controls="ci-info-client-detail" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-client-detail" role="note" hidden>Los importes se calculan por línea: solicitado × precio, despachado × precio y MAX(solicitado − despachado, 0) × precio. Cumplimiento = despachado / solicitado × 100.</span></span></h2><span class="ci-sub">Ordenados de mayor a menor por unidades solicitadas</span></div>
-                <div class="ci-table-wrap"><table class="ci-table ci-table--detail"><thead><tr><th>#</th><th>Producto</th><th>SKU</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th><th class="ci-num">Valor de venta solicitada (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-num">% Unidades no despachadas</th><th class="ci-num">% Pérdida comercial</th></tr></thead><tbody>
+                @php
+                    $kTot = ['sol'=>(float)$productosCliente->sum('solicitadas'),'des'=>(float)$productosCliente->sum('despachadas'),'vs'=>(float)$productosCliente->sum('venta_solicitada'),'nd'=>(float)$productosCliente->sum('valor_no_despachado')];
+                    $kCump = $kTot['sol'] > 0 ? ($kTot['des'] / $kTot['sol']) * 100 : 0;
+                    $kPerd = $kTot['vs'] > 0 ? ($kTot['nd'] / $kTot['vs']) * 100 : 0;
+                    $kN = max(1, $productosCliente->count());
+                @endphp
+                @if($productosCliente->isNotEmpty())
+                    @php
+                        $kTopVS = $productosCliente->sortByDesc(fn($p) => (float)$p->venta_solicitada)->first();
+                        $kTopND = $productosCliente->sortByDesc(fn($p) => (float)$p->valor_no_despachado)->first();
+                        $kBajo = $productosCliente->filter(fn($p) => (float)$p->atencion < 80)->count();
+                    @endphp
+                    {!! $ciKpiRow([
+                        ['Productos solicitados', number_format($productosCliente->count()), 'En el período seleccionado'],
+                        ['Venta solicitada', 'S/ '.number_format($kTot['vs'], 2), 'Valor no despachado S/ '.number_format($kTot['nd'], 2)],
+                        ['Pérdida comercial', number_format($kPerd, 2).'%', 'Valor no despachado / solicitado'],
+                        ['Cumplimiento de despacho', number_format($kCump, 2).'%', number_format($kTot['des'], 0).' de '.number_format($kTot['sol'], 0).' uds'],
+                        ['Productos bajo 80%', number_format($kBajo), number_format(($kBajo / $kN) * 100, 1).'% de sus productos'],
+                    ]) !!}
+                    {!! $ciInsightRow([
+                        ['', 'Producto principal', '<b>'.e($kTopVS->producto ?? '—').'</b> representa el <b>'.number_format($kTot['vs'] > 0 ? ((float)($kTopVS->venta_solicitada ?? 0) / $kTot['vs']) * 100 : 0, 1).'%</b> de la venta solicitada a este cliente.'],
+                        ['warn', 'Mayor valor no despachado', '<b>'.e($kTopND->producto ?? '—').'</b> deja <b>S/ '.number_format((float)($kTopND->valor_no_despachado ?? 0), 2).'</b> sin despachar ('.number_format($kTot['nd'] > 0 ? ((float)($kTopND->valor_no_despachado ?? 0) / $kTot['nd']) * 100 : 0, 1).'% del faltante del cliente).'],
+                        [$kBajo > 0 ? 'bad' : 'ok', 'Cumplimiento bajo', $kBajo > 0 ? '<b>'.$kBajo.'</b> de '.$productosCliente->count().' productos tienen un cumplimiento menor al 80%.' : 'Todos los productos superan el 80% de cumplimiento.'],
+                    ]) !!}
+                @endif
+
+                {!! $ciToolbar('ci-tbl-detalle', 'Buscar producto o SKU...', 'detalle-cliente-productos') !!}
+                <div class="ci-table-wrap ci-table-wrap--scroll"><table class="ci-table ci-table--detail" id="ci-tbl-detalle" data-ci-sort><thead><tr><th>#</th><th>Producto</th><th>SKU</th><th class="ci-num">Pedidos</th><th class="ci-num">Unidades solicitadas</th><th class="ci-num">Unidades despachadas</th><th class="ci-num">Unidades faltantes</th><th class="ci-num">Valor de venta solicitada (S/)</th><th class="ci-num">Valor de venta despachada (S/)</th><th class="ci-num">Valor comercial no despachado (S/)</th><th class="ci-num">% Cumplimiento de despacho</th><th class="ci-num">% Unidades no despachadas</th><th class="ci-num">% Pérdida comercial</th></tr></thead><tbody>
                 @forelse($productosCliente as $i=>$p)
-                    <tr><td>{{ $i+1 }}</td><td><strong>{{ $p->producto }}</strong></td><td>{{ $p->sku }}</td><td class="ci-num">{{ number_format($p->pedidos) }}</td><td class="ci-num"><strong>{{ number_format($p->solicitadas,0) }}</strong></td><td class="ci-num">{{ number_format($p->despachadas,0) }}</td><td class="ci-num">{{ number_format($p->faltantes,0) }}</td><td class="ci-num ci-money">S/ {{ number_format($p->venta_solicitada,2) }}</td><td class="ci-num ci-money">S/ {{ number_format($p->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($p->valor_no_despachado,2) }}</td><td class="ci-num">{{ number_format($p->atencion,2) }}%</td><td class="ci-num">{{ number_format($p->unidades_no_despachadas_pct,2) }}%</td><td class="ci-num ci-money-loss">{{ number_format($p->perdida_comercial_pct,2) }}%</td></tr>
+                    <tr><td>{{ $i+1 }}</td><td><strong>{{ $p->producto }}</strong></td><td>{{ $p->sku }}</td><td class="ci-num">{{ number_format($p->pedidos) }}</td><td class="ci-num"><strong>{{ number_format($p->solicitadas,0) }}</strong></td><td class="ci-num">{{ number_format($p->despachadas,0) }}</td><td class="ci-num">{{ number_format($p->faltantes,0) }}</td><td class="ci-num ci-money">S/ {{ number_format($p->venta_solicitada,2) }}<span class="ci-share">{{ $ciShare($p->venta_solicitada, $kTot['vs']) }}</span></td><td class="ci-num ci-money">S/ {{ number_format($p->venta_despachada,2) }}</td><td class="ci-num ci-money-loss">S/ {{ number_format($p->valor_no_despachado,2) }}<span class="ci-share">{{ $ciShare($p->valor_no_despachado, $kTot['nd']) }}</span></td><td class="ci-num">{!! $ciMeter($p->atencion) !!}{{ number_format($p->atencion,2) }}%</td><td class="ci-num">{{ number_format($p->unidades_no_despachadas_pct,2) }}%</td><td class="ci-num ci-money-loss{{ $ciHot($p->perdida_comercial_pct, $kPerd) }}">{{ number_format($p->perdida_comercial_pct,2) }}%</td></tr>
                 @empty<tr><td colspan="13" class="ci-empty">No hay productos registrados para este cliente en el período.</td></tr>@endforelse
                 </tbody>
                 @if($productosCliente->isNotEmpty())
@@ -675,6 +917,77 @@ document.addEventListener('click',function(e){
  });
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.ci-info-panel').forEach(p=>p.hidden=true);document.querySelectorAll('[data-ci-info]').forEach(b=>b.setAttribute('aria-expanded','false'));}});
+</script>
+
+
+<script>
+(function(){
+ var NUMRE=/^[\sS\/%\-+\d.,]+$/;
+ function cellVal(c){var x=c.cloneNode(true);x.querySelectorAll('.ci-share,.ci-meter,.ci-abc').forEach(function(n){n.remove();});return x.textContent.replace(/\s+/g,' ').trim();}
+ function toNum(s){var m=String(s).replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):null;}
+ function bodyRows(tb){return Array.prototype.slice.call(tb.tBodies[0].rows).filter(function(r){return !r.querySelector('.ci-empty');});}
+
+ document.querySelectorAll('table[data-ci-sort]').forEach(function(tb){
+  var ths=tb.tHead.rows[0].cells;
+  Array.prototype.forEach.call(ths,function(th,idx){
+   if(th.classList.contains('ci-action-cell'))return;
+   th.setAttribute('title','Clic para ordenar');
+   th.addEventListener('click',function(){
+    var dir=th.classList.contains('is-asc')?'desc':'asc';
+    Array.prototype.forEach.call(ths,function(x){x.classList.remove('is-asc','is-desc');});
+    th.classList.add(dir==='asc'?'is-asc':'is-desc');
+    var rows=bodyRows(tb);
+    var vals=rows.map(function(r){var c=r.cells[idx];if(!c)return '';return c.hasAttribute('data-v')?c.getAttribute('data-v'):cellVal(c);});
+    var numeric=vals.every(function(v){return v===''||NUMRE.test(v);});
+    var items=rows.map(function(r,i){return {r:r,v:numeric?toNum(vals[i]):vals[i].toLowerCase()};});
+    items.sort(function(a,b){
+     if(numeric){var av=a.v===null?-Infinity:a.v,bv=b.v===null?-Infinity:b.v;return dir==='asc'?av-bv:bv-av;}
+     return dir==='asc'?a.v.localeCompare(b.v):b.v.localeCompare(a.v);
+    });
+    var body=tb.tBodies[0];
+    items.forEach(function(it){body.appendChild(it.r);});
+   });
+  });
+ });
+
+ document.querySelectorAll('[data-ci-filter]').forEach(function(inp){
+  var id=inp.getAttribute('data-ci-filter'),tb=document.getElementById(id);
+  var cnt=document.querySelector('[data-ci-count="'+id+'"]');
+  if(!tb)return;
+  function apply(){
+   var q=inp.value.trim().toLowerCase(),rows=bodyRows(tb),shown=0;
+   rows.forEach(function(r){var ok=!q||r.textContent.toLowerCase().indexOf(q)>-1;r.style.display=ok?'':'none';if(ok)shown++;});
+   if(cnt)cnt.textContent=shown+' de '+rows.length+' filas';
+  }
+  inp.addEventListener('input',apply);apply();
+ });
+
+ document.querySelectorAll('[data-ci-export]').forEach(function(btn){
+  btn.addEventListener('click',function(){
+   var tb=document.getElementById(btn.getAttribute('data-ci-export'));if(!tb)return;
+   var head=[],skip=[];
+   Array.prototype.forEach.call(tb.tHead.rows[0].cells,function(th,i){if(th.classList.contains('ci-action-cell')){skip.push(i);return;}head.push(th.textContent.trim());});
+   var q=function(v){return '"'+String(v).replace(/"/g,'""')+'"';};
+   var lines=[head.map(q).join(',')];
+   bodyRows(tb).forEach(function(r){
+    if(r.style.display==='none')return;
+    var out=[];
+    Array.prototype.forEach.call(r.cells,function(c,i){
+     if(skip.indexOf(i)>-1)return;
+     var v=cellVal(c);
+     if(c.classList.contains('ci-num')&&v!==''&&NUMRE.test(v)&&toNum(v)!==null){out.push(toNum(v));}else{out.push(q(v));}
+    });
+    lines.push(out.join(','));
+   });
+   var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});
+   var a=document.createElement('a');
+   a.href=URL.createObjectURL(blob);
+   a.download=(btn.getAttribute('data-ci-file')||'tabla')+'-'+new Date().toISOString().slice(0,10)+'.csv';
+   document.body.appendChild(a);a.click();
+   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},0);
+  });
+ });
+})();
 </script>
 
 @endsection
