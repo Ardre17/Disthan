@@ -485,6 +485,8 @@ Route::middleware('auth')->group(function () {
         ->name('commercial-intelligence.index');
     Route::get('/inteligencia-comercial/pdf', [CommercialIntelligenceController::class, 'exportPdf'])
         ->name('commercial-intelligence.pdf');
+    Route::get('/inteligencia-comercial/excel', [CommercialIntelligenceController::class, 'exportExcel'])
+        ->name('commercial-intelligence.excel');
 
     Route::get('/products/proyectado', [ProductController::class, 'proyectado'])
         ->name('products.proyectado');
