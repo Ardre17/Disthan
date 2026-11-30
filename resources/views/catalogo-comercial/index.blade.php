@@ -568,7 +568,7 @@
             {{-- 6. Pareto --}}
             <article class="ci-chart-card ci-span-3">
                 <div class="ci-chart-head">
-                    <div><h2>Pareto: concentración de venta por producto</h2><span class="ci-chart-sub">@if($paretoList->isNotEmpty())@if($pareto80){{ $pareto80 }} {{ $pareto80===1 ? 'producto concentra' : 'productos concentran' }} el 80% del valor solicitado @else El top {{ $paretoList->count() }} acumula {{ number_format($paretoTopShare,1) }}% del valor solicitado @endif @else Top 15 productos @endif</span></div>
+                    <div><h2>Pareto: Concentración de venta por producto</h2><span class="ci-chart-sub">@if($paretoList->isNotEmpty())@if($pareto80){{ $pareto80 }} {{ $pareto80===1 ? 'producto concentra' : 'productos concentran' }} el 80% del valor solicitado @else El top {{ $paretoList->count() }} acumula {{ number_format($paretoTopShare,1) }}% del valor solicitado @endif @else Top 15 productos @endif</span></div>
                     <span class="ci-info-wrap"><button type="button" class="ci-info-btn" aria-label="Información sobre el Pareto de ventas" aria-expanded="false" aria-controls="ci-info-g-pareto" data-ci-info>i</button><span class="ci-info-panel" id="ci-info-g-pareto" role="note" hidden>Columnas: valor de venta solicitado de los 15 productos principales (eje izquierdo, S/). Línea: porcentaje acumulado sobre el valor solicitado de todos los productos del período (eje derecho). Las columnas en azul intenso son los productos que se necesitan para alcanzar el 80% acumulado.</span></span>
                 </div>
                 @if($paretoProductos->isNotEmpty())
