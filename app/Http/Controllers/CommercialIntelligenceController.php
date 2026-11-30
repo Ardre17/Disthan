@@ -509,9 +509,9 @@ class CommercialIntelligenceController extends Controller
 
 
     /**
-     * Exporta los resultados completos de Inteligencia Comercial a un libro Excel
-     * compatible con Excel (SpreadsheetML 2003), sin dependencias externas.
-     * scope=current exporta la pestaña solicitada; scope=all genera varias hojas.
+     * Exporta los resultados de Inteligencia Comercial a un libro Excel real (.xlsx),
+     * sin dependencias externas. Respeta los filtros aplicados en pantalla.
+     * scope=current exporta la pestaña solicitada; scope=all genera un informe con varias hojas.
      */
     public function exportExcel(Request $request)
     {
@@ -555,6 +555,7 @@ class CommercialIntelligenceController extends Controller
             $dataProductos = $obtenerDatos('productos');
             $dataGraficos = $obtenerDatos('graficos');
 
+            $hojas[] = $this->excelSummarySheet($dataMatriz);
             $hojas[] = $this->excelSheetForView('matriz', $dataMatriz, $aFilas);
             $hojas[] = $this->excelSheetForView('clientes', $dataClientes, $aFilas);
             $hojas[] = $this->excelSheetForView('productos', $dataProductos, $aFilas);
@@ -566,14 +567,80 @@ class CommercialIntelligenceController extends Controller
             }
         }
 
-        $xml = $this->buildSpreadsheetXml($hojas);
-        $filename = 'inteligencia-comercial-' . ($scope === 'all' ? 'informe-completo-' : 'vista-' . $vistaActual . '-') . now()->format('Ymd-His') . '.xls';
+        // Cada hoja lleva en su encabezado los filtros con los que se generó.
+        $filtros = $this->excelFiltersLabel($baseParams);
+        foreach ($hojas as $i => $hoja) {
+            $hojas[$i]['filtros'] = $filtros;
+        }
 
-        return response($xml, 200, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+        $contenido = $this->buildXlsx($hojas);
+        $filename = 'inteligencia-comercial-' . ($scope === 'all' ? 'informe-completo-' : 'vista-' . $vistaActual . '-') . now()->format('Ymd-His') . '.xlsx';
+
+        return response($contenido, 200, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Length' => (string) strlen($contenido),
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
         ]);
+    }
+
+    /** Texto legible con los filtros aplicados, para el encabezado de cada hoja. */
+    private function excelFiltersLabel(array $p): string
+    {
+        $fecha = function ($d) {
+            try { return \Carbon\Carbon::parse($d)->format('d/m/Y'); } catch (\Throwable $e) { return (string) $d; }
+        };
+        $nombreCliente = function ($id) {
+            return DB::table('clients')->where('id', (int) $id)
+                ->selectRaw("COALESCE(NULLIF(nombre_comercial, ''), razon_social, 'Cliente sin nombre') AS n")->value('n');
+        };
+
+        $partes = [];
+        $desde = $p['desde'] ?? null;
+        $hasta = $p['hasta'] ?? null;
+        $partes[] = ($desde || $hasta)
+            ? 'Período: ' . ($desde ? $fecha($desde) : 'inicio') . ' al ' . ($hasta ? $fecha($hasta) : 'hoy')
+            : 'Período: todo el histórico';
+        $partes[] = 'Tipo de cliente: ' . (!empty($p['tipo_cliente']) ? $p['tipo_cliente'] : 'todos');
+        if (!empty($p['cliente'])) { $partes[] = 'Cliente: ' . ($nombreCliente($p['cliente']) ?? $p['cliente']); }
+        if (!empty($p['cliente_detalle'])) { $partes[] = 'Cliente (detalle): ' . ($nombreCliente($p['cliente_detalle']) ?? $p['cliente_detalle']); }
+        if (!empty($p['producto'])) { $partes[] = 'Producto: ' . $p['producto']; }
+        if (!empty($p['categoria'])) { $partes[] = 'Categoría: ' . $p['categoria']; }
+        if (!empty($p['prioridad'])) { $partes[] = 'Prioridad: ' . $p['prioridad']; }
+
+        return implode('  ·  ', $partes);
+    }
+
+    /** Hoja de resumen con los indicadores generales (solo en el informe completo). */
+    private function excelSummarySheet($data): array
+    {
+        $t = $data->totales ?? null;
+        $sol = (float) ($t->solicitadas ?? 0);
+        $des = (float) ($t->despachadas ?? 0);
+        $vs = (float) ($t->venta_solicitada ?? 0);
+        $nd = (float) ($t->valor_no_despachado ?? 0);
+
+        $fila = fn ($label, $valor, $estilo) => [$label, ['v' => $valor, 's' => $estilo]];
+
+        return [
+            'name' => 'Resumen',
+            'title' => 'Inteligencia Comercial · Resumen general',
+            'keys' => ['indicador', 'valor'],
+            'headers' => ['Indicador', 'Valor'],
+            'rows' => [
+                $fila('Pedidos', (float) ($t->pedidos ?? 0), 'int'),
+                $fila('Unidades solicitadas', $sol, 'int'),
+                $fila('Unidades despachadas', $des, 'int'),
+                $fila('Unidades no despachadas', (float) ($t->faltantes ?? 0), 'int'),
+                $fila('Venta solicitada (S/)', $vs, 'money'),
+                $fila('Venta despachada (S/)', (float) ($t->venta_despachada ?? 0), 'money'),
+                $fila('Valor no despachado (S/)', $nd, 'money'),
+                $fila('Cumplimiento de despacho (%)', $sol > 0 ? ($des / $sol) * 100 : 0, 'pct'),
+                $fila('Pérdida comercial (%)', $vs > 0 ? ($nd / $vs) * 100 : 0, 'pct'),
+            ],
+            'totals' => false,
+            'filter' => false,
+        ];
     }
 
     private function excelGraphicSheets($data, callable $aFilas): array
@@ -581,29 +648,32 @@ class CommercialIntelligenceController extends Controller
         $sets = [
             ['Ventas por tipo', $data->ventasPorTipo, [
                 'tipo'=>'Tipo de cliente', 'venta_solicitada'=>'Venta solicitada (S/)',
-                'venta_despachada'=>'Venta despachada (S/)', 'valor_no_despachado'=>'Valor no despachado (S/)']],
+                'venta_despachada'=>'Venta despachada (S/)', 'valor_no_despachado'=>'Valor no despachado (S/)'], true],
             ['Ventas por categoria', $data->ventasPorCategoria, [
-                'categoria'=>'Categoría', 'venta_solicitada'=>'Venta solicitada (S/)']],
+                'categoria'=>'Categoría', 'venta_solicitada'=>'Venta solicitada (S/)'], true],
             ['Evolucion semanal', $data->evolucionSemanal, [
                 'semana'=>'Semana', 'venta_solicitada'=>'Venta solicitada (S/)',
-                'venta_despachada'=>'Venta despachada (S/)', 'valor_no_despachado'=>'Valor no despachado (S/)']],
+                'venta_despachada'=>'Venta despachada (S/)', 'valor_no_despachado'=>'Valor no despachado (S/)'], true],
             ['Productos dispersion', $data->productosScatter, [
                 'sku'=>'SKU', 'producto'=>'Producto', 'solicitadas'=>'Unidades solicitadas',
                 'despachadas'=>'Unidades despachadas', 'venta_solicitada'=>'Venta solicitada (S/)',
-                'cumplimiento'=>'Cumplimiento (%)', 'valor_no_despachado'=>'Valor no despachado (S/)']],
+                'cumplimiento'=>'Cumplimiento (%)', 'valor_no_despachado'=>'Valor no despachado (S/)'], true],
             ['Pareto productos', $data->paretoProductos, [
                 'sku'=>'SKU', 'producto'=>'Producto', 'venta_solicitada'=>'Venta solicitada (S/)',
-                'porcentaje_acumulado'=>'Porcentaje acumulado (%)']],
+                'porcentaje_acumulado'=>'Porcentaje acumulado (%)'], false],
             ['Productos mayor perdida', $data->topProductosPerdida, [
-                'sku'=>'SKU', 'producto'=>'Producto', 'valor_no_despachado'=>'Valor no despachado (S/)']],
+                'sku'=>'SKU', 'producto'=>'Producto', 'valor_no_despachado'=>'Valor no despachado (S/)'], true],
         ];
 
         $out = [];
-        foreach ($sets as [$name, $collection, $columns]) {
+        foreach ($sets as [$name, $collection, $columns, $totals]) {
             $out[] = [
                 'name' => $name,
+                'title' => 'Inteligencia Comercial · Gráficos · ' . $name,
+                'keys' => array_keys($columns),
                 'headers' => array_values($columns),
                 'rows' => $aFilas($collection, $columns),
+                'totals' => $totals,
             ];
         }
         return $out;
@@ -611,7 +681,9 @@ class CommercialIntelligenceController extends Controller
 
     private function excelSheetForView(string $vista, $data, callable $aFilas): array
     {
-        $num = fn ($v) => is_numeric($v) ? (float) $v : ($v ?? '');
+        $title = null;
+        $sumPedidos = false;
+
         switch ($vista) {
             case 'matriz':
                 if (!empty($data->validated['cliente'])) {
@@ -620,22 +692,27 @@ class CommercialIntelligenceController extends Controller
                         'solicitadas' => 'Unidades solicitadas', 'despachadas' => 'Unidades despachadas',
                         'faltantes' => 'Unidades no despachadas', 'precio_unitario_promedio' => 'Precio unitario promedio',
                         'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
-                        'valor_no_despachado' => 'Valor no despachado (S/)',
+                        'valor_no_despachado' => 'Valor no despachado (S/)', 'atencion' => 'Cumplimiento (%)',
+                        'unidades_no_despachadas_pct' => '% unidades no despachadas', 'perdida_comercial_pct' => '% pérdida comercial',
+                        'prioridad' => 'Prioridad', 'indice' => 'Índice de prioridad',
                     ];
                     $rows = $aFilas($data->matrix, $cols);
-                    $headers = array_values($cols);
                     $name = 'Matriz detalle';
+                    $nombre = DB::table('clients')->where('id', (int) $data->validated['cliente'])
+                        ->selectRaw("COALESCE(NULLIF(nombre_comercial, ''), razon_social, 'Cliente sin nombre') AS n")->value('n');
+                    $title = 'Matriz de prioridad · Productos de ' . ($nombre ?? 'cliente seleccionado');
                 } else {
                     $cols = [
                         'cliente' => 'Cliente', 'productos' => 'Productos', 'solicitadas' => 'Unidades solicitadas',
                         'despachadas' => 'Unidades despachadas', 'faltantes' => 'Unidades no despachadas',
                         'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
                         'valor_no_despachado' => 'Valor no despachado (S/)', 'atencion' => 'Cumplimiento (%)',
+                        'unidades_no_despachadas_pct' => '% unidades no despachadas', 'perdida_comercial_pct' => '% pérdida comercial',
                         'prioridad' => 'Prioridad', 'indice' => 'Índice de prioridad',
                     ];
                     $rows = $aFilas($data->matrixClientes, $cols);
-                    $headers = array_values($cols);
                     $name = 'Matriz prioridad';
+                    $title = 'Matriz de prioridad por cliente';
                 }
                 break;
 
@@ -648,8 +725,9 @@ class CommercialIntelligenceController extends Controller
                     'unidades_no_despachadas_pct' => '% unidades no despachadas', 'perdida_comercial_pct' => '% pérdida comercial',
                 ];
                 $rows = $aFilas($data->resumenClientes, $cols);
-                $headers = array_values($cols);
                 $name = 'Analisis clientes';
+                $title = 'Análisis por cliente';
+                $sumPedidos = true;
                 break;
 
             case 'detalle':
@@ -659,10 +737,12 @@ class CommercialIntelligenceController extends Controller
                     'faltantes' => 'Unidades no despachadas', 'precio_unitario_promedio' => 'Precio unitario promedio',
                     'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
                     'valor_no_despachado' => 'Valor no despachado (S/)', 'atencion' => 'Cumplimiento (%)',
+                    'unidades_no_despachadas_pct' => '% unidades no despachadas', 'perdida_comercial_pct' => '% pérdida comercial',
                 ];
                 $rows = $aFilas($data->productosCliente, $cols);
-                $headers = array_values($cols);
                 $name = 'Detalle cliente';
+                $nombre = data_get($data, 'clienteDetalle.nombre');
+                $title = 'Análisis por cliente · Detalle de productos' . ($nombre ? ' de ' . $nombre : '');
                 break;
 
             case 'productos':
@@ -675,8 +755,8 @@ class CommercialIntelligenceController extends Controller
                     'unidades_no_despachadas_pct' => '% unidades no despachadas', 'perdida_comercial_pct' => '% pérdida comercial',
                 ];
                 $rows = $aFilas($data->productosRanking, $cols);
-                $headers = array_values($cols);
                 $name = 'Analisis productos';
+                $title = 'Análisis por producto';
                 break;
 
             case 'graficos':
@@ -686,54 +766,329 @@ class CommercialIntelligenceController extends Controller
                     'cumplimiento' => 'Cumplimiento (%)', 'valor_no_despachado' => 'Valor no despachado (S/)',
                 ];
                 $rows = $aFilas($data->productosScatter, $cols);
-                $headers = array_values($cols);
                 $name = 'Datos graficos';
+                $title = 'Gráficos · Datos de productos';
                 break;
 
             default:
-                $headers = ['Información'];
+                $cols = ['informacion' => 'Información'];
                 $rows = [];
                 $name = 'Datos';
         }
 
-        return ['name' => $name, 'headers' => $headers, 'rows' => $rows];
+        return [
+            'name' => $name,
+            'title' => 'Inteligencia Comercial · ' . ($title ?? $name),
+            'keys' => array_keys($cols),
+            'headers' => array_values($cols),
+            'rows' => $rows,
+            'totals' => true,
+            'sum_pedidos' => $sumPedidos,
+        ];
     }
 
-    /** Construye un libro SpreadsheetML con varias hojas, legible por Microsoft Excel. */
-    private function buildSpreadsheetXml(array $sheets): string
+    /* ------------------------------------------------------------------ */
+    /*  Generador XLSX (sin librerías): XML de hoja de cálculo + ZIP         */
+    /* ------------------------------------------------------------------ */
+
+    private function xmlSafe($value): string
     {
-        $escape = fn ($value) => htmlspecialchars((string) ($value ?? ''), ENT_XML1 | ENT_COMPAT, 'UTF-8');
-        $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-        $xml .= '<?mso-application progid="Excel.Sheet"?>' . "\n";
-        $xml .= '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">';
-        $xml .= '<Styles><Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#17365D" ss:Pattern="Solid"/></Style></Styles>';
+        $s = (string) ($value ?? '');
+        $s = preg_replace('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}]/u', '', $s) ?? '';
+        return htmlspecialchars($s, ENT_XML1 | ENT_COMPAT, 'UTF-8');
+    }
 
-        foreach ($sheets as $sheet) {
-            $sheetName = mb_substr(preg_replace('/[\\\\\\/\\?\\*\\[\\]:]/u', ' ', $sheet['name']), 0, 31);
-            $xml .= '<Worksheet ss:Name="' . $escape($sheetName) . '"><Table>';
-            $xml .= '<Row>';
-            foreach ($sheet['headers'] as $header) {
-                $xml .= '<Cell ss:StyleID="Header"><Data ss:Type="String">' . $escape($header) . '</Data></Cell>';
+    private function xlsxCol(int $n): string
+    {
+        $s = '';
+        while ($n > 0) { $m = ($n - 1) % 26; $s = chr(65 + $m) . $s; $n = intdiv($n - 1, 26); }
+        return $s;
+    }
+
+    private function xlsxNum($v): string
+    {
+        $s = rtrim(rtrim(sprintf('%.6F', (float) $v), '0'), '.');
+        return ($s === '' || $s === '-') ? '0' : $s;
+    }
+
+    /** Estilo de celda según la columna (por nombre de campo). */
+    private function xlsxColumnKind(string $key): string
+    {
+        if (in_array($key, ['sku', 'producto', 'cliente', 'categoria', 'tipo', 'indicador', 'informacion'], true)) return 'text';
+        if ($key === 'prioridad') return 'prioridad';
+        if ($key === 'semana') return 'date';
+        if (str_contains($key, 'venta') || str_contains($key, 'valor') || str_contains($key, 'precio')) return 'money';
+        if (str_contains($key, 'pct') || in_array($key, ['atencion', 'cumplimiento', 'porcentaje_acumulado'], true)) return 'pct';
+        if ($key === 'indice') return 'dec';
+        return 'int';
+    }
+
+    private function buildXlsx(array $sheets): string
+    {
+        // Índices de estilo (cellXfs) definidos en styles.xml más abajo.
+        $S = ['default'=>0,'title'=>1,'sub'=>2,'header'=>3,'text'=>4,'int'=>5,'money'=>6,'pct'=>7,'dec'=>8,'date'=>9,
+              'tot_label'=>10,'tot_int'=>11,'tot_money'=>12,'tot_blank'=>13,'tot_pct'=>14,'kpi_label'=>15,'prioridad'=>4];
+
+        $sheetXmls = []; $names = []; $definedNames = '';
+        $usados = [];
+
+        foreach (array_values($sheets) as $idx => $sheet) {
+            $keys = $sheet['keys'];
+            $headers = $sheet['headers'];
+            $rows = $sheet['rows'];
+            $nCols = max(1, count($keys));
+            $lastCol = $this->xlsxCol($nCols);
+            $hdrRow = 5; $first = 6;
+            $nRows = count($rows);
+            $last = $nRows > 0 ? $first + $nRows - 1 : $first;
+            $kinds = array_map(fn ($k) => $this->xlsxColumnKind($k), $keys);
+
+            // Nombre de hoja válido (máx. 31, sin caracteres prohibidos y sin duplicados).
+            $base = mb_substr(preg_replace('/[\\\\\/\?\*\[\]:]/u', ' ', $sheet['name']), 0, 31);
+            $nombre = $base; $c = 2;
+            while (in_array(mb_strtolower($nombre), $usados, true)) { $suf = ' ' . $c++; $nombre = mb_substr($base, 0, 31 - mb_strlen($suf)) . $suf; }
+            $usados[] = mb_strtolower($nombre);
+            $names[] = $nombre;
+
+            // Anchos de columna.
+            $widths = [];
+            foreach ($keys as $i => $k) {
+                $maxLen = 0;
+                foreach ($rows as $r) {
+                    $v = is_array($r[$i] ?? null) ? ($r[$i]['v'] ?? '') : ($r[$i] ?? '');
+                    $maxLen = max($maxLen, mb_strlen((string) $v));
+                }
+                $palabra = 0;
+                foreach (preg_split('/\s+/u', (string) ($headers[$i] ?? '')) as $w) { $palabra = max($palabra, mb_strlen($w)); }
+                $w = match ($kinds[$i]) {
+                    'money' => 17, 'int' => 14, 'pct' => 15, 'dec' => 13, 'date' => 13,
+                    'prioridad' => 15,
+                    default => min(46, max(14, $maxLen + 3)),
+                };
+                $widths[$i] = max($w, $palabra + 3);
             }
-            $xml .= '</Row>';
 
-            foreach ($sheet['rows'] as $row) {
-                $xml .= '<Row>';
-                foreach ($row as $value) {
-                    if ($value === null) {
-                        $xml .= '<Cell><Data ss:Type="String"></Data></Cell>';
-                    } elseif (is_numeric($value) && !is_string($value)) {
-                        $xml .= '<Cell><Data ss:Type="Number">' . $escape($value) . '</Data></Cell>';
+            $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n";
+            $x .= '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
+            $x .= '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+            $x .= '<dimension ref="A1:' . $lastCol . ($last + 1) . '"/>';
+            $x .= '<sheetViews><sheetView workbookViewId="0"' . ($idx === 0 ? ' tabSelected="1"' : '') . ' showGridLines="0">';
+            $x .= '<pane ySplit="' . $hdrRow . '" topLeftCell="A' . $first . '" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A' . $first . '" sqref="A' . $first . '"/>';
+            $x .= '</sheetView></sheetViews>';
+            $x .= '<sheetFormatPr defaultRowHeight="15"/>';
+            $x .= '<cols>';
+            foreach ($widths as $i => $w) { $x .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $w . '" customWidth="1"/>'; }
+            $x .= '</cols><sheetData>';
+
+            // Encabezado del informe.
+            $x .= '<row r="1" ht="24" customHeight="1"><c r="A1" s="' . $S['title'] . '" t="inlineStr"><is><t xml:space="preserve">' . $this->xmlSafe($sheet['title'] ?? $sheet['name']) . '</t></is></c></row>';
+            $x .= '<row r="2"><c r="A2" s="' . $S['sub'] . '" t="inlineStr"><is><t xml:space="preserve">' . $this->xmlSafe('Filtros aplicados:  ' . ($sheet['filtros'] ?? '')) . '</t></is></c></row>';
+            $x .= '<row r="3"><c r="A3" s="' . $S['sub'] . '" t="inlineStr"><is><t xml:space="preserve">' . $this->xmlSafe('Generado el ' . now()->format('d/m/Y H:i') . '  ·  Montos en soles (S/)') . '</t></is></c></row>';
+
+            // Cabecera de la tabla.
+            $x .= '<row r="' . $hdrRow . '" ht="34" customHeight="1">';
+            foreach ($headers as $i => $h) {
+                $x .= '<c r="' . $this->xlsxCol($i + 1) . $hdrRow . '" s="' . $S['header'] . '" t="inlineStr"><is><t xml:space="preserve">' . $this->xmlSafe($h) . '</t></is></c>';
+            }
+            $x .= '</row>';
+
+            // Datos.
+            $sumas = array_fill(0, $nCols, 0.0);
+            if ($nRows === 0) {
+                $x .= '<row r="' . $first . '"><c r="A' . $first . '" s="' . $S['sub'] . '" t="inlineStr"><is><t>Sin datos para los filtros aplicados.</t></is></c></row>';
+            }
+            foreach ($rows as $ri => $r) {
+                $rn = $first + $ri;
+                $x .= '<row r="' . $rn . '">';
+                for ($i = 0; $i < $nCols; $i++) {
+                    $ref = $this->xlsxCol($i + 1) . $rn;
+                    $cell = $r[$i] ?? null;
+                    $kind = $kinds[$i];
+                    if (is_array($cell) && array_key_exists('v', $cell)) { $kind = $cell['s'] ?? $kind; $cell = $cell['v']; }
+                    $style = $S[$kind] ?? $S['text'];
+
+                    if ($cell === null || $cell === '') {
+                        $x .= '<c r="' . $ref . '" s="' . $style . '"/>';
+                    } elseif ($kind === 'date') {
+                        try {
+                            $ts = \Carbon\Carbon::parse($cell)->startOfDay();
+                            $serial = (int) floor(($ts->getTimestamp() + $ts->getOffset()) / 86400) + 25569;
+                            $x .= '<c r="' . $ref . '" s="' . $style . '"><v>' . $serial . '</v></c>';
+                        } catch (\Throwable $e) {
+                            $x .= '<c r="' . $ref . '" s="' . $S['text'] . '" t="inlineStr"><is><t xml:space="preserve">' . $this->xmlSafe($cell) . '</t></is></c>';
+                        }
+                    } elseif (in_array($kind, ['text', 'prioridad'], true) || !is_numeric($cell)) {
+                        $x .= '<c r="' . $ref . '" s="' . ($kind === 'text' || $kind === 'prioridad' ? $style : $S['text']) . '" t="inlineStr"><is><t xml:space="preserve">' . $this->xmlSafe($cell) . '</t></is></c>';
                     } else {
-                        $xml .= '<Cell><Data ss:Type="String">' . $escape($value) . '</Data></Cell>';
+                        $x .= '<c r="' . $ref . '" s="' . $style . '"><v>' . $this->xlsxNum($cell) . '</v></c>';
+                        $sumas[$i] += (float) $cell;
                     }
                 }
-                $xml .= '</Row>';
+                $x .= '</row>';
             }
-            $xml .= '</Table></Worksheet>';
+
+            // Fila de totales con SUBTOTAL (respeta los filtros de Excel).
+            $totalRow = null;
+            $idxDe = fn ($k) => array_search($k, $keys, true);
+            if (($sheet['totals'] ?? false) && $nRows > 0) {
+                $totalRow = $last + 1;
+                $sumKeys = ['solicitadas','despachadas','faltantes','venta_solicitada','venta_despachada','valor_no_despachado'];
+                if (!empty($sheet['sum_pedidos'])) $sumKeys[] = 'pedidos';
+                $ratio = [ // columna % => [numerador, denominador]
+                    'atencion' => ['despachadas', 'solicitadas'],
+                    'cumplimiento' => ['despachadas', 'solicitadas'],
+                    'unidades_no_despachadas_pct' => ['faltantes', 'solicitadas'],
+                    'perdida_comercial_pct' => ['valor_no_despachado', 'venta_solicitada'],
+                ];
+                $x .= '<row r="' . $totalRow . '">';
+                for ($i = 0; $i < $nCols; $i++) {
+                    $k = $keys[$i]; $col = $this->xlsxCol($i + 1); $ref = $col . $totalRow;
+                    if ($i === 0) {
+                        $x .= '<c r="' . $ref . '" s="' . $S['tot_label'] . '" t="inlineStr"><is><t>TOTAL</t></is></c>';
+                    } elseif (in_array($k, $sumKeys, true)) {
+                        $st = $kinds[$i] === 'money' ? $S['tot_money'] : $S['tot_int'];
+                        $x .= '<c r="' . $ref . '" s="' . $st . '"><f>SUBTOTAL(109,' . $col . $first . ':' . $col . $last . ')</f><v>' . $this->xlsxNum($sumas[$i]) . '</v></c>';
+                    } elseif (isset($ratio[$k]) && ($n = $idxDe($ratio[$k][0])) !== false && ($d = $idxDe($ratio[$k][1])) !== false) {
+                        $nc = $this->xlsxCol($n + 1) . $totalRow; $dc = $this->xlsxCol($d + 1) . $totalRow;
+                        $val = $sumas[$d] > 0 ? ($sumas[$n] / $sumas[$d]) * 100 : 0;
+                        $x .= '<c r="' . $ref . '" s="' . $S['tot_pct'] . '"><f>IF(' . $dc . '=0,0,' . $nc . '/' . $dc . '*100)</f><v>' . $this->xlsxNum($val) . '</v></c>';
+                    } else {
+                        $x .= '<c r="' . $ref . '" s="' . $S['tot_blank'] . '"/>';
+                    }
+                }
+                $x .= '</row>';
+            }
+            $x .= '</sheetData>';
+
+            // Filtro automático sobre la tabla.
+            $usaFiltro = ($sheet['filter'] ?? true) && $nRows > 0;
+            if ($usaFiltro) {
+                $x .= '<autoFilter ref="A' . $hdrRow . ':' . $lastCol . $last . '"/>';
+                $definedNames .= '<definedName name="_xlnm._FilterDatabase" localSheetId="' . $idx . '" hidden="1">\'' . str_replace("'", "''", $nombre) . '\'!$A$' . $hdrRow . ':$' . $lastCol . '$' . $last . '</definedName>';
+            }
+            $definedNames .= '<definedName name="_xlnm.Print_Titles" localSheetId="' . $idx . '">\'' . str_replace("'", "''", $nombre) . '\'!$' . $hdrRow . ':$' . $hdrRow . '</definedName>';
+
+            // Colores condicionales: prioridad y cumplimiento (mismos umbrales que la pantalla).
+            $prio = 1;
+            if ($nRows > 0) {
+                foreach ($keys as $i => $k) {
+                    $rng = $this->xlsxCol($i + 1) . $first . ':' . $this->xlsxCol($i + 1) . $last;
+                    if ($k === 'prioridad') {
+                        $x .= '<conditionalFormatting sqref="' . $rng . '">';
+                        foreach (['ALTA' => 0, 'MEDIA' => 1, 'SEGUIMIENTO' => 2, 'ATENDIDO' => 3] as $txt => $dxf) {
+                            $x .= '<cfRule type="cellIs" dxfId="' . $dxf . '" priority="' . $prio++ . '" operator="equal"><formula>"' . $txt . '"</formula></cfRule>';
+                        }
+                        $x .= '</conditionalFormatting>';
+                    } elseif (in_array($k, ['atencion', 'cumplimiento'], true)) {
+                        $x .= '<conditionalFormatting sqref="' . $rng . '">';
+                        $x .= '<cfRule type="cellIs" dxfId="0" priority="' . $prio++ . '" stopIfTrue="1" operator="lessThan"><formula>80</formula></cfRule>';
+                        $x .= '<cfRule type="cellIs" dxfId="1" priority="' . $prio++ . '" stopIfTrue="1" operator="lessThan"><formula>95</formula></cfRule>';
+                        $x .= '<cfRule type="cellIs" dxfId="3" priority="' . $prio++ . '" operator="greaterThanOrEqual"><formula>95</formula></cfRule>';
+                        $x .= '</conditionalFormatting>';
+                    }
+                }
+            }
+
+            $x .= '<pageMargins left="0.4" right="0.4" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>';
+            $x .= '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
+            $x .= '<headerFooter><oddFooter>&amp;LInteligencia Comercial&amp;CPágina &amp;P de &amp;N&amp;R&amp;D</oddFooter></headerFooter>';
+            $x .= '</worksheet>';
+            $sheetXmls[] = $x;
         }
 
-        return $xml . '</Workbook>';
+        // ---------------- styles.xml ----------------
+        $bd = '<left style="thin"><color rgb="FFDFE6EF"/></left><right style="thin"><color rgb="FFDFE6EF"/></right><top style="thin"><color rgb="FFDFE6EF"/></top><bottom style="thin"><color rgb="FFDFE6EF"/></bottom><diagonal/>';
+        $bdTot = '<left style="thin"><color rgb="FFDFE6EF"/></left><right style="thin"><color rgb="FFDFE6EF"/></right><top style="medium"><color rgb="FF1E3A5F"/></top><bottom style="thin"><color rgb="FFDFE6EF"/></bottom><diagonal/>';
+        $xf = fn ($numFmt, $font, $fill, $border, $align = '') => '<xf numFmtId="' . $numFmt . '" fontId="' . $font . '" fillId="' . $fill . '" borderId="' . $border . '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"' . ($align ? ' applyAlignment="1">' . $align . '</xf>' : '/>');
+        $vc = '<alignment vertical="center"/>';
+        $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n";
+        $styles .= '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
+        $styles .= '<numFmts count="2"><numFmt numFmtId="164" formatCode="0.00&quot;%&quot;"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts>';
+        $styles .= '<fonts count="5">'
+            . '<font><sz val="10"/><color rgb="FF172033"/><name val="Calibri"/><family val="2"/></font>'
+            . '<font><b/><sz val="14"/><color rgb="FF1E3A5F"/><name val="Calibri"/><family val="2"/></font>'
+            . '<font><sz val="9"/><color rgb="FF64748B"/><name val="Calibri"/><family val="2"/></font>'
+            . '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>'
+            . '<font><b/><sz val="10"/><color rgb="FF1E3A5F"/><name val="Calibri"/><family val="2"/></font>'
+            . '</fonts>';
+        $styles .= '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FF1E3A5F"/><bgColor indexed="64"/></patternFill></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/><bgColor indexed="64"/></patternFill></fill></fills>';
+        $styles .= '<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border>' . $bd . '</border><border>' . $bdTot . '</border></borders>';
+        $styles .= '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>';
+        $styles .= '<cellXfs count="16">'
+            . $xf(0, 0, 0, 0)                                                                   // 0 default
+            . $xf(0, 1, 0, 0, '<alignment vertical="center"/>')                                  // 1 title
+            . $xf(0, 2, 0, 0)                                                                   // 2 sub
+            . $xf(0, 3, 2, 1, '<alignment horizontal="center" vertical="center" wrapText="1"/>') // 3 header
+            . $xf(0, 0, 0, 1, $vc)                                                              // 4 text
+            . $xf(3, 0, 0, 1, $vc)                                                              // 5 int  #,##0
+            . $xf(4, 0, 0, 1, $vc)                                                              // 6 money #,##0.00
+            . $xf(164, 0, 0, 1, $vc)                                                            // 7 pct  0.00"%"
+            . $xf(2, 0, 0, 1, $vc)                                                              // 8 dec  0.00
+            . $xf(165, 0, 0, 1, '<alignment horizontal="left" vertical="center"/>')             // 9 date
+            . $xf(0, 4, 3, 2, $vc)                                                              // 10 total label
+            . $xf(3, 4, 3, 2, $vc)                                                              // 11 total int
+            . $xf(4, 4, 3, 2, $vc)                                                              // 12 total money
+            . $xf(0, 4, 3, 2, $vc)                                                              // 13 total blank
+            . $xf(164, 4, 3, 2, $vc)                                                            // 14 total pct
+            . $xf(0, 4, 3, 1, $vc)                                                              // 15 kpi label
+            . '</cellXfs>';
+        $styles .= '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>';
+        $dxf = fn ($font, $bg) => '<dxf><font><color rgb="FF' . $font . '"/></font><fill><patternFill><bgColor rgb="FF' . $bg . '"/></patternFill></fill></dxf>';
+        $styles .= '<dxfs count="4">' . $dxf('B91C1C', 'FEE2E2') . $dxf('92400E', 'FEF3C7') . $dxf('1D4ED8', 'DBEAFE') . $dxf('15803D', 'DCFCE7') . '</dxfs>';
+        $styles .= '</styleSheet>';
+
+        // ---------------- workbook / rels / content types ----------------
+        $n = count($sheetXmls);
+        $wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n";
+        $wb .= '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">';
+        $wb .= '<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000" activeTab="0"/></bookViews><sheets>';
+        foreach ($names as $i => $nm) { $wb .= '<sheet name="' . $this->xmlSafe($nm) . '" sheetId="' . ($i + 1) . '" r:id="rId' . ($i + 1) . '"/>'; }
+        $wb .= '</sheets>';
+        if ($definedNames !== '') $wb .= '<definedNames>' . $definedNames . '</definedNames>';
+        $wb .= '<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
+
+        $wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+        for ($i = 1; $i <= $n; $i++) { $wbRels .= '<Relationship Id="rId' . $i . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' . $i . '.xml"/>'; }
+        $wbRels .= '<Relationship Id="rId' . ($n + 1) . '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+
+        $ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
+        for ($i = 1; $i <= $n; $i++) { $ct .= '<Override PartName="/xl/worksheets/sheet' . $i . '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }
+        $ct .= '</Types>';
+
+        $rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n" . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+
+        $files = ['[Content_Types].xml' => $ct, '_rels/.rels' => $rootRels, 'xl/workbook.xml' => $wb, 'xl/_rels/workbook.xml.rels' => $wbRels, 'xl/styles.xml' => $styles];
+        foreach ($sheetXmls as $i => $sx) { $files['xl/worksheets/sheet' . ($i + 1) . '.xml'] = $sx; }
+
+        return $this->zipStore($files);
+    }
+
+    /** Empaqueta archivos en un ZIP sin compresión (método "store"); suficiente para un .xlsx. */
+    private function zipStore(array $files): string
+    {
+        $now = now();
+        $time = ($now->hour << 11) | ($now->minute << 5) | intdiv($now->second, 2);
+        $date = (($now->year - 1980) << 9) | ($now->month << 5) | $now->day;
+        $data = ''; $central = ''; $offset = 0; $count = 0;
+
+        foreach ($files as $name => $content) {
+            $crc = crc32($content);
+            $size = strlen($content);
+            $nameLen = strlen($name);
+            $local = pack('VvvvvvVVVvv', 0x04034b50, 20, 0x0800, 0, $time, $date, $crc, $size, $size, $nameLen, 0) . $name;
+            $data .= $local . $content;
+            $central .= pack('VvvvvvvVVVvvvvvVV', 0x02014b50, 20, 20, 0x0800, 0, $time, $date, $crc, $size, $size, $nameLen, 0, 0, 0, 0, 0, $offset) . $name;
+            $offset += strlen($local) + $size;
+            $count++;
+        }
+
+        return $data . $central . pack('VvvvvVVv', 0x06054b50, 0, 0, $count, $count, strlen($central), $offset, 0);
     }
 
 }
