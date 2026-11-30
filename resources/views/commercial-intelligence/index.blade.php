@@ -112,6 +112,29 @@
 .ci-row-alta td:first-child{box-shadow:inset 3px 0 0 #ef4444}.ci-row-media td:first-child{box-shadow:inset 3px 0 0 #f59e0b}.ci-row-seguimiento td:first-child{box-shadow:inset 3px 0 0 #3b82f6}.ci-row-atendido td:first-child{box-shadow:inset 3px 0 0 #16a34a}
 @media(max-width:650px){.ci-toolbar input[type=search]{min-width:0;max-width:none}.ci-toolbar .ci-count{margin-left:0}}
 
+/* ===== Menú único Exportar / Imprimir ===== */
+.ci-export{position:relative;margin-left:auto}
+.ci-export>summary{list-style:none;user-select:none;gap:8px;background:#166534}
+.ci-export>summary::-webkit-details-marker{display:none}
+.ci-export>summary::marker{content:''}
+.ci-export[open]>summary{background:#14532d}
+.ci-export-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:60;width:320px;max-width:calc(100vw - 32px);background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 12px 28px rgba(15,23,42,.18);padding:6px}
+.ci-export-item{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:8px;text-decoration:none;color:#172033}
+.ci-export-item:hover,.ci-export-item:focus{background:#f1f5f9;outline:0}
+.ci-export-ico{flex:0 0 32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:900;color:#fff;letter-spacing:.02em}
+.ci-export-ico.xl{background:#166534}.ci-export-ico.pdf{background:#b91c1c}
+.ci-export-item strong{display:block;font-size:12px;color:var(--navy)}
+.ci-export-item small{display:block;font-size:10.5px;color:#64748b;line-height:1.4;margin-top:1px}
+.ci-export-note{margin:4px 0 0;padding:8px 10px 4px;border-top:1px solid #eef2f7;font-size:10px;color:#64748b;line-height:1.45}
+@media(max-width:650px){.ci-export{margin-left:0;flex:1 1 100%}.ci-export>summary{width:100%}.ci-export-panel{left:0;right:0;width:auto}}
+/* Impresión directa de la pantalla (Ctrl+P): sin controles y con tablas completas */
+@media print{
+ .ci{background:#fff;padding:0}.ci-filters,.ci-tabs,.ci-toolbar,.ci-export,.ci-info-wrap{display:none!important}
+ .ci-table-wrap--scroll{max-height:none!important;overflow:visible!important}
+ .ci-sticky-first thead th:first-child,.ci-sticky-first tbody td:first-child,.ci-sticky-first tfoot th:first-child,.ci-table-wrap--scroll thead th{position:static!important}
+ .ci-card,.ci-chart-card,.ci-kpi,.ci-chart-kpi,.ci-insight{break-inside:avoid;box-shadow:none}
+ @page{size:A4 landscape;margin:10mm}
+}
 </style>
 
 @php
@@ -216,11 +239,30 @@
         @endif
         <button type="submit" class="ci-btn">Aplicar filtros</button>
         <a class="ci-btn light" href="{{ route('commercial-intelligence.index', ['vista'=>$vista]) }}">Limpiar</a>
-        @if(!in_array($vista, ['productos','graficos'], true))
-            <a class="ci-btn" style="background:#0f766e" href="{{ route('commercial-intelligence.pdf', $pdfParams) }}" target="_blank" rel="noopener">Descargar PDF</a>
-        @endif
-        <a class="ci-btn" style="background:#166534" href="{{ route('commercial-intelligence.excel', array_merge($excelParams, ['scope'=>'current'])) }}">Excel de esta pestaña</a>
-        <a class="ci-btn light" href="{{ route('commercial-intelligence.excel', array_merge($excelParams, ['scope'=>'all'])) }}">Excel informe completo</a>
+        @php
+            $exportTabs = ['matriz'=>'Matriz de prioridad','clientes'=>'Análisis por cliente','detalle'=>'Análisis por cliente','productos'=>'Análisis por producto','graficos'=>'Gráficos'];
+            $exportTab = $exportTabs[$vista] ?? 'esta pestaña';
+        @endphp
+        <details class="ci-export" data-ci-export-menu>
+            <summary class="ci-btn ci-export-btn" aria-label="Exportar o imprimir la información filtrada">Exportar / Imprimir <span aria-hidden="true">▾</span></summary>
+            <div class="ci-export-panel">
+                <a class="ci-export-item" href="{{ route('commercial-intelligence.excel', array_merge($excelParams, ['scope'=>'current'])) }}">
+                    <span class="ci-export-ico xl">XLS</span>
+                    <span><strong>Excel de esta pestaña</strong><small>{{ $exportTab }}, con los filtros aplicados</small></span>
+                </a>
+                <a class="ci-export-item" href="{{ route('commercial-intelligence.excel', array_merge($excelParams, ['scope'=>'all'])) }}">
+                    <span class="ci-export-ico xl">XLS</span>
+                    <span><strong>Excel informe completo</strong><small>Resumen, matriz, clientes, productos y gráficos en un solo libro</small></span>
+                </a>
+                @if(!in_array($vista, ['productos','graficos'], true))
+                    <a class="ci-export-item" href="{{ route('commercial-intelligence.pdf', $pdfParams) }}" target="_blank" rel="noopener">
+                        <span class="ci-export-ico pdf">PDF</span>
+                        <span><strong>PDF para imprimir</strong><small>{{ $exportTab }}, hoja A4 horizontal</small></span>
+                    </a>
+                @endif
+                <p class="ci-export-note">Se exportan los filtros ya aplicados. Si cambió alguno, presione «Aplicar filtros» primero.</p>
+            </div>
+        </details>
     </form>
 
     <nav class="ci-tabs" aria-label="Secciones de Inteligencia Comercial">
@@ -990,6 +1032,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
    document.body.appendChild(a);a.click();
    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},0);
   });
+ });
+})();
+</script>
+
+<script>
+(function(){
+ document.addEventListener('click',function(e){
+  document.querySelectorAll('[data-ci-export-menu][open]').forEach(function(d){if(!d.contains(e.target))d.removeAttribute('open');});
+ });
+ document.addEventListener('keydown',function(e){
+  if(e.key==='Escape')document.querySelectorAll('[data-ci-export-menu][open]').forEach(function(d){d.removeAttribute('open');});
  });
 })();
 </script>
