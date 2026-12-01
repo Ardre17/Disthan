@@ -100,6 +100,9 @@ $categories = Category::where('activo', true)
             'sku' => 'required|unique:products',
             'nombre' => 'required',
             'imagen' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'precio_mayorista' => 'nullable|numeric|min:0',
+            'precio_minorista' => 'nullable|numeric|min:0',
+            'precio_supermercado' => 'nullable|numeric|min:0',
         ]);
 
         $imagePath = null;
@@ -122,6 +125,9 @@ $categories = Category::where('activo', true)
             ? implode(',', $request->advertencias)
             : null,
             'peso' => $request->peso ?? 0,
+            'precio_mayorista' => $request->input('precio_mayorista') !== null && $request->input('precio_mayorista') !== '' ? $request->input('precio_mayorista') : null,
+            'precio_minorista' => $request->input('precio_minorista') !== null && $request->input('precio_minorista') !== '' ? $request->input('precio_minorista') : null,
+            'precio_supermercado' => $request->input('precio_supermercado') !== null && $request->input('precio_supermercado') !== '' ? $request->input('precio_supermercado') : null,
             'imagen' => $imagePath,
 
             'lote' => $request->lote,
@@ -165,6 +171,9 @@ $categories = Category::where('activo', true)
             'nombre' => 'required',
             'imagen' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
             'imagen_url' => 'nullable|url|max:2048',
+            'precio_mayorista' => 'nullable|numeric|min:0',
+            'precio_minorista' => 'nullable|numeric|min:0',
+            'precio_supermercado' => 'nullable|numeric|min:0',
             'eliminar_imagen' => 'nullable|boolean',
         ]);
 
@@ -198,6 +207,9 @@ $categories = Category::where('activo', true)
                         : null,
             
             'peso' => $request->peso ?? 0,
+            'precio_mayorista' => $request->input('precio_mayorista') !== null && $request->input('precio_mayorista') !== '' ? $request->input('precio_mayorista') : null,
+            'precio_minorista' => $request->input('precio_minorista') !== null && $request->input('precio_minorista') !== '' ? $request->input('precio_minorista') : null,
+            'precio_supermercado' => $request->input('precio_supermercado') !== null && $request->input('precio_supermercado') !== '' ? $request->input('precio_supermercado') : null,
             'imagen' => $imagePath,
 
             'lote' => $request->lote,

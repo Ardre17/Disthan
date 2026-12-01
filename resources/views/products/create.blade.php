@@ -179,6 +179,28 @@ input,select,textarea{
 
 </div>
 
+<div class="form-group" style="grid-column:1 / -1; margin:8px 0 18px; padding:18px; background:#f8fafc; border:1px solid #dbe5f0; border-radius:12px;">
+    <h3 style="margin:0 0 5px; color:#173b65; font-size:16px;">Tarifas comerciales</h3>
+    <p style="margin:0 0 14px; color:#64748b; font-size:12px;">Ingresa los precios unitarios del producto sin IGV. El impuesto se calculará posteriormente en la orden.</p>
+    <div class="row">
+        <div class="form-group">
+            <label for="precio_mayorista">Precio mayorista (S/)</label>
+            <input type="number" id="precio_mayorista" name="precio_mayorista" min="0" step="0.01" value="{{ old('precio_mayorista') }}" placeholder="0.00">
+            @error('precio_mayorista')<small style="color:#b91c1c">{{ $message }}</small>@enderror
+        </div>
+        <div class="form-group">
+            <label for="precio_minorista">Precio minorista (S/)</label>
+            <input type="number" id="precio_minorista" name="precio_minorista" min="0" step="0.01" value="{{ old('precio_minorista') }}" placeholder="0.00">
+            @error('precio_minorista')<small style="color:#b91c1c">{{ $message }}</small>@enderror
+        </div>
+        <div class="form-group">
+            <label for="precio_supermercado">Precio supermercado (S/)</label>
+            <input type="number" id="precio_supermercado" name="precio_supermercado" min="0" step="0.01" value="{{ old('precio_supermercado') }}" placeholder="0.00">
+            @error('precio_supermercado')<small style="color:#b91c1c">{{ $message }}</small>@enderror
+        </div>
+    </div>
+</div>
+
 <div class="form-group">
 <label>Descripción</label>
 <textarea name="descripcion"></textarea>
