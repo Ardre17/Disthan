@@ -34,6 +34,10 @@ class Product extends Model
         'stock',
         'stock_minimo',
 
+        'precio_mayorista',
+        'precio_minorista',
+        'precio_supermercado',
+
         'activo'
     ];
     public function getPesoKgAttribute()
