@@ -1366,7 +1366,23 @@ public function edit(Order $order)
         'bultos.detalles.product'
     ]);
 
-    // Resolver el usuario que armó cada detalle sin alterar los registros.
+    // Recalcular subtotales despachados antes de agregar atributos virtuales
+    // al modelo. Así Eloquent no intenta guardar prepared_by_name en PostgreSQL.
+    // La pérdida solo aplica cuando el despacho fue confirmado explícitamente
+    // (incluido un cero).
+    foreach ($order->details as $detail) {
+        $cantidad = (float) ($detail->cantidad_despachada ?? 0);
+        $precio = (float) ($detail->precio_unitario ?? 0);
+        $subtotalDetalle = round($cantidad * $precio, 2);
+
+        if ((float) $detail->subtotal !== $subtotalDetalle) {
+            $detail->subtotal = $subtotalDetalle;
+            $detail->save();
+        }
+    }
+
+    // Resolver el usuario que armó cada detalle sin alterar la base de datos.
+    // prepared_by_name es un atributo virtual usado únicamente por la vista.
     $preparerIds = $order->details
         ->pluck('preparado_por')
         ->filter()
@@ -1384,19 +1400,6 @@ public function edit(Order $order)
             'prepared_by_name',
             $preparerNames->get($detail->preparado_por)
         );
-    }
-
-    // Recalcular subtotales despachados. La pérdida solo aplica
-    // cuando el despacho fue confirmado explícitamente (incluido un cero).
-    foreach ($order->details as $detail) {
-        $cantidad = (float) ($detail->cantidad_despachada ?? 0);
-        $precio = (float) ($detail->precio_unitario ?? 0);
-        $subtotalDetalle = round($cantidad * $precio, 2);
-
-        if ((float) $detail->subtotal !== $subtotalDetalle) {
-            $detail->subtotal = $subtotalDetalle;
-            $detail->save();
-        }
     }
 
     // Recalcular el resumen de la orden desde los detalles.
