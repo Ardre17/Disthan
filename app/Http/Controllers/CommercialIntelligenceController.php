@@ -179,6 +179,7 @@ class CommercialIntelligenceController extends Controller
             ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0) * COALESCE(od.precio_unitario,0)) AS venta_solicitada')
             ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0) * COALESCE(od.precio_unitario,0)) AS venta_despachada')
             ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0) * COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
+            ->selectRaw('CASE WHEN SUM(COALESCE(od.cantidad_solicitada,0)) > 0 THEN SUM(COALESCE(od.cantidad_solicitada,0) * COALESCE(od.precio_unitario,0)) / SUM(COALESCE(od.cantidad_solicitada,0)) ELSE 0 END AS precio_unitario_promedio')
             ->groupBy('c.id', 'c.nombre_comercial', 'c.razon_social')->orderBy('cliente')->get()
             ->map(function ($r) {
                 $sol = (float) $r->solicitadas;
@@ -632,6 +633,7 @@ class CommercialIntelligenceController extends Controller
                 $fila('Unidades solicitadas', $sol, 'int'),
                 $fila('Unidades despachadas', $des, 'int'),
                 $fila('Unidades no despachadas', (float) ($t->faltantes ?? 0), 'int'),
+                $fila('Precio unitario promedio (S/)', $sol > 0 ? $vs / $sol : 0, 'money'),
                 $fila('Venta solicitada (S/)', $vs, 'money'),
                 $fila('Venta despachada (S/)', (float) ($t->venta_despachada ?? 0), 'money'),
                 $fila('Valor no despachado (S/)', $nd, 'money'),
@@ -705,6 +707,7 @@ class CommercialIntelligenceController extends Controller
                     $cols = [
                         'cliente' => 'Cliente', 'productos' => 'Productos', 'solicitadas' => 'Unidades solicitadas',
                         'despachadas' => 'Unidades despachadas', 'faltantes' => 'Unidades no despachadas',
+                        'precio_unitario_promedio' => 'Precio unitario promedio (S/)',
                         'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
                         'valor_no_despachado' => 'Valor no despachado (S/)', 'atencion' => 'Cumplimiento (%)',
                         'unidades_no_despachadas_pct' => '% unidades no despachadas', 'perdida_comercial_pct' => '% pérdida comercial',
@@ -720,6 +723,7 @@ class CommercialIntelligenceController extends Controller
                 $cols = [
                     'cliente' => 'Cliente', 'pedidos' => 'Pedidos', 'solicitadas' => 'Unidades solicitadas',
                     'despachadas' => 'Unidades despachadas', 'faltantes' => 'Unidades no despachadas',
+                    'precio_unitario_promedio' => 'Precio unitario promedio (S/)',
                     'venta_solicitada' => 'Venta solicitada (S/)', 'venta_despachada' => 'Venta despachada (S/)',
                     'valor_no_despachado' => 'Valor no despachado (S/)', 'atencion' => 'Cumplimiento (%)',
                     'unidades_no_despachadas_pct' => '% unidades no despachadas', 'perdida_comercial_pct' => '% pérdida comercial',
