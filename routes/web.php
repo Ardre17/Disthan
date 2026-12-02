@@ -47,6 +47,18 @@ use App\Http\Controllers\CommercialIntelligenceController;
 use App\Http\Controllers\SupplyReceiptController;
 use App\Http\Controllers\SupplySupplierController;
 
+Route::get(
+    '/supply-orders/{supplyOrder}/edit',
+    [SupplyOrderController::class, 'edit']
+)->whereNumber('supplyOrder')
+  ->name('supply-orders.edit');
+
+Route::put(
+    '/supply-orders/{supplyOrder}',
+    [SupplyOrderController::class, 'update']
+)->whereNumber('supplyOrder')
+  ->name('supply-orders.update');
+
 Route::middleware(['auth'])->group(function () {
     Route::prefix('centro-suministros')->name('supply-receipts.')->group(function () {
         Route::get('/', [LabelController::class, 'index'])->name('index');

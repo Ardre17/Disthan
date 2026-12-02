@@ -212,10 +212,180 @@ public function index(Request $request)
         'plantas'
     ));
 }
+
+public function edit(SupplyOrder $supplyOrder)
+{
+    $supplyOrder->load(['items.dispatchItems']);
+
+    $items = $supplyOrder->items->map(function ($item) {
+        $entregado = (float) $item->dispatchItems->sum('cantidad');
+
+        return [
+            'order_item_id' => $item->id,
+            'tipo' => $item->tipo_material,
+            'id' => $item->material_id,
+            'nombre' => 'Material #' . $item->material_id,
+            'detalle' => 'Material registrado en la orden',
+            'cantidad' => (float) $item->cantidad_solicitada,
+            'entregado' => $entregado,
+            'pendiente' => max(0, (float) $item->cantidad_solicitada - $entregado),
+            'bloqueado' => $entregado > 0,
+        ];
+    })->values();
+
+    return view('supply-orders.edit', compact('supplyOrder', 'items'));
+}
+
+public function update(Request $request, SupplyOrder $supplyOrder)
+{
+    $validated = $request->validate([
+        'planta' => 'required|string|max:255',
+        'fecha_solicitud' => 'required|date',
+        'fecha_requerida' => 'nullable|date',
+        'lote' => 'nullable|string|max:255',
+        'observaciones' => 'nullable|string|max:5000',
+        'materiales' => 'required|array|min:1',
+        'materiales.*.order_item_id' => 'nullable|integer|min:1',
+        'materiales.*.tipo' => 'required|in:LABEL,STICKER,PRECINTO,CAJA',
+        'materiales.*.id' => 'required|integer|min:1',
+        'materiales.*.cantidad' => 'required|numeric|min:0.01',
+    ]);
+
+    try {
+        DB::transaction(function () use ($validated, $supplyOrder) {
+            $orden = SupplyOrder::whereKey($supplyOrder->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $itemsActuales = $orden->items()
+                ->with('dispatchItems')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $vistos = [];
+            $itemsConservar = [];
+
+            foreach ($validated['materiales'] as $material) {
+                $clave = $material['tipo'] . ':' . $material['id'];
+
+                if (isset($vistos[$clave])) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'materiales' => 'No puedes agregar dos veces el mismo material a la orden.',
+                    ]);
+                }
+                $vistos[$clave] = true;
+
+                $cantidad = (float) $material['cantidad'];
+                $orderItemId = $material['order_item_id'] ?? null;
+
+                if ($orderItemId) {
+                    $item = $itemsActuales->get((int) $orderItemId);
+
+                    if (!$item) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'materiales' => 'Uno de los materiales no pertenece a esta orden.',
+                        ]);
+                    }
+
+                    // El material de una línea existente no se puede sustituir:
+                    // se conserva la relación con el historial de despachos.
+                    if (
+                        $item->tipo_material !== $material['tipo'] ||
+                        (int) $item->material_id !== (int) $material['id']
+                    ) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'materiales' => 'No se puede cambiar el material de una línea existente. Agrega una nueva línea si necesitas otro material.',
+                        ]);
+                    }
+
+                    $entregado = (float) $item->dispatchItems->sum('cantidad');
+
+                    if ($cantidad < $entregado) {
+                        throw \Illuminate\Validation\ValidationException::withMessages([
+                            'materiales' => "La cantidad solicitada de {$item->tipo_material} #{$item->material_id} no puede ser menor a lo ya entregado ({$entregado}).",
+                        ]);
+                    }
+
+                    $item->update(['cantidad_solicitada' => $cantidad]);
+                    $itemsConservar[] = $item->id;
+                } else {
+                    $nuevo = $orden->items()->create([
+                        'tipo_material' => $material['tipo'],
+                        'material_id' => $material['id'],
+                        'cantidad_solicitada' => $cantidad,
+                    ]);
+                    $itemsConservar[] = $nuevo->id;
+                }
+            }
+
+            // Solo se eliminan líneas omitidas que nunca tuvieron entregas.
+            foreach ($itemsActuales as $item) {
+                if (in_array($item->id, $itemsConservar, true)) {
+                    continue;
+                }
+
+                $entregado = (float) $item->dispatchItems->sum('cantidad');
+
+                if ($entregado > 0) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'materiales' => "No se puede retirar {$item->tipo_material} #{$item->material_id}: tiene {$entregado} unidades entregadas y un historial asociado.",
+                    ]);
+                }
+
+                $item->delete();
+            }
+
+            $orden->update([
+                'planta' => $validated['planta'],
+                'fecha_solicitud' => $validated['fecha_solicitud'],
+                'fecha_requerida' => $validated['fecha_requerida'] ?? null,
+                'lote' => $validated['lote'] ?? null,
+                'observaciones' => $validated['observaciones'] ?? null,
+            ]);
+
+            // Recalcular el estado si la edición vuelve a generar unidades pendientes.
+            $orden->load('items');
+            $todosCompletos = true;
+            $algunoEntregado = false;
+
+            foreach ($orden->items as $itemActualizado) {
+                $entregadoActual = (float) $itemActualizado->dispatchItems()->sum('cantidad');
+                $solicitadoActual = (float) $itemActualizado->cantidad_solicitada;
+
+                if ($entregadoActual > 0) {
+                    $algunoEntregado = true;
+                }
+                if ($entregadoActual < $solicitadoActual) {
+                    $todosCompletos = false;
+                }
+            }
+
+            $orden->estado = $todosCompletos
+                ? 'COMPLETADA'
+                : ($algunoEntregado ? 'PARCIAL' : 'PENDIENTE');
+            $orden->save();
+        });
+
+        return redirect()
+            ->route('supply-orders.show', $supplyOrder)
+            ->with('success', "La orden {$supplyOrder->numero_orden} fue actualizada correctamente. El historial de salidas se conservó.");
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        throw $e;
+    } catch (\Throwable $e) {
+        report($e);
+
+        return back()->withInput()->withErrors([
+            'error' => 'No se pudo actualizar la orden: ' . $e->getMessage(),
+        ]);
+    }
+}
+
 public function show(SupplyOrder $supplyOrder)
 {
     $supplyOrder->load([
         'items.dispatchItems.dispatch',
+        'dispatches',
         'user',
     ]);
 
