@@ -61,18 +61,8 @@ $menu = [
             ['label' => 'Productos',     'icon' => 'cube',   'href'  => '/products',
              'paths' => ['products'], 'not' => ['proyectado']],
 
-            ['label' => 'Etiquetas',     'icon' => 'tag',    'route' => 'labels.index',
-             'roles' => ['admin'], 'paths' => ['labels']],
-
-            // — Resto de enlaces de almacén que ya existían —
-            ['label' => 'Stickers de tapa', 'icon' => 'tag',  'route' => 'stickers.index',
-             'roles' => ['admin'], 'paths' => ['stickers'], 'sep' => true],
-
-            ['label' => 'Precintos',     'icon' => 'lock',   'route' => 'precintos.index',
-             'roles' => ['admin'], 'paths' => ['precintos']],
-
-            ['label' => 'Cajas',         'icon' => 'box',    'route' => 'cajas.index',
-             'roles' => ['admin','operario'],'paths' => ['cajas']],
+            ['label' => 'Centro de Control de Suministros', 'icon' => 'layers', 'route' => 'supply-receipts.index',
+             'roles' => ['admin'], 'routes' => ['supply-receipts.*'], 'paths' => ['centro-suministros', 'labels', 'stickers', 'precintos', 'cajas']],
 
             ['label' => 'Joselito',      'icon' => 'building', 'route' => 'joselito.index',
              'roles' => ['admin','gerencia'], 'paths' => ['joselito']],

@@ -44,6 +44,24 @@ use App\Http\Controllers\MobileOrderController;
 use App\Http\Controllers\CatalogoComercialController;
 use App\Http\Controllers\ProductionCenterController;
 use App\Http\Controllers\CommercialIntelligenceController;
+use App\Http\Controllers\SupplyReceiptController;
+use App\Http\Controllers\SupplySupplierController;
+
+Route::middleware(['auth'])->group(function () {
+    Route::prefix('centro-suministros')->name('supply-receipts.')->group(function () {
+        Route::get('/', [LabelController::class, 'index'])->name('index');
+        Route::get('/crear', [SupplyReceiptController::class, 'create'])->name('create');
+        Route::post('/', [SupplyReceiptController::class, 'store'])->name('store');
+        Route::get('/{supplyReceipt}', [SupplyReceiptController::class, 'show'])->name('show');
+        Route::post('/{supplyReceipt}/confirmar', [SupplyReceiptController::class, 'confirm'])->name('confirm');
+        Route::post('/{supplyReceipt}/anular', [SupplyReceiptController::class, 'cancel'])->name('cancel');
+    });
+    Route::resource('proveedores-suministros', SupplySupplierController::class)
+        ->only(['index','store','update'])
+        ->parameters(['proveedores-suministros' => 'supplySupplier'])
+        ->names('supply-suppliers');
+});
+
 
 Route::prefix('centro-produccion')->name('production-center.')->controller(ProductionCenterController::class)->group(function () {
     Route::get('/', 'index')->name('index');
