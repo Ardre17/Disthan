@@ -3,6 +3,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Label;
 use App\Models\LabelMovement;
+use App\Models\Sticker;
+use App\Models\Caja;
+use App\Models\Precinto;
+use App\Models\StickerMovement;
+use App\Models\CajaMovement;
+use App\Models\PrecintoMovement;
+use App\Models\SupplyReceipt;
+use App\Models\SupplySupplier;
+use App\Models\SupplyDispatchItem;
 use Illuminate\Http\Request;
 
 class LabelController extends Controller
@@ -15,50 +24,121 @@ class LabelController extends Controller
 
     public function index(Request $request)
     {
-        $query = Label::where('activo', true);
+        // Catálogo consolidado: las cuatro familias de suministros se consultan
+        // desde sus modelos originales, sin alterar sus procesos de despacho.
+        $models = [
+            'LABEL'    => [Label::class, 'labels.edit', 'labels.show'],
+            'STICKER'  => [Sticker::class, 'stickers.edit', 'stickers.show'],
+            'CAJA'     => [Caja::class, 'cajas.edit', 'cajas.show'],
+            'PRECINTO' => [Precinto::class, 'precintos.edit', 'precintos.show'],
+        ];
 
-        if ($request->filled('idioma'))
-            $query->where('idioma', $request->idioma);
+        $materials = [];
+        $all = collect();
+        foreach ($models as $type => [$class, $editRoute, $showRoute]) {
+            $rows = $class::where('activo', true)->orderBy('nombre')->get();
+            foreach ($rows as $row) {
+                $stock = (float) ($row->stock_actual ?? 0);
+                $minimum = (float) ($row->stock_minimo ?? 0);
+                $estado = $stock <= 0 ? 'AGOTADO' : ($stock <= $minimum ? 'STOCK BAJO' : 'DISPONIBLE');
 
-        if ($request->filled('pais'))
-            $query->where('pais', $request->pais);
+                $materials[] = [
+                    'id' => $row->id,
+                    'tipo' => $type,
+                    'nombre' => $row->nombre,
+                    'stock' => $stock,
+                    'minimo' => $minimum,
+                    'estado' => $estado,
+                    'detalle' => $type === 'LABEL'
+                        ? trim(($row->idioma ?? '') . ' ' . ($row->pais ?? $row->zona ?? '') . ' ' . ($row->formato ?? ''))
+                        : ($row->idioma ?? $row->color ?? $row->tipo ?? ''),
+                    'edit_url' => route($editRoute, $row),
+                    'show_url' => route($showRoute, $row),
+                ];
+            }
+        }
+        $all = collect($materials);
 
-        if ($request->filled('zona'))
-            $query->where('zona', $request->zona);
+        // Normalizar filtros para que la vista siempre reciba valores válidos.
+        $filterTipo = strtoupper((string) $request->input('tipo', 'TODOS'));
+        $filterEstado = strtoupper((string) $request->input('estado', 'TODOS'));
+        $search = trim((string) $request->input('search', ''));
 
-        if ($request->filled('estado')) {
-            match($request->estado) {
-                'AGOTADO'    => $query->where('stock_actual', '<=', 0),
-                'STOCK_BAJO' => $query->where('stock_actual', '>', 0)
-                                      ->whereColumn('stock_actual','<=','stock_minimo'),
-                'DISPONIBLE' => $query->whereColumn('stock_actual','>','stock_minimo'),
-                default      => null
-            };
+        $tiposValidos = ['TODOS', 'LABEL', 'STICKER', 'CAJA', 'PRECINTO'];
+        $estadosValidos = ['TODOS', 'DISPONIBLE', 'STOCK BAJO', 'AGOTADO'];
+        if (!in_array($filterTipo, $tiposValidos, true)) {
+            $filterTipo = 'TODOS';
+        }
+        if (!in_array($filterEstado, $estadosValidos, true)) {
+            $filterEstado = 'TODOS';
         }
 
-        if ($request->filled('search'))
-            $query->where('nombre','like','%'.$request->search.'%');
+        $filtered = $all;
+        if ($filterTipo !== 'TODOS') {
+            $filtered = $filtered->where('tipo', $filterTipo);
+        }
+        if ($filterEstado !== 'TODOS') {
+            $filtered = $filtered->where('estado', $filterEstado);
+        }
+        if ($search !== '') {
+            $needle = mb_strtolower($search);
+            $filtered = $filtered->filter(fn ($m) =>
+                str_contains(mb_strtolower($m['nombre']), $needle) ||
+                str_contains(mb_strtolower($m['detalle']), $needle)
+            );
+        }
 
-        $labels = $query->orderBy('idioma')->orderBy('nombre')->get();
+        $total = $all->count();
+        $totalStock = $all->sum('stock');
+        $stockBajo = $all->where('estado', 'STOCK BAJO')->count();
+        $agotadas = $all->where('estado', 'AGOTADO')->count();
+        $disponibles = $all->where('estado', 'DISPONIBLE')->count();
 
-        // Movimientos recientes para historial global
-        $movimientos = LabelMovement::with('label')
-            ->orderByDesc('created_at')
-            ->take(50)
-            ->get();
+        // Historial unificado de los cuatro kardex existentes.
+        $movementSets = [
+            ['ETIQUETA', LabelMovement::with('label')->latest()->take(50)->get(), 'label'],
+            ['STICKER', StickerMovement::with('sticker')->latest()->take(50)->get(), 'sticker'],
+            ['CAJA', CajaMovement::with('caja')->latest()->take(50)->get(), 'caja'],
+            ['PRECINTO', PrecintoMovement::with('precinto')->latest()->take(50)->get(), 'precinto'],
+        ];
+        $movimientos = collect();
+        foreach ($movementSets as [$type, $rows, $relation]) {
+            foreach ($rows as $movement) {
+                $material = $movement->{$relation};
+                $movimientos->push((object) [
+                    'tipo_material' => $type,
+                    'material_nombre' => $material->nombre ?? 'Suministro eliminado',
+                    'tipo' => $movement->tipo,
+                    'cantidad' => $movement->cantidad,
+                    'motivo' => $movement->motivo,
+                    'referencia' => $movement->referencia,
+                    'saldo_post' => $movement->saldo_post,
+                    'created_at' => $movement->created_at,
+                ]);
+            }
+        }
+        $movimientos = $movimientos->sortByDesc('created_at')->take(50)->values();
 
-        // KPIs
-        $all        = Label::where('activo',true)->get();
-        $total      = $all->count();
-        $disponibles= $all->filter(fn($l) => $l->estado === 'DISPONIBLE')->count();
-        $stockBajo  = $all->filter(fn($l) => $l->estado === 'STOCK_BAJO')->count();
-        $agotadas   = $all->filter(fn($l) => $l->estado === 'AGOTADO')->count();
-        $totalStock = $all->sum('stock_actual');
+        $receipts = SupplyReceipt::with('supplier', 'user')->latest('id')->take(8)->get();
+        $suppliers = SupplySupplier::where('activo', true)->orderBy('razon_social')->get();
+        $dispatchItems = SupplyDispatchItem::with('dispatch', 'orderItem')->latest('id')->take(500)->get();
 
-        return view('labels.index', compact(
-            'labels','movimientos',
-            'total','disponibles','stockBajo','agotadas','totalStock'
-        ));
+        return view('labels.index', [
+            'materials' => $filtered->values(),
+            'allMaterials' => $all->values(),
+            'movimientos' => $movimientos,
+            'receipts' => $receipts,
+            'suppliers' => $suppliers,
+            'dispatchItems' => $dispatchItems,
+            'total' => $total,
+            'disponibles' => $disponibles,
+            'stockBajo' => $stockBajo,
+            'agotadas' => $agotadas,
+            'totalStock' => $totalStock,
+            'filterTipo' => $filterTipo,
+            'filterEstado' => $filterEstado,
+            'search' => $search,
+        ]);
     }
 
     public function create()

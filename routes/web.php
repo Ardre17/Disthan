@@ -452,17 +452,12 @@ Route::get('/kardex', [KardexController::class, 'index'])->name('kardex.index');
 
 /*
 |--------------------------------------------------------------------------
-| RUTA TEMPORAL MIGRACIÓN
+| SEGURIDAD
+|--------------------------------------------------------------------------
+| Se retiró la ruta pública /init-db porque ejecutaba migrate:fresh y podía
+| borrar todas las tablas y datos de producción.
 |--------------------------------------------------------------------------
 */
-Route::get('/init-db', function () {
-
-    \Illuminate\Support\Facades\Artisan::call('migrate:fresh', [
-        '--force' => true
-    ]);
-
-    return "Base de datos creada correctamente";
-});
 
 Route::resource('raw-materials', RawMaterialController::class);
 Route::resource('production-orders', ProductionOrderController::class);

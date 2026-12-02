@@ -1,8 +1,3 @@
-@php
-    $filterTipo = $filterTipo ?? request('tipo', 'TODOS');
-    $filterEstado = $filterEstado ?? request('estado', 'TODOS');
-    $search = $search ?? request('search', '');
-@endphp
 @extends('layouts.app')
 
 @section('title', 'Centro de Control de Suministros | DISTAN ERP')
