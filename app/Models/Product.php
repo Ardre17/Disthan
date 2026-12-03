@@ -29,6 +29,9 @@ class Product extends Model
 
         'cantidad_por_caja',
 
+        'tiempo_armado_caja_local',
+        'tiempo_armado_caja_supermercado',
+
         'rotacion',
 
         'stock',

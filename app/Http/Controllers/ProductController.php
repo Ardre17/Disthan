@@ -103,6 +103,8 @@ $categories = Category::where('activo', true)
             'precio_mayorista' => 'nullable|numeric|min:0',
             'precio_minorista' => 'nullable|numeric|min:0',
             'precio_supermercado' => 'nullable|numeric|min:0',
+            'tiempo_armado_caja_local' => 'nullable|integer|min:1',
+            'tiempo_armado_caja_supermercado' => 'nullable|integer|min:1',
         ]);
 
         $imagePath = null;
@@ -135,6 +137,9 @@ $categories = Category::where('activo', true)
             'fecha_vencimiento' => $request->fecha_vencimiento,
 
             'cantidad_por_caja' => $request->cantidad_por_caja,
+
+            'tiempo_armado_caja_local' => $request->filled('tiempo_armado_caja_local') ? $request->input('tiempo_armado_caja_local') : null,
+            'tiempo_armado_caja_supermercado' => $request->filled('tiempo_armado_caja_supermercado') ? $request->input('tiempo_armado_caja_supermercado') : null,
 
             'rotacion' => $request->rotacion,
 
@@ -174,6 +179,8 @@ $categories = Category::where('activo', true)
             'precio_mayorista' => 'nullable|numeric|min:0',
             'precio_minorista' => 'nullable|numeric|min:0',
             'precio_supermercado' => 'nullable|numeric|min:0',
+            'tiempo_armado_caja_local' => 'nullable|integer|min:1',
+            'tiempo_armado_caja_supermercado' => 'nullable|integer|min:1',
             'eliminar_imagen' => 'nullable|boolean',
         ]);
 
@@ -217,6 +224,9 @@ $categories = Category::where('activo', true)
             'fecha_vencimiento' => $request->fecha_vencimiento,
 
             'cantidad_por_caja' => $request->cantidad_por_caja,
+
+            'tiempo_armado_caja_local' => $request->filled('tiempo_armado_caja_local') ? $request->input('tiempo_armado_caja_local') : null,
+            'tiempo_armado_caja_supermercado' => $request->filled('tiempo_armado_caja_supermercado') ? $request->input('tiempo_armado_caja_supermercado') : null,
 
             'rotacion' => $request->rotacion,
 

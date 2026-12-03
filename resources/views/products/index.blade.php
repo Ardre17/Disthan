@@ -511,6 +511,8 @@
                             'stock' => $product->stock,
                             'stock_minimo' => $product->stock_minimo,
                             'cantidad_por_caja' => $product->cantidad_por_caja,
+                            'tiempo_armado_caja_local' => $product->tiempo_armado_caja_local,
+                            'tiempo_armado_caja_supermercado' => $product->tiempo_armado_caja_supermercado,
                             'fecha_produccion' => $product->fecha_produccion,
                             'fecha_vencimiento' => $product->fecha_vencimiento,
                             'barcode' => $product->barcode,
@@ -752,6 +754,10 @@
                 <div class="pv-modal-row"><span class="k">Unidades por caja</span><span class="v" id="mdCaja">—</span></div>
                 <div class="pv-modal-row"><span class="k">Rotación</span><span class="v" id="mdRotacion">—</span></div>
 
+                <div class="pv-modal-title">Tiempos estándar de armado</div>
+                <div class="pv-modal-row"><span class="k">Pedido local</span><span class="v" id="mdTiempoLocal">Pendiente de medición</span></div>
+                <div class="pv-modal-row"><span class="k">Supermercado</span><span class="v" id="mdTiempoSupermercado">Pendiente de medición</span></div>
+
                 <div class="pv-modal-title">Vencimiento</div>
                 <div class="pv-modal-row"><span class="k">Fecha de producción</span><span class="v" id="mdFechaProd">—</span></div>
                 <div class="pv-modal-row"><span class="k">Fecha de vencimiento</span><span class="v" id="mdFechaVenc">—</span></div>
@@ -823,6 +829,19 @@ function abrirDetalle(p){
     document.getElementById('mdStockMin').textContent = (p.stock_minimo ?? '—');
     document.getElementById('mdCaja').textContent = (p.cantidad_por_caja ?? '—');
     document.getElementById('mdRotacion').textContent = p.rotacion ? p.rotacion.replace('_',' ') : '—';
+
+    function mostrarTiempoArmado(segundos) {
+        if (segundos === null || segundos === undefined || segundos === '') return 'Pendiente de medición';
+        var valor = Number(segundos);
+        if (!Number.isFinite(valor) || valor <= 0) return 'Pendiente de medición';
+        var minutos = Math.floor(valor / 60);
+        var resto = valor % 60;
+        if (minutos === 0) return valor + ' s por caja';
+        if (resto === 0) return minutos + ' min por caja';
+        return minutos + ' min ' + resto + ' s por caja';
+    }
+    document.getElementById('mdTiempoLocal').textContent = mostrarTiempoArmado(p.tiempo_armado_caja_local);
+    document.getElementById('mdTiempoSupermercado').textContent = mostrarTiempoArmado(p.tiempo_armado_caja_supermercado);
 
     document.getElementById('mdFechaProd').textContent = p.fecha_produccion || '—';
     document.getElementById('mdFechaVenc').textContent = p.fecha_vencimiento || '—';

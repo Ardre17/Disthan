@@ -404,6 +404,23 @@ BAJA
     </div>
 </div>
 
+<div class="form-group" style="grid-column:1 / -1; margin:8px 0 20px; padding:18px; background:#f0f7ff; border:1px solid #cfe1f5; border-radius:12px;">
+    <h3 style="margin:0 0 5px; color:#173b65; font-size:16px;">Tiempos estándar de armado</h3>
+    <p style="margin:0 0 14px; color:#64748b; font-size:12px;">Registra el tiempo real medido para preparar una caja completa. Ingresa segundos; deja vacío si aún está pendiente de medición.</p>
+    <div class="row">
+        <div class="form-group">
+            <label for="tiempo_armado_caja_local">Pedido local (segundos por caja)</label>
+            <input type="number" id="tiempo_armado_caja_local" name="tiempo_armado_caja_local" min="1" step="1" value="{{ old('tiempo_armado_caja_local', $product->tiempo_armado_caja_local ?? '') }}" placeholder="Pendiente de medición">
+            @error('tiempo_armado_caja_local')<small style="color:#b91c1c">{{ $message }}</small>@enderror
+        </div>
+        <div class="form-group">
+            <label for="tiempo_armado_caja_supermercado">Supermercado (segundos por caja)</label>
+            <input type="number" id="tiempo_armado_caja_supermercado" name="tiempo_armado_caja_supermercado" min="1" step="1" value="{{ old('tiempo_armado_caja_supermercado', $product->tiempo_armado_caja_supermercado ?? '') }}" placeholder="Pendiente de medición">
+            @error('tiempo_armado_caja_supermercado')<small style="color:#b91c1c">{{ $message }}</small>@enderror
+        </div>
+    </div>
+</div>
+
 <div class="form-group">
 <label>Descripción</label>
 
