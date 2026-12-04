@@ -46,6 +46,17 @@ use App\Http\Controllers\ProductionCenterController;
 use App\Http\Controllers\CommercialIntelligenceController;
 use App\Http\Controllers\SupplyReceiptController;
 use App\Http\Controllers\SupplySupplierController;
+use App\Http\Controllers\ProductionOrderSupplyGuideController;
+
+// Agregar dentro del grupo autenticado (auth), sin quitar las rutas existentes:
+Route::prefix('guias-suministros-op')->name('production-supply-guides.')->controller(ProductionOrderSupplyGuideController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/op/{production_order}', 'createDraft')->name('create');
+    Route::get('/{guide}', 'show')->name('show');
+    Route::put('/{guide}', 'updateDraft')->name('update');
+    Route::post('/{guide}/confirmar', 'confirm')->name('confirm');
+});
+
 
 Route::get(
     '/supply-orders/{supplyOrder}/edit',
