@@ -419,8 +419,13 @@ public function update(
         // Cambiar estado de la producción
         $production_order->status = 'FINALIZADA';
 
-        // Registrar la fecha y hora REAL en que terminó la producción
+        // Registrar la fecha y hora real de finalización.
         $production_order->fecha_produccion = now();
+        $production_order->finished_at = now();
+
+        // Solo las OP finalizadas desde esta implementación serán elegibles.
+        // Las OP históricas conservan supplies_eligible_at = NULL.
+        $production_order->supplies_eligible_at = now();
 
         $production_order->save();
     });

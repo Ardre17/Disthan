@@ -22,12 +22,14 @@ class ProductionOrder extends Model
         'actual_duration_seconds',
         'started_at',
         'finished_at',
+        'supplies_eligible_at',
     ];
 
     protected $casts = [
         'fecha_produccion' => 'datetime',
         'started_at' => 'datetime',
         'finished_at' => 'datetime',
+        'supplies_eligible_at' => 'datetime',
         'target_quantity' => 'decimal:2',
         'produced_quantity' => 'decimal:2',
         'consumed_quantity' => 'decimal:2',

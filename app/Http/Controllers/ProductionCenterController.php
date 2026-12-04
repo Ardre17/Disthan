@@ -358,6 +358,10 @@ class ProductionCenterController extends Controller
             $order->status = 'FINALIZADA';
             $order->finished_at = now();
             $order->fecha_produccion = now();
+
+            // Elegible para guía de suministros únicamente desde esta implementación.
+            // Las OP históricas mantienen supplies_eligible_at = NULL.
+            $order->supplies_eligible_at = now();
             $order->save();
         });
 
