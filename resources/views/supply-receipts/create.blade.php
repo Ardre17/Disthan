@@ -1,6 +1,26 @@
 @extends('layouts.app')
 @section('content')
-<div class="container-fluid">
+
+<style>
+.sr-page{background:#f3f6fb;min-height:calc(100vh - 65px);padding:24px;color:#172338}
+.sr-wrap{max-width:1450px;margin:0 auto}
+.sr-page h1{font-size:26px;font-weight:850;letter-spacing:-.04em;color:#14243b;margin:4px 0 18px}
+.sr-page .card{border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 5px 20px #14243b08;overflow:hidden;margin-bottom:16px}
+.sr-page .card-body{padding:20px}.sr-page .card-header{background:#fff;border-bottom:1px solid #edf1f6;padding:17px 20px}
+.sr-page .card-footer{background:#fbfcfe;border-top:1px solid #edf1f6;padding:16px 20px}
+.sr-page .form-label{font-size:10px;font-weight:800;color:#52627a;margin-bottom:7px}
+.sr-page .form-control,.sr-page .form-select{min-height:42px;border:1px solid #d8e1ed;border-radius:10px;padding:9px 12px;font-size:12px;color:#172338;box-shadow:none}
+.sr-page .form-control:focus,.sr-page .form-select:focus{border-color:#60a5fa;box-shadow:0 0 0 3px #dbeafe}
+.sr-page .btn{border-radius:10px;padding:10px 15px;font-size:12px;font-weight:800}
+.sr-page .btn-primary{background:#2563eb;border-color:#2563eb}.sr-page .btn-outline-secondary{border-color:#d8e1ed;color:#334155}
+.sr-page .alert{border-radius:11px;font-size:12px;padding:13px 16px}
+.sr-page .item-row{background:#f8fafc;border:1px solid #e6edf5;border-radius:13px;padding:14px;margin:0 0 12px}
+.sr-page .remove-item{height:40px;min-width:40px;padding:5px;font-size:20px}
+.sr-page .text-muted{color:#718096!important}
+@media(max-width:767px){.sr-page{padding:12px}.sr-page .card-body{padding:14px}.sr-page .item-row{padding:12px}.sr-page h1{font-size:22px}.sr-page .card-footer{gap:12px;align-items:flex-start!important;flex-direction:column}}
+</style>
+
+<div class="sr-page"><div class="sr-wrap">
     <div class="d-flex justify-content-between mb-3"><h1 class="h3">Crear guía de ingreso</h1><a href="{{ route('supply-receipts.index') }}" class="btn btn-outline-secondary">Volver</a></div>
     @if($errors->any()) <div class="alert alert-danger"><ul class="mb-0">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div> @endif
     <form method="POST" action="{{ route('supply-receipts.store') }}">@csrf
@@ -26,7 +46,7 @@
     </div>
     <div class="card-footer d-flex justify-content-between"><small class="text-muted">La guía se guardará como borrador. El stock cambia recién al confirmarla.</small><button class="btn btn-primary">Guardar borrador</button></div></div>
     </form>
-</div>
+</div></div>
 <script>
 (function(){
  let idx=1;
