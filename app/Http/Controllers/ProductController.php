@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Category;
+use App\Models\ProductSupplyConfiguration;
+use App\Services\SupplyMaterialService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -154,18 +157,29 @@ $categories = Category::where('activo', true)
             ->with('success', 'Producto registrado correctamente');
     }
 
-    public function edit(Product $product)
+    public function edit(Product $product, SupplyMaterialService $materialService)
 {
     $categories = Category::where('activo', true)
         ->orderBy('nombre')
         ->get();
 
+    $supplyConfigurations = ProductSupplyConfiguration::where('product_id', $product->id)
+        ->get()
+        ->keyBy('tipo');
+
+    $selectedSupplyMaterials = [];
+    foreach ($supplyConfigurations as $tipo => $configuration) {
+        try {
+            $selectedSupplyMaterials[$tipo] = $materialService->find($tipo, (int) $configuration->material_id);
+        } catch (\Throwable $e) {
+            // Si un material fue eliminado o ya no existe, la pantalla permite reemplazarlo.
+            $selectedSupplyMaterials[$tipo] = null;
+        }
+    }
+
     return view(
         'products.edit',
-        compact(
-            'product',
-            'categories'
-        )
+        compact('product', 'categories', 'supplyConfigurations', 'selectedSupplyMaterials')
     );
 }
 
@@ -184,6 +198,38 @@ $categories = Category::where('activo', true)
             'eliminar_imagen' => 'nullable|boolean',
         ]);
 
+        $supplyRules = [
+            'usar_cajas' => 'nullable|boolean',
+            'suministros' => 'nullable|array',
+        ];
+
+        $materialTables = [
+            'LABEL' => 'labels',
+            'STICKER' => 'stickers',
+            'PRECINTO' => 'precintos',
+            'CAJA' => 'cajas',
+        ];
+
+        foreach ($materialTables as $tipo => $table) {
+            $supplyRules["suministros.{$tipo}.material_id"] = [
+                'nullable',
+                'integer',
+                Rule::exists($table, 'id')->where(fn ($query) => $query->where('activo', true)),
+            ];
+            $supplyRules["suministros.{$tipo}.consumo_por_unidad"] = [
+                'nullable',
+                'numeric',
+                'min:0.0001',
+                "required_with:suministros.{$tipo}.material_id",
+            ];
+        }
+
+        $request->validate($supplyRules, [
+            'suministros.*.material_id.exists' => 'El suministro seleccionado no existe o está inactivo.',
+            'suministros.*.consumo_por_unidad.required_with' => 'Indica el consumo por unidad del suministro seleccionado.',
+            'suministros.*.consumo_por_unidad.min' => 'El consumo por unidad debe ser mayor que cero.',
+        ]);
+
         // Mantener la imagen actual si no se selecciona archivo, URL ni eliminación.
         $imagePath = $product->imagen;
         $oldImagePath = $product->imagen;
@@ -198,41 +244,37 @@ $categories = Category::where('activo', true)
             $imagePath = null;
         }
 
-        $product->update([
+        DB::transaction(function () use ($product, $request, $imagePath) {
+            $product->update([
+                'sku' => $request->sku,
+                'barcode' => $request->barcode,
+                'box_barcode' => $request->box_barcode,
+                'category_id' => $request->category_id,
+                'nombre' => $request->nombre,
+                'marca' => $request->marca,
+                'categoria' => $request->categoria,
+                'descripcion' => $request->descripcion,
+                'advertencias' => $request->advertencias
+                    ? implode(',', $request->advertencias)
+                    : null,
+                'peso' => $request->peso ?? 0,
+                'precio_mayorista' => $request->input('precio_mayorista') !== null && $request->input('precio_mayorista') !== '' ? $request->input('precio_mayorista') : null,
+                'precio_minorista' => $request->input('precio_minorista') !== null && $request->input('precio_minorista') !== '' ? $request->input('precio_minorista') : null,
+                'precio_supermercado' => $request->input('precio_supermercado') !== null && $request->input('precio_supermercado') !== '' ? $request->input('precio_supermercado') : null,
+                'imagen' => $imagePath,
+                'lote' => $request->lote,
+                'fecha_produccion' => $request->fecha_produccion,
+                'fecha_vencimiento' => $request->fecha_vencimiento,
+                'cantidad_por_caja' => $request->cantidad_por_caja,
+                'tiempo_armado_caja_local' => $request->filled('tiempo_armado_caja_local') ? $request->input('tiempo_armado_caja_local') : null,
+                'tiempo_armado_caja_supermercado' => $request->filled('tiempo_armado_caja_supermercado') ? $request->input('tiempo_armado_caja_supermercado') : null,
+                'rotacion' => $request->rotacion,
+                'stock' => $request->stock,
+                'stock_minimo' => $request->stock_minimo,
+            ]);
 
-            'sku' => $request->sku,
-            'barcode' => $request->barcode,
-            'box_barcode' => $request->box_barcode,
-            'category_id' => $request->category_id,
-            'nombre' => $request->nombre,
-            'marca' => $request->marca,
-            'categoria' => $request->categoria,
-            'descripcion' => $request->descripcion,
-
-            'advertencias' => $request->advertencias
-                        ? implode(',', $request->advertencias)
-                        : null,
-            
-            'peso' => $request->peso ?? 0,
-            'precio_mayorista' => $request->input('precio_mayorista') !== null && $request->input('precio_mayorista') !== '' ? $request->input('precio_mayorista') : null,
-            'precio_minorista' => $request->input('precio_minorista') !== null && $request->input('precio_minorista') !== '' ? $request->input('precio_minorista') : null,
-            'precio_supermercado' => $request->input('precio_supermercado') !== null && $request->input('precio_supermercado') !== '' ? $request->input('precio_supermercado') : null,
-            'imagen' => $imagePath,
-
-            'lote' => $request->lote,
-            'fecha_produccion' => $request->fecha_produccion,
-            'fecha_vencimiento' => $request->fecha_vencimiento,
-
-            'cantidad_por_caja' => $request->cantidad_por_caja,
-
-            'tiempo_armado_caja_local' => $request->filled('tiempo_armado_caja_local') ? $request->input('tiempo_armado_caja_local') : null,
-            'tiempo_armado_caja_supermercado' => $request->filled('tiempo_armado_caja_supermercado') ? $request->input('tiempo_armado_caja_supermercado') : null,
-
-            'rotacion' => $request->rotacion,
-
-            'stock' => $request->stock,
-            'stock_minimo' => $request->stock_minimo,
-        ]);
+            $this->syncProductSupplies($product, $request);
+        });
 
         // Eliminar el archivo anterior solo después de guardar correctamente el producto.
         if (
@@ -246,6 +288,46 @@ $categories = Category::where('activo', true)
         return redirect()
             ->route('products.index')
             ->with('success', 'Producto actualizado correctamente');
+    }
+
+    /**
+     * Sincroniza la configuración de suministros del producto.
+     * Solo guarda equivalencias; nunca modifica existencias ni movimientos.
+     */
+    private function syncProductSupplies(Product $product, Request $request): void
+    {
+        $types = ['LABEL', 'STICKER', 'PRECINTO', 'CAJA'];
+
+        foreach ($types as $tipo) {
+            if ($tipo === 'CAJA' && !$request->boolean('usar_cajas')) {
+                ProductSupplyConfiguration::where('product_id', $product->id)
+                    ->where('tipo', 'CAJA')
+                    ->delete();
+                continue;
+            }
+
+            $materialId = $request->input("suministros.{$tipo}.material_id");
+            $consumo = $request->input("suministros.{$tipo}.consumo_por_unidad");
+
+            if (!$materialId) {
+                ProductSupplyConfiguration::where('product_id', $product->id)
+                    ->where('tipo', $tipo)
+                    ->delete();
+                continue;
+            }
+
+            ProductSupplyConfiguration::updateOrCreate(
+                [
+                    'product_id' => $product->id,
+                    'tipo' => $tipo,
+                ],
+                [
+                    'material_id' => (int) $materialId,
+                    'consumo_por_unidad' => $consumo,
+                    'activo' => true,
+                ]
+            );
+        }
     }
 
     public function destroy(Product $product)

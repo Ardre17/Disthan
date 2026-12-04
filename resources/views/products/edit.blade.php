@@ -141,7 +141,7 @@ textarea{resize:vertical;min-height:105px}
 .form-group>div[style*="display:grid"]{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;padding:15px!important;background:#f8fafc!important;border:1px solid var(--erp-line)!important;border-radius:11px!important}
 .form-group>div[style*="display:grid"] label{display:flex;align-items:center;gap:8px;margin:0;padding:9px 10px;background:#fff;border:1px solid #e5eaf1;border-radius:8px;font-size:11px;line-height:1.35}
 .form-group>div[style*="display:grid"] input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;accent-color:var(--erp-blue)}
-@media(max-width:700px){.page{padding:12px 10px 28px}.card{border-radius:14px}.card h2{font-size:19px;padding:21px 18px 21px 62px}.card h2:before{left:17px}.card form{padding:17px 15px 20px}.row{grid-template-columns:1fr;gap:0}.image-panel{padding:14px}.image-upload-layout{grid-template-columns:1fr}.image-preview{width:100%;max-width:230px;height:210px;margin:0 auto}.form-group>div[style*="display:grid"]{grid-template-columns:1fr!important}.buttons{flex-direction:column-reverse;align-items:stretch}.btn-back,.btn-update{width:100%}}
+@media(max-width:700px){#product-supply-config{grid-template-columns:1fr!important}.page{padding:12px 10px 28px}.card{border-radius:14px}.card h2{font-size:19px;padding:21px 18px 21px 62px}.card h2:before{left:17px}.card form{padding:17px 15px 20px}.row{grid-template-columns:1fr;gap:0}.image-panel{padding:14px}.image-upload-layout{grid-template-columns:1fr}.image-preview{width:100%;max-width:230px;height:210px;margin:0 auto}.form-group>div[style*="display:grid"]{grid-template-columns:1fr!important}.buttons{flex-direction:column-reverse;align-items:stretch}.btn-back,.btn-update{width:100%}}
 
 </style>
 
@@ -421,6 +421,90 @@ BAJA
     </div>
 </div>
 
+
+{{-- CONFIGURACIÓN DE SUMINISTROS PARA GUÍAS DE SALIDA POR OP --}}
+@php
+    $supplyTypes = [
+        'LABEL' => ['title' => 'Etiqueta', 'description' => 'Etiqueta utilizada por cada unidad de producto terminado.'],
+        'STICKER' => ['title' => 'Sticker', 'description' => 'Sticker utilizado por cada unidad, si corresponde.'],
+        'PRECINTO' => ['title' => 'Precinto', 'description' => 'Precinto utilizado por cada unidad, si corresponde.'],
+        'CAJA' => ['title' => 'Caja', 'description' => 'La caja solo se considerará cuando actives esta opción.'],
+    ];
+    $boxConfiguration = $supplyConfigurations['CAJA'] ?? null;
+    $useBoxes = old('usar_cajas', $boxConfiguration !== null);
+@endphp
+
+<div class="form-group" style="grid-column:1 / -1; margin:8px 0 22px; padding:20px; background:#f8fafc; border:1px solid #dbe5f0; border-radius:12px;">
+    <h3 style="margin:0 0 6px; color:#173b65; font-size:16px;">Suministros por unidad de producto</h3>
+    <p style="margin:0 0 16px; color:#64748b; font-size:12px; line-height:1.5;">
+        Configura qué suministro consume una unidad terminada. Esta configuración no descuenta stock; se utilizará al preparar una guía de salida para una OP finalizada.
+    </p>
+
+    <div id="product-supply-config"
+         data-search-url="{{ route('supply-orders.materials') }}"
+         style="display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px;">
+        @foreach($supplyTypes as $tipo => $meta)
+            @if($tipo !== 'CAJA' || $useBoxes)
+                <div class="supply-config-card" data-supply-type="{{ $tipo }}" style="padding:15px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; min-width:0;">
+            @else
+                <div class="supply-config-card" data-supply-type="{{ $tipo }}" style="padding:15px; background:#fff; border:1px solid #e2e8f0; border-radius:10px; min-width:0; display:none;">
+            @endif
+                    <h4 style="margin:0 0 5px; color:#1e3a5f; font-size:14px;">{{ $meta['title'] }}</h4>
+                    <p style="margin:0 0 12px; color:#64748b; font-size:11px;">{{ $meta['description'] }}</p>
+
+                    <label for="supply-search-{{ $tipo }}" style="display:block; margin-bottom:5px; font-size:12px; font-weight:700; color:#334155;">Buscar suministro</label>
+                    <input type="search"
+                           id="supply-search-{{ $tipo }}"
+                           class="supply-search"
+                           data-type="{{ $tipo }}"
+                           placeholder="Escribe para buscar..."
+                           autocomplete="off"
+                           style="width:100%; box-sizing:border-box; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+
+                    <label for="supply-select-{{ $tipo }}" style="display:block; margin:10px 0 5px; font-size:12px; font-weight:700; color:#334155;">Suministro seleccionado</label>
+                    <select id="supply-select-{{ $tipo }}"
+                            name="suministros[{{ $tipo }}][material_id]"
+                            class="supply-select"
+                            data-type="{{ $tipo }}"
+                            style="width:100%; box-sizing:border-box; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+                        <option value="">Sin configurar</option>
+                        @php
+                            $oldMaterialId = old("suministros.{$tipo}.material_id");
+                            $savedMaterial = $selectedSupplyMaterials[$tipo] ?? null;
+                        @endphp
+                        @if($oldMaterialId && (!$savedMaterial || (string) $oldMaterialId !== (string) $savedMaterial['id']))
+                            <option value="{{ $oldMaterialId }}" selected>Suministro seleccionado (#{{ $oldMaterialId }})</option>
+                        @elseif($savedMaterial)
+                            <option value="{{ $savedMaterial['id'] }}" selected>
+                                {{ $savedMaterial['nombre'] }}{{ !empty($savedMaterial['detalle']) ? ' · '.$savedMaterial['detalle'] : '' }}
+                            </option>
+                        @endif
+                    </select>
+
+                    <label for="supply-consumption-{{ $tipo }}" style="display:block; margin:10px 0 5px; font-size:12px; font-weight:700; color:#334155;">Consumo por unidad terminada</label>
+                    <input type="number"
+                           id="supply-consumption-{{ $tipo }}"
+                           name="suministros[{{ $tipo }}][consumo_por_unidad]"
+                           min="0.0001"
+                           step="0.0001"
+                           value="{{ old("suministros.{$tipo}.consumo_por_unidad", $supplyConfigurations[$tipo]->consumo_por_unidad ?? '') }}"
+                           placeholder="Ej. 1"
+                           style="width:100%; box-sizing:border-box; padding:10px; border:1px solid #cbd5e1; border-radius:8px;">
+                    @error("suministros.{$tipo}.material_id")<small style="display:block;color:#b91c1c;margin-top:5px;">{{ $message }}</small>@enderror
+                    @error("suministros.{$tipo}.consumo_por_unidad")<small style="display:block;color:#b91c1c;margin-top:5px;">{{ $message }}</small>@enderror
+                </div>
+        @endforeach
+    </div>
+
+    <div style="margin-top:15px; padding:13px; background:#eff6ff; border:1px solid #bfdbfe; border-radius:9px;">
+        <label for="usar_cajas" style="display:flex; align-items:center; gap:9px; color:#1e3a5f; font-weight:700; font-size:13px; cursor:pointer;">
+            <input type="checkbox" id="usar_cajas" name="usar_cajas" value="1" {{ $useBoxes ? 'checked' : '' }} style="width:17px;height:17px;accent-color:#2563eb;">
+            Usar cajas para este producto
+        </label>
+        <small style="display:block;margin:6px 0 0 26px;color:#64748b;font-size:11px;">Desactivado por defecto. Si no se activa, no se calculará ni descontará caja en la guía.</small>
+    </div>
+</div>
+
 <div class="form-group">
 <label>Descripción</label>
 
@@ -615,6 +699,80 @@ document.addEventListener('DOMContentLoaded', function () {
             showFile(file);
         });
     }
+});
+</script>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const root = document.getElementById('product-supply-config');
+    if (!root) return;
+
+    const searchUrl = root.dataset.searchUrl;
+    const boxToggle = document.getElementById('usar_cajas');
+    const boxCard = root.querySelector('[data-supply-type="CAJA"]');
+
+    if (boxToggle && boxCard) {
+        const toggleBox = () => {
+            boxCard.style.display = boxToggle.checked ? 'block' : 'none';
+        };
+        boxToggle.addEventListener('change', toggleBox);
+        toggleBox();
+    }
+
+    const debounceTimers = new Map();
+
+    root.querySelectorAll('.supply-search').forEach(input => {
+        const type = input.dataset.type;
+        const select = root.querySelector('.supply-select[data-type="' + type + '"]');
+
+        input.addEventListener('input', function () {
+            const search = this.value.trim();
+            clearTimeout(debounceTimers.get(type));
+
+            debounceTimers.set(type, setTimeout(async () => {
+                try {
+                    const url = new URL(searchUrl, window.location.origin);
+                    if (search) url.searchParams.set('search', search);
+
+                    const response = await fetch(url.toString(), {
+                        headers: { 'Accept': 'application/json' },
+                        credentials: 'same-origin'
+                    });
+
+                    if (!response.ok) throw new Error('No se pudo consultar el catálogo.');
+                    const payload = await response.json();
+                    const materials = (payload.data || []).filter(item => item.tipo === type);
+
+                    const currentValue = select.value;
+                    const currentLabel = currentValue && select.selectedOptions.length
+                        ? select.selectedOptions[0].textContent
+                        : null;
+                    select.innerHTML = '<option value="">Sin configurar</option>';
+
+                    if (currentValue && !materials.some(item => String(item.id) === currentValue)) {
+                        const preserved = document.createElement('option');
+                        preserved.value = currentValue;
+                        preserved.textContent = currentLabel || ('Suministro seleccionado (#' + currentValue + ')');
+                        select.appendChild(preserved);
+                    }
+
+                    materials.forEach(item => {
+                        const option = document.createElement('option');
+                        option.value = item.id;
+                        option.textContent = item.nombre + (item.detalle ? ' · ' + item.detalle : '');
+                        select.appendChild(option);
+                    });
+
+                    if (currentValue && materials.some(item => String(item.id) === currentValue)) {
+                        select.value = currentValue;
+                    }
+                } catch (error) {
+                    console.error(error);
+                }
+            }, 250));
+        });
+    });
 });
 </script>
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\Category;
 
 class Product extends Model
@@ -43,6 +44,12 @@ class Product extends Model
 
         'activo'
     ];
+
+    public function supplyConfigurations(): HasMany
+    {
+        return $this->hasMany(ProductSupplyConfiguration::class);
+    }
+
     public function getPesoKgAttribute()
 {
     return $this->peso / 1000;
