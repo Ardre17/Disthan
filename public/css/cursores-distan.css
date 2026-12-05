@@ -1,0 +1,21 @@
+/* DISTAN ERP — cursores Valle Fértil
+   Colocar estos PNG en public/cursors/
+   El punto activo (hotspot) está cerca de la punta de cada cursor.
+*/
+html, body {
+    cursor: url('/cursors/cursor-valle-fertil.png') 7 4, auto;
+}
+
+a, button, [role="button"], .btn, input[type="submit"], input[type="button"] {
+    cursor: url('/cursors/cursor-valle-fertil-pointer.png') 25 10, pointer;
+}
+
+/* Mantener cursores de edición nativos para escribir y seleccionar texto */
+input:not([type="button"]):not([type="submit"]),
+textarea, [contenteditable="true"] {
+    cursor: text;
+}
+
+:disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
+}
