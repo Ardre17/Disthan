@@ -6,7 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>@yield('title', 'DISTAN ERP')</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%232b8cff'/%3E%3Cstop offset='1' stop-color='%231565d8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M17 13h13c14 0 22 7 22 19S44 51 30 51H17zm11 9v20h3c7 0 11-3 11-10s-4-10-11-10z' fill='white'/%3E%3C/svg%3E">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" type="image/png" href="{{ asset('icons/valle-fertil-logo-transparente.png') }}">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
