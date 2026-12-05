@@ -716,6 +716,158 @@
             }
         }
 
+
+        /* =====================================================
+           PANEL DE ACCESO A PANTALLA COMPLETA (DESKTOP)
+           El panel derecho ocupa toda su mitad de pantalla.
+           No utiliza imágenes decorativas ni recursos de Halloween.
+        ===================================================== */
+        @media (min-width: 851px) {
+            .wrapper {
+                height: 100vh;
+                min-height: 100vh;
+                padding: 0;
+                justify-content: flex-end;
+                align-items: stretch;
+            }
+
+            .login-card {
+                width: 44vw;
+                max-width: none;
+                min-width: 0;
+                height: 100vh;
+                border-radius: 0;
+            }
+
+            .panel-right {
+                height: 100%;
+                min-height: 100vh;
+                background: linear-gradient(145deg, #ffffff 0%, #f5f8fd 100%);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: clamp(28px, 5vh, 58px) clamp(34px, 5vw, 86px);
+                box-shadow: -18px 0 50px rgba(3, 16, 39, 0.12);
+            }
+
+            .form-inner {
+                width: 100%;
+                max-width: 470px;
+                min-height: 0;
+                padding: 0;
+                background: transparent;
+                border-radius: 0;
+                overflow: visible;
+                box-shadow: none;
+            }
+
+            .brand-heading {
+                text-align: center;
+                margin: 0 0 clamp(34px, 6vh, 58px);
+                color: #10284b;
+            }
+
+            .brand-name {
+                font-size: clamp(34px, 3vw, 48px);
+                line-height: 1;
+                font-weight: 850;
+                letter-spacing: -1.8px;
+            }
+
+            .brand-name span {
+                color: #1675ed;
+            }
+
+            .brand-tagline {
+                margin-top: 10px;
+                color: #7d8ba5;
+                font-size: 15px;
+                letter-spacing: 0.02em;
+            }
+
+            .form-title {
+                font-size: clamp(30px, 2.5vw, 38px);
+                margin-bottom: 9px;
+            }
+
+            .form-sub {
+                font-size: 15px;
+                margin-bottom: 30px;
+            }
+
+            .field {
+                margin-bottom: 17px;
+            }
+
+            .field-input {
+                height: 60px;
+            }
+
+            .login-options {
+                margin-top: 5px;
+                margin-bottom: 24px;
+            }
+
+            .btn-login {
+                height: 60px;
+            }
+
+            .btn-production {
+                width: 100%;
+                margin: 18px 0 0;
+                min-height: 52px;
+                border: 1px solid #dce6f4;
+                border-radius: 10px;
+                background: #ffffff;
+            }
+        }
+
+        /* En tablet y móvil se mantiene un acceso compacto y legible. */
+        @media (max-width: 850px) {
+            .wrapper {
+                min-height: 100vh;
+                height: auto;
+            }
+
+            .panel-right {
+                background: transparent;
+            }
+
+            .form-inner {
+                background: #ffffff;
+                border-radius: 18px;
+                padding: 30px 28px 0;
+                box-shadow: 0 20px 50px rgba(0,0,0,.25);
+            }
+
+            .brand-heading {
+                text-align: center;
+                margin-bottom: 28px;
+                color: #10284b;
+            }
+
+            .brand-name {
+                font-size: 34px;
+                line-height: 1;
+                font-weight: 850;
+                letter-spacing: -1.2px;
+            }
+
+            .brand-name span { color: #1675ed; }
+
+            .brand-tagline {
+                margin-top: 8px;
+                color: #7d8ba5;
+                font-size: 13px;
+            }
+
+            .btn-production {
+                width: calc(100% + 56px);
+                margin-left: -28px;
+                border-radius: 0 0 18px 18px;
+            }
+        }
+
     </style>
 </head>
 
@@ -749,14 +901,9 @@
                     {{-- =================================================
                          LOGO GRANDE DISTAN ERP
                     ================================================== --}}
-
-                    <div class="login-logo">
-
-                        <img
-                            src="{{ asset('images/login/distan-logo-login.png') }}"
-                            alt="DISTAN ERP"
-                        >
-
+                    <div class="brand-heading" aria-label="DISTAN ERP">
+                        <div class="brand-name">DISTAN <span>ERP</span></div>
+                        <div class="brand-tagline">Tu operación, bajo control</div>
                     </div>
 
 
@@ -765,11 +912,11 @@
                     ================================================== --}}
 
                     <div class="form-title">
-                        Bienvenido
+                        ¡Bienvenido!
                     </div>
 
                     <div class="form-sub">
-                        Ingresa a tu cuenta para continuar
+                        Inicia sesión para continuar con tu operación
                     </div>
 
 
