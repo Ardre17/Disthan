@@ -16,6 +16,7 @@ use App\Models\CajaMovement;
 use App\Models\PrecintoMovement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Validation\ValidationException;
 
 class ProductionOrderSupplyGuideController extends Controller
@@ -118,6 +119,37 @@ class ProductionOrderSupplyGuideController extends Controller
             $locked->save();
         });
         return back()->with('success', 'Borrador actualizado. Todavía no se ha descontado stock.');
+    }
+
+
+    public function pdf(ProductionOrderSupplyGuide $guide)
+    {
+        $guide->load(['productionOrder.product', 'items']);
+
+        return Pdf::loadView('production_supply_guides.pdf', compact('guide'))
+            ->setPaper('a4', 'landscape')
+            ->stream('guia-salida-OP-' . $guide->productionOrder->number . '.pdf');
+    }
+
+    public function destroyDraft(ProductionOrderSupplyGuide $guide)
+    {
+        DB::transaction(function () use ($guide) {
+            $locked = ProductionOrderSupplyGuide::whereKey($guide->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->estado !== 'BORRADOR') {
+                throw ValidationException::withMessages([
+                    'guide' => 'Solo se pueden eliminar guías en estado BORRADOR. Las guías confirmadas conservan su historial y movimientos.'
+                ]);
+            }
+
+            $locked->items()->delete();
+            $locked->delete();
+        });
+
+        return redirect()->route('production-supply-guides.index')
+            ->with('success', 'Borrador eliminado. Puedes generar una nueva guía para esta OP.');
     }
 
     public function confirm(ProductionOrderSupplyGuide $guide)

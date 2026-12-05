@@ -188,6 +188,11 @@
         @if($sgBorrador)
             <div class="sg-actions">
                 <button type="submit" form="guideForm" class="btn sg-btn-o">{{ $ico('save', 15) }} Guardar borrador</button>
+                <form method="POST" action="{{ route('production-supply-guides.destroy', $guide) }}" class="m-0" onsubmit="return confirm('¿Eliminar este borrador? Se borrarán sus detalles, no se modificará el stock y podrás generar otra guía para esta OP.');">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-outline-danger">{{ $ico('alert', 15) }} Eliminar borrador</button>
+                </form>
                 <form method="POST" action="{{ route('production-supply-guides.confirm', $guide) }}" class="m-0" onsubmit="return confirm('¿Confirmas la guía? Esta acción descontará stock y no podrá repetirse.');">@csrf<button class="btn sg-btn-d">{{ $ico('check', 15) }} Confirmar y descontar stock</button></form>
             </div>
         @else
