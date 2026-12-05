@@ -56,11 +56,12 @@
             height: 100%;
 
             background-image:
-                url("/images/login/login-background-noviembre.png");
+                url("{{ asset('images/login/login-background-navidad.webp') }}");
 
-            background-position: center center;
+            background-position: left center;
             background-repeat: no-repeat;
-            background-size: cover;
+            background-size: 56vw 100%;
+            background-color: #08172f;
 
             z-index: 0;
         }
@@ -581,7 +582,8 @@
             }
 
             .login-background {
-                background-position: center center;
+                background-image: none;
+                background-color: #08172f;
             }
 
             .wrapper {
@@ -721,7 +723,7 @@
 <body>
 
     {{-- =====================================================
-         FONDO DE TEMPORADA — NOVIEMBRE
+         FONDO DE TEMPORADA — NAVIDAD
     ====================================================== --}}
 
     <div class="login-background"></div>
