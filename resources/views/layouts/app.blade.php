@@ -11,6 +11,9 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
+    {{-- Cursor corporativo Valle Fértil --}}
+    <link rel="stylesheet" href="{{ asset('css/cursores-distan.css') }}?v=4">
+
     <style>
         body { margin:0; font-family:sans-serif; background:#f4f6f9; }
         #mainContent { padding:20px; min-height:100vh; transition:margin-left .3s ease; }

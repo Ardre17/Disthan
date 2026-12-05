@@ -1,18 +1,17 @@
 /* DISTAN ERP — Cursores Valle Fértil
-   Archivo: public/css/cursores-distan.css
-   Recursos:
+   Ubicación: public/css/cursores-distan.css
+   Imágenes:
    public/cursors/cursor-valle-fertil.png
    public/cursors/cursor-valle-fertil-pointer.png
 */
 
-/* Cursor general: aplicar también a los elementos internos de cada módulo. */
-html,
-body,
-body * {
+/* Cursor normal en todo el sistema. El selector universal tiene baja
+   especificidad para permitir que los controles interactivos lo sustituyan. */
+* {
     cursor: url('/cursors/cursor-valle-fertil.png') 7 4, auto !important;
 }
 
-/* Cursor de acción: enlaces, botones y controles interactivos. */
+/* Cursor para elementos accionables. */
 a,
 button,
 .btn,
@@ -28,14 +27,14 @@ label {
     cursor: url('/cursors/cursor-valle-fertil-pointer.png') 24 8, pointer !important;
 }
 
-/* Mantener el cursor de escritura en campos de texto. */
+/* Cursor de texto para campos editables. */
 input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]),
 textarea,
 [contenteditable="true"] {
     cursor: text !important;
 }
 
-/* Mantener el comportamiento de controles deshabilitados. */
+/* Controles deshabilitados. */
 button:disabled,
 input:disabled,
 select:disabled,
