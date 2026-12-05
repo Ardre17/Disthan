@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ProductionOrder extends Model
 {
+    
     protected $fillable = [
         'number',
         'product_id',
@@ -56,6 +58,11 @@ class ProductionOrder extends Model
     public function shifts()
     {
         return $this->hasMany(ProductionOrderShift::class)->orderBy('shift_number');
+    }
+
+    public function supplyGuide(): HasOne
+    {
+        return $this->hasOne(ProductionOrderSupplyGuide::class, 'production_order_id', 'id');
     }
 
     public function getStatusColorAttribute()
