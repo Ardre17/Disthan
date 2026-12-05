@@ -48,6 +48,8 @@ use App\Http\Controllers\SupplyReceiptController;
 use App\Http\Controllers\SupplySupplierController;
 use App\Http\Controllers\ProductionOrderSupplyGuideController;
 
+Route::get('production-supply-guides/{guide}/pdf', [ProductionSupplyGuideController::class, 'pdf'])
+    ->name('production-supply-guides.pdf');
 // Agregar dentro del grupo autenticado (auth), sin quitar las rutas existentes:
 Route::prefix('guias-suministros-op')->name('production-supply-guides.')->controller(ProductionOrderSupplyGuideController::class)->group(function () {
     Route::get('/', 'index')->name('index');
