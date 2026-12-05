@@ -1,21 +1,45 @@
-/* DISTAN ERP — cursores Valle Fértil
-   Colocar estos PNG en public/cursors/
-   El punto activo (hotspot) está cerca de la punta de cada cursor.
+/* DISTAN ERP — Cursores Valle Fértil
+   Archivo: public/css/cursores-distan.css
+   Recursos:
+   public/cursors/cursor-valle-fertil.png
+   public/cursors/cursor-valle-fertil-pointer.png
 */
-html, body {
-    cursor: url('/cursors/cursor-valle-fertil.png') 7 4, auto;
+
+/* Cursor general: aplicar también a los elementos internos de cada módulo. */
+html,
+body,
+body * {
+    cursor: url('/cursors/cursor-valle-fertil.png') 7 4, auto !important;
 }
 
-a, button, [role="button"], .btn, input[type="submit"], input[type="button"] {
-    cursor: url('/cursors/cursor-valle-fertil-pointer.png') 25 10, pointer;
+/* Cursor de acción: enlaces, botones y controles interactivos. */
+a,
+button,
+.btn,
+[role="button"],
+[role="link"],
+input[type="submit"],
+input[type="button"],
+input[type="reset"],
+input[type="checkbox"],
+input[type="radio"],
+select,
+label {
+    cursor: url('/cursors/cursor-valle-fertil-pointer.png') 24 8, pointer !important;
 }
 
-/* Mantener cursores de edición nativos para escribir y seleccionar texto */
-input:not([type="button"]):not([type="submit"]),
-textarea, [contenteditable="true"] {
-    cursor: text;
+/* Mantener el cursor de escritura en campos de texto. */
+input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]),
+textarea,
+[contenteditable="true"] {
+    cursor: text !important;
 }
 
-:disabled, [aria-disabled="true"] {
-    cursor: not-allowed;
+/* Mantener el comportamiento de controles deshabilitados. */
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled,
+[aria-disabled="true"] {
+    cursor: not-allowed !important;
 }
