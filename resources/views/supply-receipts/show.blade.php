@@ -31,8 +31,44 @@
     @if($errors->any()) <div class="alert alert-danger">{{ $errors->first() }}</div> @endif
     <div class="d-flex justify-content-between align-items-center mb-3"><div><h1 class="h3 mb-1">{{ $receipt->numero }}</h1><div class="text-muted">{{ $receipt->tipo }} · {{ optional($receipt->fecha)->format('d/m/Y') }} · {{ $receipt->estado }}</div></div><a href="{{ route('supply-receipts.index') }}" class="btn btn-outline-secondary">Volver</a></div>
     <div class="sr-meta"><div class="sr-stat"><small>Proveedor</small><strong>{{ $receipt->supplier->razon_social ?? '—' }}</strong></div><div class="sr-stat"><small>Documento</small><strong>{{ $receipt->tipo_documento }} {{ $receipt->numero_documento }}</strong></div><div class="sr-stat"><small>Motivo</small><strong>{{ $receipt->motivo ?? '—' }}</strong></div><div class="sr-stat sr-total"><small>Total</small><strong>S/ {{ number_format((float)$receipt->total,2) }}</strong></div></div>
-    <div class="card"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Tipo</th><th>Material ID</th><th>Cantidad</th><th>Movimiento</th><th>Costo unit.</th><th>Subtotal</th><th>Despacho vinculado</th></tr></thead><tbody>
-    @foreach($receipt->items as $item)<tr><td>{{ $item->tipo_material }}</td><td>{{ $item->material_id }}</td><td>{{ number_format((float)$item->cantidad,2) }}</td><td>{{ $item->tipo_movimiento }}</td><td>{{ $item->costo_unitario !== null ? number_format((float)$item->costo_unitario,4) : '—' }}</td><td>{{ $item->subtotal !== null ? 'S/ '.number_format((float)$item->subtotal,2) : '—' }}</td><td>{{ $item->dispatchItem->dispatch->numero_salida ?? '—' }}</td></tr>@endforeach
+    @php
+    // Resolver los nombres por tipo e ID en consultas agrupadas para evitar una consulta por fila.
+    $materialNames = [];
+    $materialModels = [
+        'LABEL' => \App\Models\Label::class,
+        'STICKER' => \App\Models\Sticker::class,
+        'CAJA' => \App\Models\Caja::class,
+        'PRECINTO' => \App\Models\Precinto::class,
+    ];
+
+    foreach ($receipt->items->groupBy('tipo_material') as $materialType => $groupItems) {
+        $modelClass = $materialModels[strtoupper($materialType)] ?? null;
+        if (!$modelClass) continue;
+
+        $names = $modelClass::query()
+            ->whereIn('id', $groupItems->pluck('material_id')->unique())
+            ->pluck('nombre', 'id');
+
+        foreach ($names as $materialId => $materialName) {
+            $materialNames[strtoupper($materialType) . ':' . $materialId] = $materialName;
+        }
+    }
+@endphp
+
+<div class="card"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>Tipo</th><th>Suministro</th><th>ID</th><th>Cantidad</th><th>Movimiento</th><th>Costo unit.</th><th>Subtotal</th><th>Despacho vinculado</th></tr></thead><tbody>
+    @foreach($receipt->items as $item)
+        @php $materialKey = strtoupper($item->tipo_material) . ':' . $item->material_id; @endphp
+        <tr>
+            <td>{{ $item->tipo_material }}</td>
+            <td><strong>{{ $materialNames[$materialKey] ?? 'Suministro no encontrado' }}</strong></td>
+            <td><span class="badge bg-light text-dark border">{{ $item->material_id }}</span></td>
+            <td>{{ number_format((float)$item->cantidad,2) }}</td>
+            <td>{{ $item->tipo_movimiento }}</td>
+            <td>{{ $item->costo_unitario !== null ? number_format((float)$item->costo_unitario,4) : '—' }}</td>
+            <td>{{ $item->subtotal !== null ? 'S/ '.number_format((float)$item->subtotal,2) : '—' }}</td>
+            <td>{{ $item->dispatchItem->dispatch->numero_salida ?? '—' }}</td>
+        </tr>
+    @endforeach
     </tbody></table></div></div>
     @if($receipt->estado === 'BORRADOR')
     <div class="sr-confirm"><strong>La guía todavía no afecta el inventario</strong><p>Al confirmar, se registrarán los movimientos y se actualizará el stock. Revisa las cantidades y los costos antes de continuar.</p><div class="d-flex gap-2 flex-wrap mt-3">

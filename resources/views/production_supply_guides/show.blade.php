@@ -1,62 +1,36 @@
 @extends('layouts.app')
 @section('content')
 <style>
-    .sg-page{--navy:#1e3a5f;--navy-2:#2b4c7a;--line:#dde3ec;--bg:#f4f6fa;--muted:#6b7a90}
-    .sg-i{flex:0 0 auto;vertical-align:-3px}
-    .sg-bar{background:var(--navy);color:#fff;border-radius:10px 10px 0 0;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
-    .sg-bar h2{font-size:1.15rem;margin:0;letter-spacing:.3px;color:#fff;display:flex;align-items:center;gap:10px}
-    .sg-bar .sub{color:#b9c8dd;font-size:.85rem;font-family:ui-monospace,Consolas,monospace;margin-top:2px}
-    .sg-bar .acts{display:flex;gap:8px}
-    .sg-bar a{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;border-radius:6px;padding:6px 14px;text-decoration:none;border:1px solid #8fa7c7;color:#fff}
-    .sg-bar a:hover{background:rgba(255,255,255,.12);color:#fff}
-
-    .sg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:16px 0}
-    .sg-kpi{background:#fff;border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:14px}
-    .sg-kpi .ic{width:40px;height:40px;border-radius:50%;background:#e8eef8;color:var(--navy);display:flex;align-items:center;justify-content:center}
-    .sg-kpi .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
-    .sg-kpi .val{font-family:ui-monospace,Consolas,monospace;font-size:1.6rem;color:var(--navy);line-height:1.2}
-    .sg-kpi.warn{border-left-color:#d98a00}.sg-kpi.warn .ic{background:#fff3d6;color:#9a6700}
-    .sg-kpi.ok{border-left-color:#1f9d55}.sg-kpi.ok .ic{background:#dff5e8;color:#157a44}
-    .sg-kpi.bad{border-left-color:#b3261e}.sg-kpi.bad .ic{background:#fdecea;color:#b3261e}.sg-kpi.bad .val{color:#b3261e}
-
-    .sg-card{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(20,40,80,.06);margin-bottom:16px}
-    .sg-sec{background:var(--bg);border-bottom:1px solid var(--line);padding:9px 20px;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--navy);display:flex;align-items:center;gap:8px}
-    .sg-body{padding:16px 20px}
-
-    .sg-table{width:100% !important;table-layout:fixed;margin:0;border-collapse:collapse}
-    .sg-table thead th{background:var(--navy);color:#fff;font-size:.72rem;text-transform:uppercase;letter-spacing:.6px;font-weight:600;border:0;padding:12px 8px;text-align:center;vertical-align:middle}
-    .sg-table thead th .th-in{display:inline-flex;align-items:center;gap:6px;justify-content:center}
-    .sg-table tbody td{padding:10px 8px;border-color:var(--line);vertical-align:middle;font-size:.9rem;text-align:center}
-    .sg-table tbody td.left,.sg-table thead th.left{text-align:left;padding-left:18px}
-    .sg-table tbody tr:hover{background:#f0f5fc}
-    .sg-table tr.sg-low{background:#fff4f3}
-    .sg-mono{font-family:ui-monospace,Consolas,monospace}
-
-    .sg-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:20px;font-size:.7rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
-    .sg-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-    .sg-badge.borr{background:#fff3d6;color:#9a6700}
-    .sg-badge.conf{background:#dff5e8;color:#157a44}
-    .sg-tipo{display:inline-block;background:#e8eef8;color:var(--navy);border-radius:4px;padding:2px 8px;font-size:.7rem;font-weight:700;text-transform:uppercase}
-    .sg-neg{color:#b3261e;font-weight:700}
-
-    .sg-qty-wrap{display:flex;justify-content:center}
-    .sg-qty-wrap .input-group{max-width:150px;flex-wrap:nowrap}
-    .sg-qty-wrap .input-group-text{background:#eef2f8;border-color:#ced6e3;color:var(--navy);padding:0 9px}
-    .sg-qty-wrap .form-control{font-family:ui-monospace,Consolas,monospace;text-align:center;border-color:#ced6e3;min-width:0}
-    .sg-qty-wrap .form-control:focus{border-color:var(--navy);box-shadow:0 0 0 .15rem rgba(30,58,95,.15)}
-
-    .sg-obs .input-group-text{background:#eef2f8;border-color:#ced6e3;color:var(--navy);align-items:flex-start;padding-top:10px}
-    .sg-obs .form-control{border-color:#ced6e3}
-    .sg-obs .form-control:focus{border-color:var(--navy);box-shadow:0 0 0 .15rem rgba(30,58,95,.15)}
-
-    .sg-info{background:#eaf2fc;border:1px solid #c9dcf3;border-left:4px solid var(--navy);color:#23415f;border-radius:8px;padding:11px 16px;font-size:.88rem;display:flex;align-items:center;gap:10px}
-    .sg-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center;padding:14px 20px;background:var(--bg);border-top:1px solid var(--line)}
-    .sg-btn,.sg-btn-o,.sg-btn-d{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border-radius:6px;font-size:.85rem;padding:8px 18px;cursor:pointer;line-height:1.2}
-    .sg-btn-o{background:#fff;border:1px solid var(--navy);color:var(--navy)}
-    .sg-btn-o:hover{background:#eef3fb;color:var(--navy)}
-    .sg-btn-d{background:#b3261e;border:1px solid #b3261e;color:#fff}
-    .sg-btn-d:hover{background:#8f1e18;color:#fff}
-    .sg-done{background:#dff5e8;border:1px solid #b6e3c9;color:#157a44;border-radius:8px;padding:12px 16px;margin:0;display:flex;align-items:center;gap:10px}
+.sg-page{--blue:#2563eb;--blue-dark:#1746a2;--line:#e5eaf1;--muted:#718096;color:#172033}
+.sg-i{flex:0 0 auto;vertical-align:-3px}
+.sg-bar{background:transparent;color:#172033;border-radius:0;padding:5px 0 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--line)}
+.sg-bar h2{font-size:1.35rem;margin:0;font-weight:750;color:#172033;display:flex;align-items:center;gap:10px}.sg-bar h2 svg{color:var(--blue)}
+.sg-bar .sub{color:#718096;font-size:.84rem;margin-top:4px}.sg-bar .acts{display:flex;gap:8px;flex-wrap:wrap}
+.sg-bar a{display:inline-flex;align-items:center;gap:7px;font-size:.8rem;border-radius:9px;padding:9px 14px;text-decoration:none;border:1px solid #dce4ef;color:#2459b3;background:#fff;font-weight:650}
+.sg-bar a:first-child{order:2;background:var(--blue);border-color:var(--blue);color:#fff}.sg-bar a:hover{filter:brightness(.97)}
+.sg-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0}
+.sg-kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.sg-kpi .ic{width:40px;height:40px;border-radius:50%;background:#eaf1ff;color:#2563eb;display:flex;align-items:center;justify-content:center}
+.sg-kpi .lbl{font-size:.68rem;text-transform:uppercase;letter-spacing:.45px;color:var(--muted);font-weight:700}.sg-kpi .val{font-size:1.35rem;color:#172033;line-height:1.2;font-weight:750}
+.sg-kpi.warn .ic{background:#fff3dc;color:#c2830b}.sg-kpi.ok .ic{background:#e3f7eb;color:#159451}.sg-kpi.bad .ic{background:#ffeded;color:#dc3545}.sg-kpi.bad .val{color:#dc3545}
+.sg-card{background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden;box-shadow:0 2px 7px rgba(28,49,79,.035);margin-bottom:14px}
+.sg-sec{background:#fff;border-bottom:1px solid var(--line);padding:13px 17px;font-size:.91rem;font-weight:750;color:#1d355b;display:flex;align-items:center;gap:9px}.sg-sec svg{color:var(--blue)}
+.sg-body{padding:14px 17px}
+.sg-table{width:100% !important;min-width:760px;margin:0;border-collapse:collapse}
+.sg-table thead th{background:#f7f9fc;color:#657286;font-size:.68rem;text-transform:uppercase;letter-spacing:.4px;font-weight:750;border:0;border-bottom:1px solid var(--line);padding:11px 10px;text-align:center;vertical-align:middle}
+.sg-table thead th .th-in{display:inline-flex;align-items:center;gap:6px;justify-content:center}.sg-table tbody td{padding:11px 10px;border-color:#edf0f5;vertical-align:middle;font-size:.82rem;text-align:center}
+.sg-table tbody td.left,.sg-table thead th.left{text-align:left;padding-left:16px}.sg-table tbody tr:hover{background:#f9fbff}.sg-table tr.sg-low{background:#fff5f4}.sg-mono{font-family:ui-monospace,Consolas,monospace}
+.sg-badge{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:20px;font-size:.68rem;font-weight:750;text-transform:uppercase}.sg-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}.sg-badge.borr{background:#fff3d6;color:#9a6700}.sg-badge.conf{background:#e3f7eb;color:#16834b}
+.sg-tipo{display:inline-block;background:#eaf1ff;color:#2459b3;border-radius:6px;padding:4px 9px;font-size:.68rem;font-weight:750;text-transform:uppercase}.sg-neg{color:#dc3545;font-weight:750}
+.sg-qty-wrap{display:flex;justify-content:center}.sg-qty-wrap .input-group{max-width:150px;flex-wrap:nowrap}.sg-qty-wrap .input-group-text{background:#f5f8fc;border-color:#e1e6ee;color:#526174;padding:0 9px}.sg-qty-wrap .form-control{font-family:ui-monospace,Consolas,monospace;text-align:center;border-color:#e1e6ee;min-width:0;border-radius:0 8px 8px 0}.sg-qty-wrap .form-control:focus{border-color:#8bb2ff;box-shadow:0 0 0 .16rem rgba(37,99,235,.1)}
+.sg-obs .input-group-text{background:#f5f8fc;border-color:#e1e6ee;color:#526174;align-items:flex-start;padding-top:10px}.sg-obs .form-control{border-color:#e1e6ee;border-radius:0 8px 8px 0}.sg-obs .form-control:focus{border-color:#8bb2ff;box-shadow:0 0 0 .16rem rgba(37,99,235,.1)}
+.sg-done{display:flex;align-items:center;gap:10px;background:#e7f7ed;border:1px solid #c9ecd6;color:#16834b;border-radius:9px;padding:12px 15px;font-weight:650}
+.sg-info{background:#f0f6ff;border:1px solid #d9e7ff;border-left:3px solid var(--blue);color:#365477;border-radius:10px;padding:12px 15px;font-size:.83rem;display:flex;align-items:center;gap:10px;margin-top:12px}
+.sg-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;justify-content:flex-end;padding:13px 17px;background:#fafbfd;border-top:1px solid var(--line)}
+.sg-btn,.sg-btn-o,.sg-btn-d{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border-radius:9px;font-size:.8rem;padding:9px 14px;cursor:pointer;line-height:1.2;font-weight:650}
+.sg-btn-o{background:#fff;border:1px solid #dce4ef;color:#2459b3}.sg-btn-o:hover{background:#f5f8ff;color:#1746a2}.sg-btn-d{background:var(--blue);border:1px solid var(--blue);color:#fff}.sg-btn-d:hover{background:#1d4ed8;color:#fff}
+.sg-prod-table{min-width:900px}.sg-prod-table td:first-child{font-weight:750;color:#1756b7;font-family:ui-monospace,Consolas,monospace}
+@media(max-width:768px){.sg-bar{align-items:flex-start}.sg-bar .acts{width:100%}.sg-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sg-body{padding:12px}.sg-actions{justify-content:flex-start}.sg-prod-table{min-width:900px}}
 </style>
 
 @php
@@ -94,14 +68,33 @@
     @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
     @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 
+    <div class="small mb-2"><a href="{{ route('production-supply-guides.index') }}" class="text-decoration-none" style="color:#2563eb">Guías de salida</a><span class="text-muted mx-2">/</span><span class="text-muted">{{ $guide->productionOrder->number }}</span></div>
     <div class="sg-bar">
         <div>
-            <h2>{{ $ico('clipboard', 20) }} Guía de salida por OP</h2>
-            <div class="sub">{{ $guide->productionOrder->number }} · {{ $guide->productionOrder->product?->nombre }}</div>
+            <h2>{{ $ico('clipboard', 22) }} Detalle de guía de salida <span class="sg-badge {{ $sgBorrador ? 'borr' : 'conf' }}">{{ $guide->estado }}</span></h2>
+            <div class="sub">Orden de Producción: {{ $guide->productionOrder->number }} · {{ $guide->productionOrder->product?->nombre }}</div>
         </div>
         <div class="acts">
-            <a href="{{ route('production-supply-guides.pdf', $guide) }}" target="_blank">{{ $ico('pdf', 14) }} Descargar PDF</a>
             <a href="{{ route('production-supply-guides.index') }}">{{ $ico('back', 14) }} Volver</a>
+            <a href="{{ route('production-supply-guides.pdf', $guide) }}" target="_blank">{{ $ico('pdf', 14) }} Descargar PDF</a>
+        </div>
+    </div>
+
+    <div class="sg-card mt-3">
+        <div class="sg-sec">{{ $ico('list', 16) }} Información de producción</div>
+        <div class="table-responsive">
+            <table class="table sg-table sg-prod-table align-middle mb-0">
+                <thead><tr><th class="left">OP</th><th class="left">Producto</th><th>Producción real</th><th>Estado OP</th><th>Fecha finalización</th><th>Guía N.º</th><th>Fecha confirmación</th></tr></thead>
+                <tbody><tr>
+                    <td class="left">{{ $guide->productionOrder->number }}</td>
+                    <td class="left">{{ $guide->productionOrder->product?->nombre ?? '—' }}</td>
+                    <td>{{ number_format((float)$guide->cantidad_producida,2) }}</td>
+                    <td><span class="sg-badge conf">FINALIZADA</span></td>
+                    <td>{{ $guide->productionOrder->supplies_eligible_at ? \Carbon\Carbon::parse($guide->productionOrder->supplies_eligible_at)->format('d/m/Y H:i') : '—' }}</td>
+                    <td>GS-{{ str_pad((string)$guide->id,6,'0',STR_PAD_LEFT) }}</td>
+                    <td>{{ $guide->confirmed_at ? $guide->confirmed_at->format('d/m/Y H:i') : 'Pendiente' }}</td>
+                </tr></tbody>
+            </table>
         </div>
     </div>
 
@@ -116,7 +109,7 @@
     </div>
 
     <div class="sg-card">
-        <div class="sg-sec">{{ $ico('list', 15) }} 1. Detalle de suministros</div>
+        <div class="sg-sec">{{ $ico('box', 16) }} Detalle de suministros</div>
 
         @if($sgBorrador)
         <form id="guideForm" method="POST" action="{{ route('production-supply-guides.update', $guide) }}">@csrf @method('PUT')
@@ -170,7 +163,7 @@
                 </table>
             </div>
 
-            <div class="sg-sec" style="border-top:1px solid var(--line)">{{ $ico('edit', 15) }} 2. Observación</div>
+            <div class="sg-sec" style="border-top:1px solid var(--line)">{{ $ico('edit', 15) }} Observación</div>
             <div class="sg-body">
                 @if($sgBorrador)
                     <div class="input-group sg-obs">
@@ -199,6 +192,64 @@
             <div class="sg-body"><div class="sg-done">{{ $ico('check', 18) }} <span>Confirmada el {{ optional($guide->confirmed_at)->format('d/m/Y H:i') ?? '—' }}. Los movimientos ya fueron registrados.</span></div></div>
         @endif
     </div>
+
+
+    @if(!$sgBorrador)
+        <div class="sg-card">
+            <div class="sg-sec">{{ $ico('activity', 16) }} Historial de movimientos</div>
+            <div class="sg-body">
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <div class="sg-kpi ok">
+                            <div class="ic">{{ $ico('calendar', 18) }}</div>
+                            <div>
+                                <div class="lbl">Fecha de confirmación</div>
+                                <div class="val" style="font-size:1.05rem">{{ optional($guide->confirmed_at)->format('d/m/Y') ?? '—' }}</div>
+                                <small class="text-muted">{{ optional($guide->confirmed_at)->format('H:i') ?? '' }}</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="sg-info h-100">
+                            {{ $ico('check', 18) }}
+                            <span>La confirmación registró las salidas de inventario. Los saldos siguientes corresponden al momento en que se confirmó esta guía.</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table sg-table align-middle">
+                        <thead>
+                            <tr>
+                                <th class="left">Suministro</th>
+                                <th>Movimiento</th>
+                                <th>Cantidad salida</th>
+                                <th>Stock anterior</th>
+                                <th>Saldo posterior</th>
+                                <th>Fecha</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @forelse($guide->items as $item)
+                            <tr>
+                                <td class="left">
+                                    <strong>{{ $item->material_nombre }}</strong><br>
+                                    <span class="sg-tipo">{{ $item->tipo }}</span>
+                                </td>
+                                <td><span class="badge bg-danger-subtle text-danger">SALIDA</span></td>
+                                <td class="sg-mono">{{ number_format((float)$item->cantidad_final, 2) }}</td>
+                                <td class="sg-mono">{{ $item->stock_before === null ? '—' : number_format((float)$item->stock_before, 2) }}</td>
+                                <td class="sg-mono fw-bold">{{ $item->saldo_post === null ? '—' : number_format((float)$item->saldo_post, 2) }}</td>
+                                <td class="sg-mono">{{ optional($guide->confirmed_at)->format('d/m/Y H:i') ?? '—' }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="text-center text-muted">No hay detalles de movimiento para mostrar.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
 
     <div class="sg-info">{{ $ico('info', 18) }} <span>Las cantidades sugeridas se calculan con el consumo configurado por unidad. Guardar el borrador <strong>no descuenta stock</strong>; solo al confirmar se registran los movimientos.</span></div>
 </div>
