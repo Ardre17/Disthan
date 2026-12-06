@@ -195,140 +195,63 @@ class AICommercialAnalysisController extends Controller
         ]);
     }
 
-    
-/** Genera el PDF con el resultado ya mostrado; no vuelve a consultar OpenAI. */
-public function downloadPdf(Request $request)
-{
-    abort_unless(
-        in_array(auth()->user()->role ?? '', ['admin', 'gerencia'], true),
-        403
-    );
+    /** Genera un PDF de texto estructurado con el resultado ya mostrado; no vuelve a consultar OpenAI. */
+    public function downloadPdf(Request $request)
+    {
+        abort_unless(in_array(auth()->user()->role ?? '', ['admin', 'gerencia'], true), 403);
 
-    try {
-        $data = $request->validate([
-            'report' => ['required', 'string', 'max:60000'],
-            'target' => ['required', 'string', 'max:200'],
-            'period' => ['nullable', 'string', 'max:100'],
-            'mode' => ['nullable', 'in:producto,categoria'],
-            'sources' => ['nullable', 'array', 'max:40'],
-            'sources.*.title' => ['nullable', 'string', 'max:500'],
-            'sources.*.url' => ['required', 'url', 'max:2000'],
-            'internal' => ['nullable', 'array'],
-        ]);
+        try {
+            $data = $request->validate([
+                'report' => ['required', 'string', 'max:60000'],
+                'target' => ['required', 'string', 'max:200'],
+                'period' => ['nullable', 'string', 'max:100'],
+                'mode' => ['nullable', 'in:producto,categoria'],
+                'sources' => ['nullable', 'array', 'max:40'],
+                'sources.*.title' => ['nullable', 'string', 'max:500'],
+                'sources.*.url' => ['required', 'url', 'max:2000'],
+                'internal' => ['nullable', 'array'],
+            ]);
 
-        $report = $data['report'];
+            // Eliminar imágenes Markdown/HTML para que el PDF sea exclusivamente textual.
+            $report = preg_replace('/!\\[[^\\]]*\\]\\([^)]*\\)/u', '', $data['report']);
+            $report = preg_replace('/<img\\b[^>]*>/iu', '', $report);
 
-        $prices = $this->extractMarketPrices($report);
+            $reportHtml = Str::markdown($report, [
+                'html_input' => 'strip',
+                'allow_unsafe_links' => false,
+            ]);
 
-        $reportHtml = \Illuminate\Support\Str::markdown($report, [
-            'html_input' => 'strip',
-            'allow_unsafe_links' => false,
-        ]);
+            // Bloquear cualquier imagen que pudiera venir incrustada en el HTML generado.
+            $reportHtml = preg_replace('/<img\\b[^>]*>/iu', '', $reportHtml);
 
-        $logoPath = public_path('icons/valle-fertil-logo-transparente.png');
-        $fanoPath = public_path('images/fano-leyendo.png');
-
-        $logo = is_file($logoPath)
-            ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath))
-            : null;
-
-        $fano = is_file($fanoPath)
-            ? 'data:image/png;base64,'.base64_encode(file_get_contents($fanoPath))
-            : null;
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView(
-            'commercial-intelligence.ai-report-pdf',
-            [
+            $pdf = Pdf::loadView('commercial-intelligence.ai-report-pdf', [
                 'target' => $data['target'],
                 'period' => $data['period'] ?? 'Período no especificado',
                 'reportHtml' => $reportHtml,
                 'sources' => $data['sources'] ?? [],
                 'internal' => $data['internal'] ?? [],
-                'prices' => $prices,
-                'logoData' => $logo,
-                'fanoData' => $fano,
-                'generatedAt' => now()
-                    ->timezone(config('app.timezone', 'America/Lima'))
-                    ->format('d/m/Y H:i'),
-            ]
-        )->setPaper('a4', 'portrait');
+                'generatedAt' => now()->timezone(config('app.timezone', 'America/Lima'))->format('d/m/Y H:i'),
+            ])->setPaper('a4', 'portrait');
 
-        $safeName = preg_replace(
-            '/[^A-Za-z0-9_-]+/',
-            '-',
-            \Illuminate\Support\Str::ascii($data['target'])
-        );
+            $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '-', Str::ascii($data['target']));
 
-        return $pdf->download(
-            'Fano-Informe-'.trim($safeName, '-').'-'.now()->format('Ymd-His').'.pdf'
-        );
+            return $pdf->download('Fano-Informe-'.trim($safeName, '-').'-'.now()->format('Ymd-His').'.pdf');
 
-    } catch (\Throwable $e) {
-
-    $errorDetails = [
-        'exception' => get_class($e),
-        'message' => $e->getMessage(),
-        'file' => $e->getFile(),
-        'line' => $e->getLine(),
-        'target' => $request->input('target'),
-    ];
-
-    error_log(
-        'ERROR GENERANDO PDF DE FANO: ' .
-        json_encode($errorDetails, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-    );
-
-    return response()->json([
-        'message' => 'No se pudo generar el PDF. Revisa los logs técnicos de Render.'
-    ], 500);
-
-}
-}
-    /** Extrae únicamente filas de benchmark que contienen un precio numérico publicado. */
-    private function extractMarketPrices(string $markdown): array
-    {
-        $lines = preg_split('/\r?\n/', $markdown);
-        $prices = [];
-        $headers = null;
-
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if ($line === '' || strpos($line, '|') === false) {
-                $headers = null;
-                continue;
-            }
-            $cells = array_map('trim', explode('|', trim($line, '|')));
-            if (count($cells) < 3) continue;
-            if (preg_match('/^:?-{3,}:?$/', str_replace(' ', '', $cells[0]))) continue;
-
-            $joined = mb_strtolower(implode(' ', $cells));
-            if (str_contains(mb_strtolower($line), 'cadena') || str_contains(mb_strtolower($line), 'tienda')) {
-                $headers = array_map(fn ($v) => mb_strtolower($v), $cells);
-                continue;
-            }
-            if (!$headers) continue;
-
-            $priceIndex = null;
-            foreach ($headers as $i => $header) {
-                if (str_contains($header, 'precio publicado') || $header === 'precio' || str_contains($header, 'precio (s/')) {
-                    $priceIndex = $i;
-                    break;
-                }
-            }
-            if ($priceIndex === null || !isset($cells[$priceIndex])) continue;
-            if (!preg_match('/(?:S\/\s*)?([0-9]{1,5}(?:[,.][0-9]{1,2})?)/u', $cells[$priceIndex], $m)) continue;
-            $value = (float) str_replace(',', '.', $m[1]);
-            if ($value <= 0 || $value > 100000) continue;
-            $label = $cells[0] ?? 'Tienda';
-            $product = $cells[1] ?? '';
-            if (str_contains(mb_strtolower($label), 'distan')) continue;
-            $prices[] = [
-                'label' => mb_substr($label, 0, 48),
-                'product' => mb_substr($product, 0, 90),
-                'price' => round($value, 2),
+        } catch (\Throwable $e) {
+            $errorDetails = [
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'target' => $request->input('target'),
             ];
-            if (count($prices) >= 10) break;
+
+            error_log('ERROR GENERANDO PDF DE FANO: '.json_encode($errorDetails, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+
+            return response()->json([
+                'message' => 'No se pudo generar el PDF de texto. Revisa los logs técnicos de Render.',
+            ], 500);
         }
-        return $prices;
     }
+
 }
