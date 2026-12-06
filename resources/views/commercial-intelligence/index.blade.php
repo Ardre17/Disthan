@@ -1190,7 +1190,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
   });closeList();flushTable();return html;
  }
  form.addEventListener('submit',async e=>{
-  e.preventDefault();status.className='ci-ai-status is-visible';status.innerHTML='<div class="ci-ai-loading-panel"><img src="{{ asset('images/fano-analizando.png') }}?v=20261206" alt="Fano analizando" width="92" height="92" loading="eager" decoding="async" onerror="this.style.display='none'"><div><div class="ci-ai-loading-copy"><span class="ci-ai-loading"></span>Fano está analizando…</div><div>Preparando indicadores y comparando precios del mercado peruano. Esto puede tardar un poco.</div></div></div>';
+  e.preventDefault();status.className='ci-ai-status is-visible';status.innerHTML='<div class="ci-ai-loading-panel"><img src="{{ asset('images/fano-analizando.png') }}?v=20261206" alt="Fano analizando" width="92" height="92" loading="eager" decoding="async"><div><div class="ci-ai-loading-copy"><span class="ci-ai-loading"></span>Fano está analizando…</div><div>Preparando indicadores y comparando precios del mercado peruano. Esto puede tardar un poco.</div></div></div>';
   result.classList.remove('is-visible');report.innerHTML='';sources.innerHTML='';submit.disabled=true;submit.textContent='Analizando…';
   try{
    const response=await fetch(@json(route('commercial-intelligence.ai')), {method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||'','Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form).entries()))});
