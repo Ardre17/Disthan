@@ -44,6 +44,7 @@ use App\Http\Controllers\MobileOrderController;
 use App\Http\Controllers\CatalogoComercialController;
 use App\Http\Controllers\ProductionCenterController;
 use App\Http\Controllers\CommercialIntelligenceController;
+use App\Http\Controllers\AICommercialAnalysisController;
 use App\Http\Controllers\SupplyReceiptController;
 use App\Http\Controllers\SupplySupplierController;
 use App\Http\Controllers\ProductionOrderSupplyGuideController;
@@ -526,6 +527,8 @@ Route::middleware('auth')->group(function () {
         ->name('commercial-intelligence.pdf');
     Route::get('/inteligencia-comercial/excel', [CommercialIntelligenceController::class, 'exportExcel'])
         ->name('commercial-intelligence.excel');
+    Route::post('/inteligencia-comercial/analisis-ia', [AICommercialAnalysisController::class, 'analyze'])
+        ->name('commercial-intelligence.ai');
 
     Route::get('/products/proyectado', [ProductController::class, 'proyectado'])
         ->name('products.proyectado');

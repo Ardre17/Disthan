@@ -1,0 +1,191 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
+
+class AICommercialAnalysisController extends Controller
+{
+    public function analyze(Request $request)
+    {
+        abort_unless(in_array(auth()->user()->role ?? '', ['admin', 'gerencia'], true), 403);
+
+        $data = $request->validate([
+            'mode' => ['required', 'in:producto,categoria'],
+            'target' => ['required', 'string', 'max:160'],
+            'desde' => ['nullable', 'date'],
+            'hasta' => ['nullable', 'date', 'after_or_equal:desde'],
+            'tipo_cliente' => ['nullable', 'in:MAYORISTA,MINORISTA,SUPERMERCADOS'],
+        ]);
+
+        if (!config('openai.api_key')) {
+            return response()->json(['message' => 'No se encontró OPENAI_API_KEY en las variables de entorno de Render.'], 503);
+        }
+
+        $base = DB::table('orders as o')
+            ->join('clients as c', 'c.id', '=', 'o.client_id')
+            ->join('order_details as od', 'od.order_id', '=', 'o.id')
+            ->join('products as p', 'p.id', '=', 'od.product_id')
+            ->whereIn(DB::raw("UPPER(COALESCE(o.estado, ''))"), ['COMPLETO', 'INCOMPLETO', 'PARCIAL'])
+            ->whereRaw("UPPER(COALESCE(o.tipo_orden, '')) <> 'EXPORTACION'")
+            ->whereRaw("COALESCE(c.razon_social, '') NOT ILIKE '%export%'")
+            ->whereRaw("COALESCE(c.nombre_comercial, '') NOT ILIKE '%export%'")
+            ->when($data['desde'] ?? null, fn ($q, $v) => $q->whereDate('o.fecha_pedido', '>=', $v))
+            ->when($data['hasta'] ?? null, fn ($q, $v) => $q->whereDate('o.fecha_pedido', '<=', $v))
+            ->when($data['tipo_cliente'] ?? null, fn ($q, $v) => $q->whereRaw('UPPER(COALESCE(c.tipo_cliente, \'\')) = ?', [$v]));
+
+        if ($data['mode'] === 'producto') {
+            $term = trim($data['target']);
+            $matches = (clone $base)->where(function ($q) use ($term) {
+                $q->where('p.nombre', 'ILIKE', '%'.$term.'%')->orWhere('p.sku', 'ILIKE', '%'.$term.'%');
+            })->select('p.id', 'p.sku', 'p.nombre')->distinct()->limit(8)->get();
+
+            if ($matches->isEmpty()) {
+                throw ValidationException::withMessages(['target' => 'No se encontró ese producto en DISTAN con los filtros seleccionados.']);
+            }
+            if ($matches->count() > 1) {
+                $choices = $matches->map(fn ($p) => trim(($p->sku ? $p->sku.' · ' : '').$p->nombre))->implode(' | ');
+                throw ValidationException::withMessages(['target' => 'La búsqueda coincide con varios productos. Escribe un nombre o SKU más específico: '.$choices]);
+            }
+            $selected = $matches->first();
+            $base->where('p.id', $selected->id);
+            $targetLabel = trim(($selected->sku ? $selected->sku.' · ' : '').$selected->nombre);
+        } else {
+            $base->where('p.categoria', $data['target']);
+            $targetLabel = $data['target'];
+            if (!(clone $base)->exists()) {
+                throw ValidationException::withMessages(['target' => 'No se encontraron movimientos para esa categoría y período.']);
+            }
+        }
+
+        $totals = (clone $base)->selectRaw('COUNT(DISTINCT o.id) AS pedidos')
+            ->selectRaw('COUNT(DISTINCT c.id) AS clientes')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)) AS solicitadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)) AS despachadas')
+            ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)) AS faltantes')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)*COALESCE(od.precio_unitario,0)) AS venta_despachada')
+            ->selectRaw('SUM(GREATEST(COALESCE(od.cantidad_solicitada,0)-COALESCE(od.cantidad_despachada,0),0)*COALESCE(od.precio_unitario,0)) AS valor_no_despachado')
+            ->first();
+
+        $sol = (float) ($totals->solicitadas ?? 0);
+        $des = (float) ($totals->despachadas ?? 0);
+        $venta = (float) ($totals->venta_solicitada ?? 0);
+        $metrics = [
+            'pedidos' => (int) ($totals->pedidos ?? 0),
+            'clientes_compradores' => (int) ($totals->clientes ?? 0),
+            'unidades_solicitadas' => round($sol, 2),
+            'unidades_despachadas' => round($des, 2),
+            'unidades_no_despachadas' => round((float) ($totals->faltantes ?? 0), 2),
+            'cumplimiento_pct' => $sol > 0 ? round(($des / $sol) * 100, 2) : 0,
+            'precio_unitario_promedio_ponderado_soles' => $sol > 0 ? round($venta / $sol, 2) : 0,
+            'venta_solicitada_soles' => round($venta, 2),
+            'venta_despachada_soles' => round((float) ($totals->venta_despachada ?? 0), 2),
+            'valor_no_despachado_soles' => round((float) ($totals->valor_no_despachado ?? 0), 2),
+        ];
+
+        $byChannel = (clone $base)->selectRaw("COALESCE(NULLIF(UPPER(c.tipo_cliente), ''), 'SIN CLASIFICAR') AS canal")
+            ->selectRaw('COUNT(DISTINCT c.id) AS clientes')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)) AS solicitadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)) AS despachadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->groupBy('canal')->orderByDesc('venta_solicitada')->get();
+
+        $products = (clone $base)->select('p.sku', 'p.nombre', 'p.categoria')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)) AS solicitadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)) AS despachadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->selectRaw('CASE WHEN SUM(COALESCE(od.cantidad_solicitada,0)) > 0 THEN SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0))/SUM(COALESCE(od.cantidad_solicitada,0)) ELSE 0 END AS precio_promedio')
+            ->groupBy('p.id', 'p.sku', 'p.nombre', 'p.categoria')->orderByDesc('venta_solicitada')->limit(12)->get();
+
+        $topClients = (clone $base)->selectRaw("COALESCE(NULLIF(c.nombre_comercial, ''), c.razon_social, 'Cliente sin nombre') AS cliente")
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)) AS solicitadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->groupBy('c.id', 'c.nombre_comercial', 'c.razon_social')->orderByDesc('venta_solicitada')->limit(5)->get()
+            ->values()->map(fn ($row, $i) => [
+                'referencia' => 'Cliente '.($i + 1),
+                'unidades_solicitadas' => round((float) $row->solicitadas, 2),
+                'venta_solicitada_soles' => round((float) $row->venta_solicitada, 2),
+                'participacion_venta_pct' => $venta > 0 ? round(((float) $row->venta_solicitada / $venta) * 100, 2) : 0,
+            ]);
+
+        $monthly = (clone $base)->selectRaw("TO_CHAR(DATE_TRUNC('month', o.fecha_pedido), 'YYYY-MM') AS mes")
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)) AS solicitadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_despachada,0)) AS despachadas')
+            ->selectRaw('SUM(COALESCE(od.cantidad_solicitada,0)*COALESCE(od.precio_unitario,0)) AS venta_solicitada')
+            ->groupByRaw("DATE_TRUNC('month', o.fecha_pedido)")->orderByRaw("DATE_TRUNC('month', o.fecha_pedido)")->limit(18)->get();
+
+        $internal = [
+            'alcance' => [
+                'tipo' => $data['mode'] === 'producto' ? 'Producto individual' : 'Categoría completa',
+                'objetivo' => $targetLabel,
+                'periodo_desde' => $data['desde'] ?? 'Sin fecha inicial',
+                'periodo_hasta' => $data['hasta'] ?? 'Sin fecha final',
+                'tipo_cliente' => $data['tipo_cliente'] ?? 'Todos los canales',
+                'criterios' => 'Solo estados COMPLETO, INCOMPLETO y PARCIAL; se excluyen exportaciones. Datos de consulta, sin modificar registros.',
+            ],
+            'indicadores' => $metrics,
+            'por_canal' => $byChannel,
+            'productos' => $products,
+            'principales_clientes' => $topClients,
+            'evolucion_mensual' => $monthly,
+            'nota' => 'El valor no despachado es demanda valorizada no atendida según las líneas de pedido; no equivale automáticamente a pérdida definitiva ni a utilidad perdida. No se dispone aquí de inversión publicitaria, exhibición, stock histórico ni causas operativas verificadas.',
+        ];
+
+        $prompt = "Actúa como analista senior de inteligencia comercial para una empresa peruana de alimentos. Elabora un informe ejecutivo breve, concreto y accionable sobre el objetivo indicado. Investiga únicamente el mercado peruano mediante búsqueda web. Compara con marcas y productos equivalentes; advierte cuando las presentaciones, gramajes, formulaciones o canales no sean comparables. Busca precios publicados, presentación, precio por 100 g o 100 ml cuando sea posible, promociones, disponibilidad y enlaces. Nunca inventes precios ni disponibilidad: si no encuentras evidencia verificable, dilo.\n\n".
+            "REGLAS DE ANÁLISIS: separa claramente DATO CONFIRMADO, HIPÓTESIS y RECOMENDACIÓN. No afirmes causalidad a partir de correlaciones. No atribuyas caídas a publicidad, precio, competencia o stock sin evidencia. Usa los indicadores internos calculados como cifras exactas; no los recalcules ni inventes datos. El valor no despachado no es automáticamente pérdida definitiva.\n\n".
+            "ESTRUCTURA: 1) Diagnóstico ejecutivo (máximo 5 viñetas); 2) Comparación con mercado peruano (tabla breve: marca/producto, presentación, precio, precio por 100 g/100 ml, portal, disponibilidad y enlace; fecha de consulta); 3) Hallazgos por canal; 4) Oportunidades y riesgos; 5) Tres recomendaciones priorizadas. Incluye fuentes citadas/enlaces visibles. Máximo aproximado 700 palabras.\n\n".
+            "DATOS INTERNOS DE DISTAN (JSON; fuente de datos interna):\n".json_encode($internal, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+        try {
+            $response = Http::withToken(config('openai.api_key'))
+                ->acceptJson()->asJson()->timeout(150)
+                ->post('https://api.openai.com/v1/responses', [
+                    'model' => config('openai.model', 'gpt-5.4'),
+                    'tools' => [[ 'type' => 'web_search', 'search_context_size' => 'low' ]],
+                    'input' => $prompt,
+                    'store' => false,
+                    'max_output_tokens' => 1800,
+                ]);
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json(['message' => 'No se pudo conectar con OpenAI. Revisa la conexión del servidor e inténtalo nuevamente.'], 502);
+        }
+
+        if (!$response->successful()) {
+            $apiMessage = $response->json('error.message');
+            report(new \RuntimeException('OpenAI API error '.$response->status().': '.($apiMessage ?: 'sin detalle')));
+            return response()->json(['message' => 'OpenAI rechazó la solicitud (HTTP '.$response->status().'). Verifica el modelo habilitado, los permisos de la clave y el saldo de API.'], 502);
+        }
+
+        $body = $response->json();
+        $reportText = (string) ($body['output_text'] ?? '');
+        $citations = [];
+        foreach (($body['output'] ?? []) as $item) {
+            if (($item['type'] ?? '') !== 'message') continue;
+            foreach (($item['content'] ?? []) as $content) {
+                if (($content['type'] ?? '') === 'output_text' && $reportText === '') $reportText = (string) ($content['text'] ?? '');
+                foreach (($content['annotations'] ?? []) as $annotation) {
+                    if (($annotation['type'] ?? '') === 'url_citation' && !empty($annotation['url'])) {
+                        $url = $annotation['url'];
+                        $citations[$url] = ['title' => $annotation['title'] ?? $url, 'url' => $url];
+                    }
+                }
+            }
+        }
+
+        if (trim($reportText) === '') {
+            return response()->json(['message' => 'OpenAI respondió, pero no devolvió contenido de informe. Inténtalo nuevamente.'], 502);
+        }
+
+        return response()->json([
+            'report' => $reportText,
+            'sources' => array_values($citations),
+            'target' => $targetLabel,
+            'period' => trim(($data['desde'] ?? 'Inicio') . ' — ' . ($data['hasta'] ?? 'Actualidad')),
+        ]);
+    }
+}

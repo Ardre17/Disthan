@@ -135,6 +135,12 @@
  .ci-card,.ci-chart-card,.ci-kpi,.ci-chart-kpi,.ci-insight{break-inside:avoid;box-shadow:none}
  @page{size:A4 landscape;margin:10mm}
 }
+
+/* ===== Análisis con IA ===== */
+.ci-ai-open{height:36px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:7px;background:#fff;color:#1e3a5f;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}
+.ci-ai-open:hover{background:#eaf2ff}.ci-ai-modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.58);padding:18px;overflow:auto}.ci-ai-modal.is-open{display:flex;align-items:flex-start;justify-content:center}.ci-ai-dialog{width:min(780px,100%);margin:3vh auto;background:#fff;border-radius:14px;box-shadow:0 24px 70px rgba(15,23,42,.3);overflow:hidden}.ci-ai-dialog-head{background:#1e3a5f;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}.ci-ai-dialog-head h2{margin:0;font-size:17px}.ci-ai-close{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:7px;width:32px;height:32px;font-size:20px;cursor:pointer}.ci-ai-form{padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}.ci-ai-form label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.04em;font-weight:800;color:#64748b;margin-bottom:5px}.ci-ai-form input,.ci-ai-form select{width:100%;height:38px;border:1px solid #cbd5e1;border-radius:7px;padding:0 10px;font:inherit;font-size:12px;background:#fff;color:#172033}.ci-ai-wide{grid-column:1/-1}.ci-ai-actions{display:flex;justify-content:flex-end;gap:8px;align-items:center;padding:0 20px 18px}.ci-ai-status{display:none;margin:0 20px 16px;padding:12px;border-radius:8px;background:#f1f5f9;color:#334155;font-size:12px;line-height:1.5}.ci-ai-status.is-visible{display:block}.ci-ai-status.error{background:#fff1f2;color:#9f1239}.ci-ai-result{display:none;border-top:1px solid #e2e8f0;padding:18px 20px 22px}.ci-ai-result.is-visible{display:block}.ci-ai-report{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.65;color:#243247}.ci-ai-sources{margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px}.ci-ai-sources a{display:block;color:#1d4ed8;margin:5px 0;overflow-wrap:anywhere}.ci-ai-loading{display:inline-block;width:13px;height:13px;border:2px solid #bfdbfe;border-top-color:#1d4ed8;border-radius:50%;animation:ciAiSpin .8s linear infinite;vertical-align:-2px;margin-right:7px}@keyframes ciAiSpin{to{transform:rotate(360deg)}}
+@media(max-width:650px){.ci-ai-form{grid-template-columns:1fr}.ci-ai-wide{grid-column:auto}.ci-ai-open{width:100%}.ci-head{width:100%}}
+
 </style>
 
 @php
@@ -193,8 +199,28 @@
 <div class="ci">
     <header class="ci-head">
         <div><h1>Inteligencia Comercial</h1><p>Análisis de demanda, nivel de atención y comportamiento de compra por cliente</p></div>
-        <span class="ci-tag">DISTAN ERP · SOLO LECTURA</span>
+        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+            <button type="button" class="ci-ai-open" id="ci-ai-open">✦ Análisis con IA</button>
+            <span class="ci-tag">DISTAN ERP · SOLO LECTURA</span>
+        </div>
     </header>
+
+    <div class="ci-ai-modal" id="ci-ai-modal" aria-hidden="true">
+        <section class="ci-ai-dialog" role="dialog" aria-modal="true" aria-labelledby="ci-ai-title">
+            <div class="ci-ai-dialog-head"><div><h2 id="ci-ai-title">Análisis comercial con IA</h2><div style="font-size:10px;color:#d5e2f0;margin-top:3px">Datos internos de DISTAN + investigación del mercado peruano</div></div><button type="button" class="ci-ai-close" id="ci-ai-close" aria-label="Cerrar">×</button></div>
+            <form class="ci-ai-form" id="ci-ai-form">
+                <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                <div><label for="ci-ai-mode">Tipo de análisis</label><select id="ci-ai-mode" name="mode"><option value="producto">Producto individual</option><option value="categoria">Categoría completa</option></select></div>
+                <div><label for="ci-ai-target">Producto o categoría</label><input id="ci-ai-target" name="target" list="ci-ai-targets" placeholder="Nombre del producto o SKU" required maxlength="160"><datalist id="ci-ai-targets">@foreach($productosFiltro as $pf)<option value="{{ $pf->nombre }}">{{ $pf->sku }}</option>@endforeach</datalist><datalist id="ci-ai-categories">@foreach($categoriasProducto as $categoria)<option value="{{ $categoria }}"></option>@endforeach</datalist></div>
+                <div><label for="ci-ai-desde">Desde</label><input id="ci-ai-desde" name="desde" type="date" value="{{ $desde }}"></div>
+                <div><label for="ci-ai-hasta">Hasta</label><input id="ci-ai-hasta" name="hasta" type="date" value="{{ $hasta }}"></div>
+                <div class="ci-ai-wide"><label for="ci-ai-tipo">Canal de venta</label><select id="ci-ai-tipo" name="tipo_cliente"><option value="">Todos los canales</option><option value="MAYORISTA" @selected($tipoCliente === 'MAYORISTA')>Mayorista</option><option value="MINORISTA" @selected($tipoCliente === 'MINORISTA')>Minorista</option><option value="SUPERMERCADOS" @selected($tipoCliente === 'SUPERMERCADOS')>Supermercados</option></select></div>
+            </form>
+            <div class="ci-ai-status" id="ci-ai-status" role="status" aria-live="polite"></div>
+            <div class="ci-ai-actions"><button type="button" class="ci-btn light" id="ci-ai-cancel">Cancelar</button><button type="submit" form="ci-ai-form" class="ci-btn" id="ci-ai-submit">Generar análisis</button></div>
+            <div class="ci-ai-result" id="ci-ai-result"><h3 style="font-size:14px;color:#1e3a5f;margin:0 0 10px">Informe ejecutivo</h3><div class="ci-ai-report" id="ci-ai-report"></div><div class="ci-ai-sources" id="ci-ai-sources"></div></div>
+        </section>
+    </div>
 
     <form method="GET" action="{{ route('commercial-intelligence.index') }}" class="ci-filters">
         <input type="hidden" name="vista" value="{{ $vista }}">
@@ -1049,6 +1075,43 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
  });
  document.addEventListener('keydown',function(e){
   if(e.key==='Escape')document.querySelectorAll('[data-ci-export-menu][open]').forEach(function(d){d.removeAttribute('open');});
+ });
+})();
+</script>
+
+<script>
+(function(){
+ const modal=document.getElementById('ci-ai-modal');
+ if(!modal)return;
+ const form=document.getElementById('ci-ai-form');
+ const mode=document.getElementById('ci-ai-mode');
+ const target=document.getElementById('ci-ai-target');
+ const datalist=document.getElementById('ci-ai-targets');
+ const status=document.getElementById('ci-ai-status');
+ const result=document.getElementById('ci-ai-result');
+ const report=document.getElementById('ci-ai-report');
+ const sources=document.getElementById('ci-ai-sources');
+ const submit=document.getElementById('ci-ai-submit');
+ function open(){modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');target.focus();}
+ function close(){modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');}
+ document.getElementById('ci-ai-open').addEventListener('click',open);
+ document.getElementById('ci-ai-close').addEventListener('click',close);
+ document.getElementById('ci-ai-cancel').addEventListener('click',close);
+ modal.addEventListener('click',e=>{if(e.target===modal)close();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('is-open'))close();});
+ mode.addEventListener('change',()=>{const cat=mode.value==='categoria';target.value='';target.placeholder=cat?'Seleccione o escriba una categoría':'Nombre del producto o SKU';target.setAttribute('list',cat?'ci-ai-categories':'ci-ai-targets');});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();status.className='ci-ai-status is-visible';status.innerHTML='<span class="ci-ai-loading"></span>Preparando indicadores y consultando el mercado peruano. Esto puede tardar un poco.';
+  result.classList.remove('is-visible');report.textContent='';sources.innerHTML='';submit.disabled=true;submit.textContent='Analizando…';
+  try{
+   const response=await fetch(@json(route('commercial-intelligence.ai')), {method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||'','Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form).entries()))});
+   const data=await response.json();
+   if(!response.ok){const msg=data.message||Object.values(data.errors||{}).flat().join(' ')||'No se pudo generar el análisis.';throw new Error(msg);}
+   report.textContent=data.report||'No se recibió el informe.';
+   if((data.sources||[]).length){const title=document.createElement('strong');title.textContent='Fuentes consultadas';sources.appendChild(title);data.sources.forEach(src=>{const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=src.title||src.url;sources.appendChild(a);});}
+   status.className='ci-ai-status is-visible';status.textContent='Análisis generado para '+data.target+'. Verifica las fuentes y la fecha de consulta antes de tomar decisiones.';result.classList.add('is-visible');
+  }catch(err){status.className='ci-ai-status is-visible error';status.textContent=err.message||'Ocurrió un error al generar el análisis.';}
+  finally{submit.disabled=false;submit.textContent='Generar análisis';}
  });
 })();
 </script>
