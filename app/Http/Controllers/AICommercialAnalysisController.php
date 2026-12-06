@@ -195,11 +195,16 @@ class AICommercialAnalysisController extends Controller
         ]);
     }
 
-    /** Genera el PDF con el resultado ya mostrado; no vuelve a consultar OpenAI. */
-    public function downloadPdf(Request $request)
-    {
-        abort_unless(in_array(auth()->user()->role ?? '', ['admin', 'gerencia'], true), 403);
+    
+/** Genera el PDF con el resultado ya mostrado; no vuelve a consultar OpenAI. */
+public function downloadPdf(Request $request)
+{
+    abort_unless(
+        in_array(auth()->user()->role ?? '', ['admin', 'gerencia'], true),
+        403
+    );
 
+    try {
         $data = $request->validate([
             'report' => ['required', 'string', 'max:60000'],
             'target' => ['required', 'string', 'max:200'],
@@ -212,32 +217,70 @@ class AICommercialAnalysisController extends Controller
         ]);
 
         $report = $data['report'];
+
         $prices = $this->extractMarketPrices($report);
-        $reportHtml = Str::markdown($report, [
+
+        $reportHtml = \Illuminate\Support\Str::markdown($report, [
             'html_input' => 'strip',
             'allow_unsafe_links' => false,
         ]);
 
         $logoPath = public_path('icons/valle-fertil-logo-transparente.png');
         $fanoPath = public_path('images/fano-leyendo.png');
-        $logo = is_file($logoPath) ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath)) : null;
-        $fano = is_file($fanoPath) ? 'data:image/png;base64,'.base64_encode(file_get_contents($fanoPath)) : null;
 
-        $pdf = Pdf::loadView('commercial-intelligence.ai-report-pdf', [
-            'target' => $data['target'],
-            'period' => $data['period'] ?? 'Período no especificado',
-            'reportHtml' => $reportHtml,
-            'sources' => $data['sources'] ?? [],
-            'internal' => $data['internal'] ?? [],
-            'prices' => $prices,
-            'logoData' => $logo,
-            'fanoData' => $fano,
-            'generatedAt' => now()->timezone(config('app.timezone', 'America/Lima'))->format('d/m/Y H:i'),
-        ])->setPaper('a4', 'portrait');
+        $logo = is_file($logoPath)
+            ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath))
+            : null;
 
-        $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '-', Str::ascii($data['target']));
-        return $pdf->download('Fano-Informe-'.trim($safeName, '-').'-'.now()->format('Ymd-His').'.pdf');
+        $fano = is_file($fanoPath)
+            ? 'data:image/png;base64,'.base64_encode(file_get_contents($fanoPath))
+            : null;
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView(
+            'commercial-intelligence.ai-report-pdf',
+            [
+                'target' => $data['target'],
+                'period' => $data['period'] ?? 'Período no especificado',
+                'reportHtml' => $reportHtml,
+                'sources' => $data['sources'] ?? [],
+                'internal' => $data['internal'] ?? [],
+                'prices' => $prices,
+                'logoData' => $logo,
+                'fanoData' => $fano,
+                'generatedAt' => now()
+                    ->timezone(config('app.timezone', 'America/Lima'))
+                    ->format('d/m/Y H:i'),
+            ]
+        )->setPaper('a4', 'portrait');
+
+        $safeName = preg_replace(
+            '/[^A-Za-z0-9_-]+/',
+            '-',
+            \Illuminate\Support\Str::ascii($data['target'])
+        );
+
+        return $pdf->download(
+            'Fano-Informe-'.trim($safeName, '-').'-'.now()->format('Ymd-His').'.pdf'
+        );
+
+    } catch (\Throwable $e) {
+
+        \Illuminate\Support\Facades\Log::error(
+            'ERROR GENERANDO PDF DE FANO',
+            [
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'target' => $request->input('target'),
+            ]
+        );
+
+        return response()->json([
+            'message' => 'No se pudo generar el PDF. Se registró el error técnico en Render.'
+        ], 500);
     }
+}
 
     /** Extrae únicamente filas de benchmark que contienen un precio numérico publicado. */
     private function extractMarketPrices(string $markdown): array
