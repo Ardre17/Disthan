@@ -138,7 +138,7 @@
 
 /* ===== Análisis con IA ===== */
 .ci-ai-open{height:36px;padding:0 14px;border:1px solid rgba(255,255,255,.35);border-radius:7px;background:#fff;color:#1e3a5f;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}
-.ci-ai-open:hover{background:#eaf2ff}.ci-ai-modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.58);padding:18px;overflow:auto}.ci-ai-modal.is-open{display:flex;align-items:flex-start;justify-content:center}.ci-ai-dialog{width:min(780px,100%);margin:3vh auto;background:#fff;border-radius:14px;box-shadow:0 24px 70px rgba(15,23,42,.3);overflow:hidden}.ci-ai-dialog-head{background:#1e3a5f;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}.ci-ai-dialog-head h2{margin:0;font-size:17px}.ci-ai-close{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:7px;width:32px;height:32px;font-size:20px;cursor:pointer}.ci-ai-form{padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}.ci-ai-form label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.04em;font-weight:800;color:#64748b;margin-bottom:5px}.ci-ai-form input,.ci-ai-form select{width:100%;height:38px;border:1px solid #cbd5e1;border-radius:7px;padding:0 10px;font:inherit;font-size:12px;background:#fff;color:#172033}.ci-ai-wide{grid-column:1/-1}.ci-ai-actions{display:flex;justify-content:flex-end;gap:8px;align-items:center;padding:0 20px 18px}.ci-ai-status{display:none;margin:0 20px 16px;padding:12px;border-radius:8px;background:#f1f5f9;color:#334155;font-size:12px;line-height:1.5}.ci-ai-status.is-visible{display:block}.ci-ai-status.error{background:#fff1f2;color:#9f1239}.ci-ai-result{display:none;border-top:1px solid #e2e8f0;padding:18px 20px 22px}.ci-ai-result.is-visible{display:block}.ci-ai-report{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.65;color:#243247}.ci-ai-sources{margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px}.ci-ai-sources a{display:block;color:#1d4ed8;margin:5px 0;overflow-wrap:anywhere}.ci-ai-loading{display:inline-block;width:13px;height:13px;border:2px solid #bfdbfe;border-top-color:#1d4ed8;border-radius:50%;animation:ciAiSpin .8s linear infinite;vertical-align:-2px;margin-right:7px}@keyframes ciAiSpin{to{transform:rotate(360deg)}}
+.ci-ai-open:hover{background:#eaf2ff}.ci-ai-modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.58);padding:18px;overflow:auto}.ci-ai-modal.is-open{display:flex;align-items:flex-start;justify-content:center}.ci-ai-dialog{width:min(1120px,100%);margin:2vh auto;background:#f4f7fb;border-radius:16px;box-shadow:0 24px 70px rgba(15,23,42,.3);overflow:hidden}.ci-ai-dialog-head{position:sticky;top:0;z-index:5}.ci-ai-result{padding:22px 24px 28px;background:#f4f7fb}.ci-ai-result-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}.ci-ai-result-head h3{font-size:18px;color:#1e3a5f;margin:0}.ci-ai-result-head p{font-size:11px;color:#64748b;margin:4px 0 0}.ci-ai-report{white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.65;color:#243247;display:grid;gap:14px}.ci-ai-section{background:#fff;border:1px solid #e1e8f0;border-radius:12px;padding:17px 18px;min-width:0;box-shadow:0 2px 8px rgba(15,23,42,.035)}.ci-ai-section h2{font-size:14px;color:#1e3a5f;margin:0 0 12px;padding-bottom:9px;border-bottom:1px solid #edf1f6}.ci-ai-section h3{font-size:13px;color:#334155;margin:12px 0 7px}.ci-ai-section p{margin:7px 0}.ci-ai-section ul,.ci-ai-section ol{margin:7px 0;padding-left:21px}.ci-ai-section li{margin:6px 0}.ci-ai-section strong{color:#172b46}.ci-ai-table-wrap{overflow-x:auto;margin:10px 0}.ci-ai-table{width:100%;border-collapse:collapse;font-size:11.5px;min-width:560px}.ci-ai-table th{background:#edf3f9;color:#334155;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.03em;padding:10px;border-bottom:1px solid #dce5ef}.ci-ai-table td{padding:10px;border-bottom:1px solid #edf1f6;vertical-align:top}.ci-ai-table tr:last-child td{border-bottom:0}.ci-ai-kind{display:inline-flex;padding:3px 8px;border-radius:99px;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.03em;margin-right:5px}.ci-ai-kind.fact{background:#dcfce7;color:#166534}.ci-ai-kind.hyp{background:#fef3c7;color:#92400e}.ci-ai-kind.rec{background:#dbeafe;color:#1d4ed8}.ci-ai-report a{color:#1d4ed8;text-decoration:underline;text-underline-offset:2px}.ci-ai-report a:hover{color:#1e40af}.ci-ai-sources{margin:14px 24px 24px;padding:15px 18px;background:#fff;border:1px solid #e1e8f0;border-radius:12px;font-size:11px}.ci-ai-sources strong{display:block;color:#1e3a5f;font-size:13px;margin-bottom:8px}.ci-ai-sources a{display:flex;gap:8px;align-items:flex-start;color:#1d4ed8;margin:7px 0;overflow-wrap:anywhere}.ci-ai-empty{color:#64748b;font-size:12px}.ci-ai-report .ci-ai-section:first-child{border-top:3px solid #2563eb}.ci-ai-actions{background:#fff}.ci-ai-status{border-radius:0;margin:0;padding:12px 24px}.ci-ai-modal{padding:12px}.ci-ai-dialog-head{background:#1e3a5f;color:#fff;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}.ci-ai-dialog-head h2{margin:0;font-size:17px}.ci-ai-close{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:7px;width:32px;height:32px;font-size:20px;cursor:pointer}.ci-ai-form{padding:18px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}.ci-ai-form label{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.04em;font-weight:800;color:#64748b;margin-bottom:5px}.ci-ai-form input,.ci-ai-form select{width:100%;height:38px;border:1px solid #cbd5e1;border-radius:7px;padding:0 10px;font:inherit;font-size:12px;background:#fff;color:#172033}.ci-ai-wide{grid-column:1/-1}.ci-ai-actions{display:flex;justify-content:flex-end;gap:8px;align-items:center;padding:0 20px 18px}.ci-ai-status{display:none;margin:0 20px 16px;padding:12px;border-radius:8px;background:#f1f5f9;color:#334155;font-size:12px;line-height:1.5}.ci-ai-status.is-visible{display:block}.ci-ai-status.error{background:#fff1f2;color:#9f1239}.ci-ai-result{display:none;border-top:1px solid #e2e8f0;padding:18px 20px 22px}.ci-ai-result.is-visible{display:block}.ci-ai-report{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.65;color:#243247}.ci-ai-sources{margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px}.ci-ai-sources a{display:block;color:#1d4ed8;margin:5px 0;overflow-wrap:anywhere}.ci-ai-loading{display:inline-block;width:13px;height:13px;border:2px solid #bfdbfe;border-top-color:#1d4ed8;border-radius:50%;animation:ciAiSpin .8s linear infinite;vertical-align:-2px;margin-right:7px}@keyframes ciAiSpin{to{transform:rotate(360deg)}}
 @media(max-width:650px){.ci-ai-form{grid-template-columns:1fr}.ci-ai-wide{grid-column:auto}.ci-ai-open{width:100%}.ci-head{width:100%}}
 
 </style>
@@ -218,7 +218,7 @@
             </form>
             <div class="ci-ai-status" id="ci-ai-status" role="status" aria-live="polite"></div>
             <div class="ci-ai-actions"><button type="button" class="ci-btn light" id="ci-ai-cancel">Cancelar</button><button type="submit" form="ci-ai-form" class="ci-btn" id="ci-ai-submit">Generar análisis</button></div>
-            <div class="ci-ai-result" id="ci-ai-result"><h3 style="font-size:14px;color:#1e3a5f;margin:0 0 10px">Informe ejecutivo</h3><div class="ci-ai-report" id="ci-ai-report"></div><div class="ci-ai-sources" id="ci-ai-sources"></div></div>
+            <div class="ci-ai-result" id="ci-ai-result"><div class="ci-ai-result-head"><div><h3>Informe ejecutivo</h3><p id="ci-ai-result-meta">Diagnóstico interno y comparación del mercado peruano</p></div><span class="ci-tag" style="background:#e8eef7;color:#1e3a5f">DISTAN · IA</span></div><div class="ci-ai-report" id="ci-ai-report"></div><div class="ci-ai-sources" id="ci-ai-sources"></div></div>
         </section>
     </div>
 
@@ -1086,12 +1086,12 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
  const form=document.getElementById('ci-ai-form');
  const mode=document.getElementById('ci-ai-mode');
  const target=document.getElementById('ci-ai-target');
- const datalist=document.getElementById('ci-ai-targets');
  const status=document.getElementById('ci-ai-status');
  const result=document.getElementById('ci-ai-result');
  const report=document.getElementById('ci-ai-report');
  const sources=document.getElementById('ci-ai-sources');
  const submit=document.getElementById('ci-ai-submit');
+ const meta=document.getElementById('ci-ai-result-meta');
  function open(){modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');target.focus();}
  function close(){modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');}
  document.getElementById('ci-ai-open').addEventListener('click',open);
@@ -1100,16 +1100,59 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
  modal.addEventListener('click',e=>{if(e.target===modal)close();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('is-open'))close();});
  mode.addEventListener('change',()=>{const cat=mode.value==='categoria';target.value='';target.placeholder=cat?'Seleccione o escriba una categoría':'Nombre del producto o SKU';target.setAttribute('list',cat?'ci-ai-categories':'ci-ai-targets');});
+ const esc = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ function inline(text){
+  let out=esc(text);
+  out=out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,(_,label,url)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+  out=out.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/(?<!\*)\*([^*]+)\*(?!\*)/g,'<em>$1</em>').replace(/`([^`]+)`/g,'<code>$1</code>');
+  out=out.replace(/\bDATO CONFIRMADO\b/gi,'<span class="ci-ai-kind fact">Dato confirmado</span>')
+         .replace(/\bHIPÓTESIS\b/gi,'<span class="ci-ai-kind hyp">Hipótesis</span>')
+         .replace(/\bRECOMENDACIÓN\b/gi,'<span class="ci-ai-kind rec">Recomendación</span>');
+  return out;
+ }
+ function renderMarkdown(raw){
+  const lines=String(raw||'').replace(/\r/g,'').split('\n');
+  const blocks=[]; let i=0, currentTitle='Resumen ejecutivo', body=[];
+  const flush=()=>{if(body.length){blocks.push(`<section class="ci-ai-section"><h2>${esc(currentTitle)}</h2>${body.join('')}</section>`);body=[];}};
+  while(i<lines.length){
+   const line=lines[i].trim();
+   if(!line){i++;continue;}
+   const heading=line.match(/^#{1,3}\s+(.+)$/);
+   if(heading){flush();currentTitle=heading[1].replace(/\*\*/g,'');i++;continue;}
+   if(/^\|.*\|$/.test(line)){
+    const tableLines=[];while(i<lines.length&&/^\s*\|.*\|\s*$/.test(lines[i])){tableLines.push(lines[i].trim());i++;}
+    const parsed=tableLines.map(row=>row.replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim()));
+    const clean=parsed.filter(row=>!row.every(c=>/^:?-{2,}:?$/.test(c)));
+    if(clean.length){const headers=clean[0];const rows=clean.slice(1);body.push('<div class="ci-ai-table-wrap"><table class="ci-ai-table"><thead><tr>'+headers.map(c=>`<th>${inline(c)}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+headers.map((_,idx)=>`<td>${inline(r[idx]||'')}</td>`).join('')+'</tr>').join('')+'</tbody></table></div>');}
+    continue;
+   }
+   if(/^[-*•]\s+/.test(line)){
+    const items=[];while(i<lines.length&&/^\s*[-*•]\s+/.test(lines[i])){items.push('<li>'+inline(lines[i].trim().replace(/^[-*•]\s+/,''))+'</li>');i++;}
+    body.push('<ul>'+items.join('')+'</ul>');continue;
+   }
+   if(/^\d+[.)]\s+/.test(line)){
+    const items=[];while(i<lines.length&&/^\s*\d+[.)]\s+/.test(lines[i])){items.push('<li>'+inline(lines[i].trim().replace(/^\d+[.)]\s+/,''))+'</li>');i++;}
+    body.push('<ol>'+items.join('')+'</ol>');continue;
+   }
+   if(/^---+$/.test(line)){body.push('<hr>');i++;continue;}
+   body.push('<p>'+inline(line)+'</p>');i++;
+  }
+  flush();
+  return blocks.length?blocks.join(''):'<section class="ci-ai-section"><p class="ci-ai-empty">No se recibió contenido para mostrar.</p></section>';
+ }
  form.addEventListener('submit',async e=>{
   e.preventDefault();status.className='ci-ai-status is-visible';status.innerHTML='<span class="ci-ai-loading"></span>Preparando indicadores y consultando el mercado peruano. Esto puede tardar un poco.';
-  result.classList.remove('is-visible');report.textContent='';sources.innerHTML='';submit.disabled=true;submit.textContent='Analizando…';
+  result.classList.remove('is-visible');report.innerHTML='';sources.innerHTML='';submit.disabled=true;submit.textContent='Analizando…';
   try{
    const response=await fetch(@json(route('commercial-intelligence.ai')), {method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||'','Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form).entries()))});
    const data=await response.json();
    if(!response.ok){const msg=data.message||Object.values(data.errors||{}).flat().join(' ')||'No se pudo generar el análisis.';throw new Error(msg);}
-   report.textContent=data.report||'No se recibió el informe.';
-   if((data.sources||[]).length){const title=document.createElement('strong');title.textContent='Fuentes consultadas';sources.appendChild(title);data.sources.forEach(src=>{const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=src.title||src.url;sources.appendChild(a);});}
-   status.className='ci-ai-status is-visible';status.textContent='Análisis generado para '+data.target+'. Verifica las fuentes y la fecha de consulta antes de tomar decisiones.';result.classList.add('is-visible');
+   report.innerHTML=renderMarkdown(data.report||'No se recibió el informe.');
+   meta.textContent=(data.target||target.value)+' · '+(data.period||'Período consultado')+' · Mercado peruano';
+   if((data.sources||[]).length){const title=document.createElement('strong');title.textContent='Fuentes consultadas';sources.appendChild(title);data.sources.forEach(src=>{if(!/^https?:\/\//i.test(src.url||''))return;const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=src.title||src.url;sources.appendChild(a);});}
+   if(!sources.children.length){sources.innerHTML='<span class="ci-ai-empty">Las referencias disponibles se muestran dentro del informe.</span>';}
+   status.className='ci-ai-status is-visible';status.textContent='Análisis generado para '+data.target+'. Verifica las fuentes, equivalencias y fecha de consulta antes de tomar decisiones.';result.classList.add('is-visible');
+   result.scrollIntoView({behavior:'smooth',block:'start'});
   }catch(err){status.className='ci-ai-status is-visible error';status.textContent=err.message||'Ocurrió un error al generar el análisis.';}
   finally{submit.disabled=false;submit.textContent='Generar análisis';}
  });
