@@ -362,6 +362,24 @@
  .pv-md-btn.primary{margin-left:0;}
 }
 
+/* ---------- Fano grande con globo (cabecera de Productos) ---------- */
+.pv-head-actions{position:relative}
+.pv-fano-welcome{position:absolute;right:0;bottom:calc(100% - 2px);min-width:0;max-width:none;padding:0;border:0;background:none;display:flex;align-items:flex-end;gap:0;z-index:5;pointer-events:none;flex:none;}
+.pv-fano-welcome img{order:2;width:150px;height:150px;object-fit:contain;object-position:center bottom;margin-left:-4px;filter:drop-shadow(0 6px 10px rgba(20,40,90,.18));}
+.pv-fano-welcome>div{order:1;position:relative;width:178px;margin-bottom:66px;padding:9px 12px;background:#fff;border:2px solid #2f7bff;border-radius:14px;box-shadow:0 6px 16px rgba(30,70,150,.14);}
+.pv-fano-welcome>div:after{content:'';position:absolute;right:-8px;bottom:16px;width:12px;height:12px;background:#fff;border-right:2px solid #2f7bff;border-top:2px solid #2f7bff;transform:rotate(45deg);}
+.pv-fano-welcome strong{font-size:15px;font-weight:800;color:#1558d6;margin-bottom:2px;}
+.pv-fano-welcome span{font-size:11.5px;line-height:1.35;color:#1f3a63;font-weight:500;}
+.pv-md-brand{height:44px;max-width:112px;}
+@media(max-width:640px){
+ .pv-head-actions{margin-top:92px}
+ .pv-fano-welcome{flex:none;order:0}
+ .pv-fano-welcome img{width:104px;height:104px}
+ .pv-fano-welcome>div{width:150px;margin-bottom:38px;padding:7px 10px}
+ .pv-fano-welcome strong{font-size:13px}
+ .pv-fano-welcome span{font-size:10.5px}
+}
+
 /* ---------- Análisis de rotación ---------- */
 .pv-head-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .pv-btn-analysis{background:#fff;color:#1558d6;border:1px solid #cfe0ff;padding:12px 15px;border-radius:12px;font-weight:700;text-decoration:none;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;cursor:pointer;font-family:inherit;transition:background .15s}
@@ -532,7 +550,7 @@
         <div class="pv-head-actions">
             <div class="pv-fano-welcome">
                 <img src="{{ asset('images/fano_saludo.png') }}" alt="Fano, asistente de DISTAN" loading="lazy">
-                <div><strong>¡Hola! Soy Fano</strong><span>Te ayudo a revisar productos, stock y tiempos de armado.</span></div>
+                <div><strong>¡Hola!</strong><span>Aquí gestionas tus productos, stock y tiempos de armado.</span></div>
             </div>
             <button type="button" class="pv-btn-analysis" onclick="abrirAnalisisRotacion()">
                 <svg class="pv-i"><use href="#i-trend"/></svg> Análisis de rotación
@@ -676,7 +694,7 @@
                             // --- Claves adicionales para la ficha visual (no afectan nada existente) ---
                             'edit_url' => $role == 'admin' ? route('products.edit', $product) : null,
                             'descripcion' => $product->getAttributes()['descripcion'] ?? null,   // ← ajusta si tu columna se llama distinto
-                            'marca_logo' => $product->getAttributes()['marca_logo'] ?? null,     // ← URL/ruta del logo de la marca (opcional)
+                            'marca_logo' => $product->getAttributes()['marca_logo'] ?? asset('icons/valle-fertil-logo-transparente.png'),  // ← logo de la marca (por defecto Valle Fértil)
                             'peso' => $product->getAttributes()['peso'] ?? null,                 // ← opcional; si no existe se toma del nombre (ej. "227 gr.")
                             'url_movimientos' => null,   // ← pon aquí tu route('...', $product) del historial de movimientos
                             'url_ubicaciones' => null,   // ← pon aquí tu route('...', $product) de ubicaciones
