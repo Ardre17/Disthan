@@ -380,6 +380,15 @@
  .pv-fano-welcome span{font-size:10.5px}
 }
 
+/* Fano: se baja para que el menú superior no lo tape (solo escritorio/tablet) */
+@media(min-width:641px){
+ .pv-head{margin-top:66px}
+ .pv-fano-welcome img{width:112px;height:112px}
+ .pv-fano-welcome>div{width:162px;margin-bottom:40px;padding:8px 11px}
+ .pv-fano-welcome strong{font-size:14px}
+ .pv-fano-welcome span{font-size:11px}
+}
+
 /* ---------- Análisis de rotación ---------- */
 .pv-head-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .pv-btn-analysis{background:#fff;color:#1558d6;border:1px solid #cfe0ff;padding:12px 15px;border-radius:12px;font-weight:700;text-decoration:none;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;cursor:pointer;font-family:inherit;transition:background .15s}
