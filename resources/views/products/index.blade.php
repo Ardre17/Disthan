@@ -270,6 +270,98 @@
  .pv-modal-fano img{width:65px;height:78px}
 }
 
+/* ---------- Modal detalle · ficha de producto (estilo imagen de referencia) ---------- */
+.pv-modal-box{max-width:600px;background:#f4f7fc;}
+.pv-modal-sku{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-weight:700;opacity:1;}
+.pv-md-body{flex:1;min-height:0;padding:14px 16px 16px;background:linear-gradient(180deg,#eef4ff,#f7f9fd);}
+.pv-md-hero{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;padding:12px;background:#fff;border:1px solid #e1e9f7;border-radius:16px;}
+.pv-md-photo{position:relative;width:118px;height:118px;border:1px solid #e3eaf5;border-radius:14px;background:#fff;display:grid;place-items:center;padding:6px;overflow:hidden;}
+.pv-md-photo .pv-modal-img{width:100%;height:100%;max-height:none;object-fit:contain;border:0;background:transparent;margin:0;border-radius:8px;}
+.pv-md-zoom{position:absolute;right:5px;bottom:5px;width:24px;height:24px;border-radius:50%;border:1px solid #d5e0f3;background:#fff;font-size:11px;line-height:1;cursor:pointer;padding:0;display:grid;place-items:center;box-shadow:0 1px 3px rgba(20,40,90,.15);}
+.pv-md-hero-info{min-width:0;}
+.pv-md-hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;}
+.pv-md-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 10px;border-radius:999px;background:#ece8ff;color:#5b3fc4;font-size:11px;font-weight:700;}
+.pv-md-brand{height:38px;max-width:96px;width:auto;object-fit:contain;flex-shrink:0;margin-left:auto;}
+.pv-md-title{margin:0 0 4px;font-size:17px;line-height:1.2;font-weight:800;color:#14233f;}
+.pv-md-desc{margin:0 0 8px;font-size:11.5px;line-height:1.4;color:#5d6b82;}
+.pv-md-desc:empty{display:none;}
+.pv-md-meta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:11.5px;color:#64748b;padding-top:7px;border-top:1px solid #edf1f7;}
+.pv-md-meta b{color:#1b2a44;font-weight:700;font-family:'JetBrains Mono','Consolas',Menlo,monospace;}
+.pv-md-hero .pv-modal-warn{margin:8px 0 0;}
+.pv-md-hero .pv-modal-warn:empty{display:none;}
+.pv-md-hero .pv-modal-warn img{height:30px;}
+
+.pv-md-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;}
+.pv-md-card{border:1px solid #dfe8f6;border-radius:15px;padding:11px 13px;background:#fff;min-width:0;}
+.pv-md-card.blue{background:#f7faff;border-color:#d9e6fb;}
+.pv-md-card.green{background:#f5fcf8;border-color:#cfeedd;}
+.pv-md-card.violet{background:#f6f4ff;border-color:#dcd5fb;}
+.pv-md-ct{display:flex;align-items:center;gap:7px;margin:0 0 8px;padding:0 0 7px;font-size:12.5px;font-weight:800;color:#1c3f7a;border-bottom:1px solid rgba(15,23,42,.07);}
+.pv-md-card.green .pv-md-ct{color:#17794a;}
+.pv-md-card.violet .pv-md-ct{color:#4a38a8;}
+.pv-md-ci{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:13px;background:#e4eeff;flex-shrink:0;}
+.pv-md-card.green .pv-md-ci{background:#d9f3e5;}
+.pv-md-card.violet .pv-md-ci{background:#e6e0ff;}
+.pv-md-line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #edf1f7;font-size:11.5px;}
+.pv-md-line:last-child{border-bottom:0;}
+.pv-md-line .k{color:#64748b;display:flex;align-items:center;gap:6px;}
+.pv-md-line .v{font-weight:700;color:#1b2a44;text-align:right;overflow-wrap:anywhere;}
+.pv-md-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;font-weight:800;background:#eef1f6;color:#64748b;white-space:nowrap;}
+.pv-md-pill.ok{background:#dcf5e7;color:#157a49;}
+.pv-md-pill.warn{background:#fff0d6;color:#b4690a;}
+.pv-md-pill.bad{background:#fde3e1;color:#c0312b;}
+
+.pv-md-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;}
+.pv-md-tile{border-radius:12px;padding:9px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;}
+.pv-md-tile .ti{font-size:16px;line-height:1;}
+.pv-md-tile small{font-size:9.5px;color:#64748b;font-weight:600;}
+.pv-md-tile strong{font-size:15px;font-weight:800;color:#14233f;font-family:'JetBrains Mono','Consolas',Menlo,monospace;overflow-wrap:anywhere;}
+.pv-md-tile .pv-md-pill{font-size:9.5px;padding:2px 6px;white-space:normal;line-height:1.25;}
+.pv-md-tile.t-green{background:#e8f8ef;}
+.pv-md-tile.t-amber{background:#fff4de;}
+.pv-md-tile.t-red{background:#fdecea;}
+
+.pv-md-lower{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:10px;margin-top:12px;align-items:end;}
+.pv-md-lower-main{display:flex;flex-direction:column;gap:12px;min-width:0;}
+.pv-md-mascot{width:128px;height:auto;max-height:200px;object-fit:contain;object-position:center bottom;display:block;}
+.pv-md-times,.pv-md-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.pv-md-time,.pv-md-date{display:flex;align-items:center;gap:9px;padding:9px 10px;background:#fff;border:1px solid #dcd5fb;border-radius:12px;min-width:0;}
+.pv-md-date{border-color:#d9e6fb;}
+.pv-md-time .tic,.pv-md-date .dic{width:30px;height:30px;border-radius:10px;background:#ece8ff;display:grid;place-items:center;font-size:15px;flex-shrink:0;}
+.pv-md-date .dic{background:#e4eeff;}
+.pv-md-time b{display:block;font-size:11.5px;color:#2b2a5c;margin-bottom:3px;}
+.pv-md-time .pv-md-pill{background:#e8eefb;color:#4b5f86;font-weight:700;font-size:10px;white-space:normal;line-height:1.3;}
+.pv-md-date small{display:block;font-size:10px;color:#64748b;font-weight:600;margin-bottom:2px;}
+.pv-md-date strong{font-size:12.5px;color:#14233f;font-family:'JetBrains Mono','Consolas',Menlo,monospace;}
+.pv-md-date .row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;}
+
+.pv-md-more{margin-top:12px;border:1px solid #dfe8f6;border-radius:14px;background:#fff;}
+.pv-md-more summary{cursor:pointer;padding:10px 13px;font-size:12px;font-weight:700;color:#1c3f7a;list-style:none;}
+.pv-md-more summary::-webkit-details-marker{display:none;}
+.pv-md-more summary:before{content:'▸';margin-right:7px;}
+.pv-md-more[open] summary:before{content:'▾';}
+.pv-md-more-body{padding:0 13px 10px;}
+.pv-md-more h5{margin:8px 0 2px;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:#64748b;}
+#mdLogistica{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;}
+#mdLogistica .pv-modal-note{grid-column:1/-1;}
+
+.pv-md-foot{display:flex;flex-wrap:wrap;gap:8px;padding:11px 16px;background:#fff;border-top:1px solid #e3eaf5;flex-shrink:0;}
+.pv-md-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;border:1px solid #cfe0ff;background:#fff;color:#1558d6;font-family:inherit;font-size:11.5px;font-weight:700;text-decoration:none;cursor:pointer;transition:background .15s;}
+.pv-md-btn:hover{background:#eef4ff;}
+.pv-md-btn:disabled{opacity:.45;cursor:not-allowed;background:#fff;}
+.pv-md-btn.primary{background:#1558d6;border-color:#1558d6;color:#fff;margin-left:auto;}
+.pv-md-btn.primary:hover{background:#0f47b3;}
+
+@media(max-width:460px){
+ .pv-md-hero{grid-template-columns:92px minmax(0,1fr);gap:10px;padding:10px;}
+ .pv-md-photo{width:92px;height:92px;}
+ .pv-md-title{font-size:15px;}
+ .pv-md-grid2,.pv-md-times,.pv-md-dates,#mdLogistica{grid-template-columns:1fr;}
+ .pv-md-lower{grid-template-columns:minmax(0,1fr) 84px;}
+ .pv-md-mascot{width:84px;}
+ .pv-md-btn.primary{margin-left:0;}
+}
+
 /* ---------- Análisis de rotación ---------- */
 .pv-head-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .pv-btn-analysis{background:#fff;color:#1558d6;border:1px solid #cfe0ff;padding:12px 15px;border-radius:12px;font-weight:700;text-decoration:none;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;cursor:pointer;font-family:inherit;transition:background .15s}
@@ -581,6 +673,13 @@
                             'barcode' => $product->barcode,
                             'box_barcode' => $product->box_barcode,
                             'rotacion' => $product->rotacion,
+                            // --- Claves adicionales para la ficha visual (no afectan nada existente) ---
+                            'edit_url' => $role == 'admin' ? route('products.edit', $product) : null,
+                            'descripcion' => $product->getAttributes()['descripcion'] ?? null,   // ← ajusta si tu columna se llama distinto
+                            'marca_logo' => $product->getAttributes()['marca_logo'] ?? null,     // ← URL/ruta del logo de la marca (opcional)
+                            'peso' => $product->getAttributes()['peso'] ?? null,                 // ← opcional; si no existe se toma del nombre (ej. "227 gr.")
+                            'url_movimientos' => null,   // ← pon aquí tu route('...', $product) del historial de movimientos
+                            'url_ubicaciones' => null,   // ← pon aquí tu route('...', $product) de ubicaciones
                             'logistic' => null,
                         ];
 
@@ -806,73 +905,95 @@
                 </div>
                 <button type="button" onclick="cerrarDetalle()" aria-label="Cerrar">✕</button>
             </div>
-            <div class="pv-modal-body">
-                <div class="pv-modal-hero">
-                    <div class="pv-modal-product-image">
+            <div class="pv-modal-body pv-md-body">
+
+                {{-- Ficha del producto --}}
+                <section class="pv-md-hero">
+                    <div class="pv-md-photo">
                         <img id="mdImagen" class="pv-modal-img" style="display:none;" alt="Imagen del producto">
-                        <div id="mdImagenPlaceholder" style="color:#9aa7b8;font-size:13px;text-align:center;">
-                            <div style="font-size:34px;margin-bottom:5px;">📦</div>Imagen no registrada
+                        <div id="mdImagenPlaceholder" style="color:#9aa7b8;font-size:12px;text-align:center;">
+                            <div style="font-size:30px;margin-bottom:4px;">📦</div>Imagen no registrada
                         </div>
+                        <button type="button" class="pv-md-zoom" id="mdZoom" title="Ampliar imagen" aria-label="Ampliar imagen" style="display:none;">🔍</button>
                     </div>
-                    <div class="pv-modal-stock-grid">
-                        <div class="pv-modal-stat">
-                            <span class="stat-icon">📦</span><small>Stock actual</small><strong id="mdStock">—</strong>
+                    <div class="pv-md-hero-info">
+                        <div class="pv-md-hero-top">
+                            <span class="pv-md-chip" id="mdChip" style="display:none;">🛍️ <span id="mdChipTxt"></span></span>
+                            <img id="mdMarca" class="pv-md-brand" alt="Marca" style="display:none;">
                         </div>
-                        <div class="pv-modal-stat stock-alert">
-                            <span class="stat-icon">⚑</span><small>Stock mínimo</small><strong id="mdStockMin">—</strong>
+                        <h4 class="pv-md-title" id="mdTitulo">—</h4>
+                        <p class="pv-md-desc" id="mdDesc"></p>
+                        <div class="pv-md-meta">
+                            <span>▦ SKU: <b id="mdSkuHero">—</b></span>
+                            <span>🔖 Lote: <b id="mdLote">—</b></span>
                         </div>
-                        <div class="pv-modal-stat">
-                            <span class="stat-icon">🧮</span><small>Unidades por caja</small><strong id="mdCaja">—</strong>
-                        </div>
-                        <div class="pv-modal-stat">
-                            <span class="stat-icon">📈</span><small>Rotación</small><strong id="mdRotacion">—</strong>
-                        </div>
+                        <div class="pv-modal-warn" id="mdWarnings"></div>
                     </div>
+                </section>
+
+                {{-- Información general + Stock y rotación --}}
+                <div class="pv-md-grid2">
+                    <section class="pv-md-card blue">
+                        <h3 class="pv-md-ct"><span class="pv-md-ci">ℹ️</span>Información general</h3>
+                        <div class="pv-md-line"><span class="k">🏷️ Categoría</span><span class="v" id="mdCategoria">—</span></div>
+                        <div class="pv-md-line"><span class="k">🧮 Unidades por caja</span><span class="v" id="mdCaja">—</span></div>
+                        <div class="pv-md-line"><span class="k">🔄 Rotación</span><span class="v"><span class="pv-md-pill" id="mdRotacion">—</span></span></div>
+                        <div class="pv-md-line"><span class="k">⚖️ Peso</span><span class="v" id="mdPeso">—</span></div>
+                    </section>
+
+                    <section class="pv-md-card green">
+                        <h3 class="pv-md-ct"><span class="pv-md-ci">📊</span>Stock y rotación</h3>
+                        <div class="pv-md-tiles">
+                            <div class="pv-md-tile t-green"><span class="ti">📦</span><small>Stock actual</small><strong id="mdStock">—</strong></div>
+                            <div class="pv-md-tile t-amber"><span class="ti">⚠️</span><small>Stock mínimo</small><strong id="mdStockMin">—</strong></div>
+                            <div class="pv-md-tile t-red" id="mdTileEstado"><span class="ti">📋</span><small>Estado</small><span class="pv-md-pill" id="mdEstadoStock">—</span></div>
+                        </div>
+                    </section>
                 </div>
-                <div class="pv-modal-warn" id="mdWarnings"></div>
 
-                <section class="pv-modal-section">
-                    <h3 class="pv-modal-title"><span class="section-icon">ℹ️</span>Información general</h3>
-                    <div class="pv-modal-rows">
-                        <div class="pv-modal-row"><span class="k">🏷️ Categoría</span><span class="v" id="mdCategoria">—</span></div>
-                        <div class="pv-modal-row"><span class="k">🔖 Lote</span><span class="v" id="mdLote">—</span></div>
+                {{-- Tiempos de armado + Vencimiento (con Fano a la derecha) --}}
+                <div class="pv-md-lower">
+                    <div class="pv-md-lower-main">
+                        <section class="pv-md-card violet">
+                            <h3 class="pv-md-ct"><span class="pv-md-ci">⏱️</span>Tiempos estándar de armado</h3>
+                            <div class="pv-md-times">
+                                <div class="pv-md-time"><span class="tic">🛒</span><div><b>Pedido local</b><span class="pv-md-pill" id="mdTiempoLocal">Pendiente de medición</span></div></div>
+                                <div class="pv-md-time"><span class="tic">🏬</span><div><b>Supermercado</b><span class="pv-md-pill" id="mdTiempoSupermercado">Pendiente de medición</span></div></div>
+                            </div>
+                        </section>
+
+                        <section class="pv-md-card blue">
+                            <h3 class="pv-md-ct"><span class="pv-md-ci">📅</span>Vencimiento</h3>
+                            <div class="pv-md-dates">
+                                <div class="pv-md-date"><span class="dic">🏭</span><div><small>Fecha de producción</small><strong id="mdFechaProd">—</strong></div></div>
+                                <div class="pv-md-date"><span class="dic">📅</span><div><small>Fecha de vencimiento</small><div class="row"><strong id="mdFechaVenc">—</strong><span class="pv-md-pill" id="mdEstadoVenc">—</span></div></div></div>
+                            </div>
+                        </section>
                     </div>
-                </section>
-
-                <section class="pv-modal-section">
-                    <h3 class="pv-modal-title"><span class="section-icon">⏱️</span>Tiempos estándar de armado</h3>
-                    <div class="pv-modal-time-grid">
-                        <div class="pv-modal-time"><span class="time-icon">🛒</span><div><small>Pedido local</small><strong id="mdTiempoLocal">Pendiente de medición</strong></div></div>
-                        <div class="pv-modal-time"><span class="time-icon">🏬</span><div><small>Supermercado</small><strong id="mdTiempoSupermercado">Pendiente de medición</strong></div></div>
-                    </div>
-                </section>
-
-                <section class="pv-modal-section">
-                    <h3 class="pv-modal-title"><span class="section-icon">📅</span>Producción y vencimiento</h3>
-                    <div class="pv-modal-rows">
-                        <div class="pv-modal-row"><span class="k">Fecha de producción</span><span class="v" id="mdFechaProd">—</span></div>
-                        <div class="pv-modal-row"><span class="k">Fecha de vencimiento</span><span class="v" id="mdFechaVenc">—</span></div>
-                        <div class="pv-modal-row"><span class="k">Estado</span><span class="v" id="mdEstadoVenc">—</span></div>
-                    </div>
-                </section>
-
-                <section class="pv-modal-section">
-                    <h3 class="pv-modal-title"><span class="section-icon">▦</span>Códigos</h3>
-                    <div class="pv-modal-rows">
-                        <div class="pv-modal-row"><span class="k">Código unidad</span><span class="v" id="mdBarcode">—</span></div>
-                        <div class="pv-modal-row"><span class="k">Código caja</span><span class="v" id="mdBoxBarcode">—</span></div>
-                    </div>
-                </section>
-
-                <section class="pv-modal-section">
-                    <h3 class="pv-modal-title"><span class="section-icon">🚚</span>Información logística</h3>
-                    <div id="mdLogistica"></div>
-                </section>
-
-                <div class="pv-modal-fano">
-                    <p><strong>¡Aquí estoy para ayudarte!</strong>Revisa los datos del producto y sus tiempos estándar antes de preparar tus pedidos.</p>
-                    <img src="{{ asset('images/fano_senala.png') }}" alt="Fano señalando la información" loading="lazy">
+                    <img class="pv-md-mascot" src="{{ asset('images/fano_senala.png') }}" alt="Fano señalando la información" loading="lazy">
                 </div>
+
+                {{-- Datos que ya existían (códigos y logística): se conservan, plegados --}}
+                <details class="pv-md-more" id="mdMas">
+                    <summary>Códigos e información logística</summary>
+                    <div class="pv-md-more-body">
+                        <h5>▦ Códigos</h5>
+                        <div class="pv-modal-rows">
+                            <div class="pv-modal-row"><span class="k">Código unidad</span><span class="v" id="mdBarcode">—</span></div>
+                            <div class="pv-modal-row"><span class="k">Código caja</span><span class="v" id="mdBoxBarcode">—</span></div>
+                        </div>
+                        <h5>🚚 Información logística</h5>
+                        <div id="mdLogistica"></div>
+                    </div>
+                </details>
+            </div>
+
+            {{-- Acciones --}}
+            <div class="pv-md-foot">
+                <a href="#" class="pv-md-btn" id="mdBtnEditar" style="display:none;">✏️ Editar producto</a>
+                <button type="button" class="pv-md-btn" id="mdBtnMov">📈 Historial de movimientos</button>
+                <button type="button" class="pv-md-btn" id="mdBtnUbi">📍 Ver ubicaciones</button>
+                <button type="button" class="pv-md-btn primary" onclick="cerrarDetalle()">✕ Cerrar</button>
             </div>
         </div>
     </div>
@@ -987,6 +1108,92 @@ function abrirDetalle(p){
     } else {
         logBox.innerHTML = '<div class="pv-modal-note">Este producto aún no tiene datos de logística registrados.</div>';
     }
+
+    /* ---- Complementos visuales de la ficha (solo presentación; se ejecuta después de la lógica original) ---- */
+    (function(){
+        function el(id){ return document.getElementById(id); }
+        function fmtFecha(f){
+            if(!f) return '—';
+            var m = String(f).match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if(m) return m[3] + '/' + m[2] + '/' + m[1];
+            var d = new Date(f);
+            if(isNaN(d.getTime())) return String(f);
+            return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear();
+        }
+        function num2(v){
+            var n = Number(v);
+            return (v === null || v === undefined || v === '' || !Number.isFinite(n)) ? '—' : n.toFixed(2);
+        }
+        function setBtn(b, url){
+            if(url){ b.disabled = false; b.title = ''; b.onclick = function(){ window.location.href = url; }; }
+            else   { b.disabled = true;  b.title = 'Disponible próximamente'; b.onclick = null; }
+        }
+
+        // Cabecera de la ficha
+        el('mdTitulo').textContent = p.nombre || '—';
+        el('mdSkuHero').textContent = p.sku || '—';
+        var desc = el('mdDesc'); desc.textContent = p.descripcion || '';
+
+        var chip = el('mdChip');
+        if(p.categoria){ el('mdChipTxt').textContent = p.categoria; chip.style.display = ''; } else { chip.style.display = 'none'; }
+
+        var marca = el('mdMarca');
+        marca.onerror = function(){ marca.style.display = 'none'; };
+        if(p.marca_logo){ marca.src = p.marca_logo; marca.style.display = ''; } else { marca.removeAttribute('src'); marca.style.display = 'none'; }
+
+        var zoom = el('mdZoom');
+        if(p.imagen){ zoom.style.display = ''; zoom.onclick = function(){ window.open(p.imagen, '_blank', 'noopener'); }; }
+        else { zoom.style.display = 'none'; zoom.onclick = null; }
+
+        // Información general
+        var peso = p.peso;
+        if(!peso){
+            var mp = String(p.nombre || '').match(/(\d+(?:[.,]\d+)?)\s*(kg|gr?s?|ml|lts?|l)\b/i);
+            if(mp){
+                var u = mp[2].toLowerCase();
+                u = (u === 'kg') ? 'kg' : (u === 'ml') ? 'ml' : (u.charAt(0) === 'l') ? 'L' : 'g';
+                peso = mp[1] + ' ' + u;
+            }
+        }
+        el('mdPeso').textContent = peso || '—';
+
+        var rot = String(p.rotacion || '').replace(/_/g, ' ').toUpperCase();
+        var rotEl = el('mdRotacion');
+        rotEl.textContent = rot || '—';
+        rotEl.className = 'pv-md-pill' + (rot.indexOf('BAJA') > -1 ? ' bad' : rot.indexOf('MEDIA') > -1 ? ' warn' : rot.indexOf('ALTA') > -1 ? ' ok' : '');
+
+        // Stock y estado
+        el('mdStock').textContent = num2(p.stock);
+        el('mdStockMin').textContent = num2(p.stock_minimo);
+        var stk = Number(p.stock) || 0, mn = Number(p.stock_minimo) || 0;
+        var est = el('mdEstadoStock'), tile = el('mdTileEstado');
+        if(stk <= 0){ est.textContent = '● Sin stock'; est.className = 'pv-md-pill bad'; tile.className = 'pv-md-tile t-red'; }
+        else if(stk <= mn){ est.textContent = '● Stock bajo'; est.className = 'pv-md-pill warn'; tile.className = 'pv-md-tile t-amber'; }
+        else { est.textContent = '● Disponible'; est.className = 'pv-md-pill ok'; tile.className = 'pv-md-tile t-green'; }
+
+        // Vencimiento
+        el('mdFechaProd').textContent = fmtFecha(p.fecha_produccion);
+        el('mdFechaVenc').textContent = fmtFecha(p.fecha_vencimiento);
+        var ev = el('mdEstadoVenc');
+        if(p.fecha_vencimiento){
+            var dd = diasHasta(p.fecha_vencimiento);
+            ev.style.display = '';
+            if(dd < 0){ ev.textContent = 'Vencido hace ' + Math.abs(dd) + (Math.abs(dd) === 1 ? ' día' : ' días'); ev.className = 'pv-md-pill bad'; }
+            else if(dd === 0){ ev.textContent = 'Vence hoy'; ev.className = 'pv-md-pill warn'; }
+            else { ev.textContent = (dd === 1 ? 'Falta 1 día' : 'Faltan ' + dd + ' días'); ev.className = 'pv-md-pill ' + (dd <= 30 ? 'warn' : 'ok'); }
+        } else { ev.style.display = 'none'; }
+
+        // Botones de acción
+        var bE = el('mdBtnEditar');
+        if(p.edit_url){ bE.href = p.edit_url; bE.style.display = ''; } else { bE.style.display = 'none'; }
+        setBtn(el('mdBtnMov'), p.url_movimientos);
+        setBtn(el('mdBtnUbi'), p.url_ubicaciones);
+
+        // Estado inicial de la ficha
+        el('mdMas').open = false;
+        var cuerpo = document.querySelector('#modalDetalle .pv-modal-body');
+        if(cuerpo) cuerpo.scrollTop = 0;
+    })();
 
     document.getElementById('modalDetalle').style.display = 'flex';
     document.getElementById('modalDetalle').setAttribute('aria-hidden', 'false');
