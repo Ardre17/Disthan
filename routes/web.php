@@ -49,6 +49,11 @@ use App\Http\Controllers\SupplyReceiptController;
 use App\Http\Controllers\SupplySupplierController;
 use App\Http\Controllers\ProductionOrderSupplyGuideController;
 
+ Route::post('/inteligencia-comercial/analisis-ia', [AICommercialAnalysisController::class, 'analyze'])
+        ->name('commercial-intelligence.ai');
+    Route::post('/inteligencia-comercial/analisis-ia/pdf', [AICommercialAnalysisController::class, 'downloadPdf'])
+        ->name('commercial-intelligence.ai.pdf');
+        
 Route::get('production-supply-guides/{guide}/pdf', [ProductionOrderSupplyGuideController::class, 'pdf'])
     ->middleware('auth')->whereNumber('guide')->name('production-supply-guides.pdf');
 // Agregar dentro del grupo autenticado (auth), sin quitar las rutas existentes:

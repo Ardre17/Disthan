@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AICommercialAnalysisController extends Controller
@@ -188,6 +190,100 @@ class AICommercialAnalysisController extends Controller
             'sources' => array_values($citations),
             'target' => $targetLabel,
             'period' => trim(($data['desde'] ?? 'Inicio') . ' — ' . ($data['hasta'] ?? 'Actualidad')),
+            'internal' => $internal,
+            'mode' => $data['mode'],
         ]);
+    }
+
+    /** Genera el PDF con el resultado ya mostrado; no vuelve a consultar OpenAI. */
+    public function downloadPdf(Request $request)
+    {
+        abort_unless(in_array(auth()->user()->role ?? '', ['admin', 'gerencia'], true), 403);
+
+        $data = $request->validate([
+            'report' => ['required', 'string', 'max:60000'],
+            'target' => ['required', 'string', 'max:200'],
+            'period' => ['nullable', 'string', 'max:100'],
+            'mode' => ['nullable', 'in:producto,categoria'],
+            'sources' => ['nullable', 'array', 'max:40'],
+            'sources.*.title' => ['nullable', 'string', 'max:500'],
+            'sources.*.url' => ['required', 'url', 'max:2000'],
+            'internal' => ['nullable', 'array'],
+        ]);
+
+        $report = $data['report'];
+        $prices = $this->extractMarketPrices($report);
+        $reportHtml = Str::markdown($report, [
+            'html_input' => 'strip',
+            'allow_unsafe_links' => false,
+        ]);
+
+        $logoPath = public_path('icons/valle-fertil-logo-transparente.png');
+        $fanoPath = public_path('images/fano-leyendo.png');
+        $logo = is_file($logoPath) ? 'data:image/png;base64,'.base64_encode(file_get_contents($logoPath)) : null;
+        $fano = is_file($fanoPath) ? 'data:image/png;base64,'.base64_encode(file_get_contents($fanoPath)) : null;
+
+        $pdf = Pdf::loadView('commercial-intelligence.ai-report-pdf', [
+            'target' => $data['target'],
+            'period' => $data['period'] ?? 'Período no especificado',
+            'reportHtml' => $reportHtml,
+            'sources' => $data['sources'] ?? [],
+            'internal' => $data['internal'] ?? [],
+            'prices' => $prices,
+            'logoData' => $logo,
+            'fanoData' => $fano,
+            'generatedAt' => now()->timezone(config('app.timezone', 'America/Lima'))->format('d/m/Y H:i'),
+        ])->setPaper('a4', 'portrait');
+
+        $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '-', Str::ascii($data['target']));
+        return $pdf->download('Fano-Informe-'.trim($safeName, '-').'-'.now()->format('Ymd-His').'.pdf');
+    }
+
+    /** Extrae únicamente filas de benchmark que contienen un precio numérico publicado. */
+    private function extractMarketPrices(string $markdown): array
+    {
+        $lines = preg_split('/\r?\n/', $markdown);
+        $prices = [];
+        $headers = null;
+
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === '' || strpos($line, '|') === false) {
+                $headers = null;
+                continue;
+            }
+            $cells = array_map('trim', explode('|', trim($line, '|')));
+            if (count($cells) < 3) continue;
+            if (preg_match('/^:?-{3,}:?$/', str_replace(' ', '', $cells[0]))) continue;
+
+            $joined = mb_strtolower(implode(' ', $cells));
+            if (str_contains(mb_strtolower($line), 'cadena') || str_contains(mb_strtolower($line), 'tienda')) {
+                $headers = array_map(fn ($v) => mb_strtolower($v), $cells);
+                continue;
+            }
+            if (!$headers) continue;
+
+            $priceIndex = null;
+            foreach ($headers as $i => $header) {
+                if (str_contains($header, 'precio publicado') || $header === 'precio' || str_contains($header, 'precio (s/')) {
+                    $priceIndex = $i;
+                    break;
+                }
+            }
+            if ($priceIndex === null || !isset($cells[$priceIndex])) continue;
+            if (!preg_match('/(?:S\/\s*)?([0-9]{1,5}(?:[,.][0-9]{1,2})?)/u', $cells[$priceIndex], $m)) continue;
+            $value = (float) str_replace(',', '.', $m[1]);
+            if ($value <= 0 || $value > 100000) continue;
+            $label = $cells[0] ?? 'Tienda';
+            $product = $cells[1] ?? '';
+            if (str_contains(mb_strtolower($label), 'distan')) continue;
+            $prices[] = [
+                'label' => mb_substr($label, 0, 48),
+                'product' => mb_substr($product, 0, 90),
+                'price' => round($value, 2),
+            ];
+            if (count($prices) >= 10) break;
+        }
+        return $prices;
     }
 }

@@ -267,7 +267,7 @@
             <div class="ci-ai-status" id="ci-ai-status" role="status" aria-live="polite"></div>
             <div class="ci-ai-actions"><button type="button" class="ci-btn light" id="ci-ai-cancel">Cancelar</button><button type="submit" form="ci-ai-form" class="ci-btn" id="ci-ai-submit">Generar análisis</button></div>
             <div class="ci-ai-result" id="ci-ai-result">
-                <div class="ci-ai-result-toolbar"><button type="button" class="ci-ai-print-btn" id="ci-ai-print">Imprimir / Guardar PDF</button></div>
+                <div class="ci-ai-result-toolbar"><button type="button" class="ci-ai-print-btn" id="ci-ai-print">Imprimir</button><button type="button" class="ci-ai-print-btn" id="ci-ai-download-pdf">Descargar informe PDF</button></div>
                 <div class="ci-ai-report-brand"><img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil"><div><strong>INTELIGENCIA COMERCIAL</strong><small>DISTAN ERP · Informe ejecutivo confidencial</small></div></div>
                 <div class="ci-ai-result-hero"><img src="{{ asset('images/fano-leyendo.png') }}" alt="Fano revisando los resultados en su tablet"><div><h3>Fano, tu asistente IA</h3><p>He terminado de revisar los indicadores internos y la información pública del mercado. A continuación te presento los principales hallazgos.</p></div></div>
                 <h3 style="font-size:14px;color:#1e3a5f;margin:0 0 10px">Informe ejecutivo</h3>
@@ -1153,6 +1153,18 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
  document.getElementById('ci-ai-cancel').addEventListener('click',close);
  document.getElementById('ci-ai-print').addEventListener('click',()=>{document.body.classList.add('ci-ai-printing');window.print();setTimeout(()=>document.body.classList.remove('ci-ai-printing'),500);});
  window.addEventListener('afterprint',()=>document.body.classList.remove('ci-ai-printing'));
+ let lastAnalysis=null;
+ const downloadPdf=document.getElementById('ci-ai-download-pdf');
+ downloadPdf.addEventListener('click',async()=>{
+  if(!lastAnalysis){status.className='ci-ai-status is-visible error';status.textContent='Primero debes generar un análisis.';return;}
+  downloadPdf.disabled=true;downloadPdf.textContent='Preparando PDF…';
+  try{
+   const response=await fetch(@json(route('commercial-intelligence.ai.pdf')),{method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||'','Accept':'application/pdf','Content-Type':'application/json'},body:JSON.stringify(lastAnalysis)});
+   if(!response.ok){let message='No se pudo generar el PDF.';try{const err=await response.json();message=err.message||message;}catch(e){}throw new Error(message);}
+   const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Fano-Informe-'+(lastAnalysis.target||'Comercial').replace(/[^a-z0-9_-]+/gi,'-')+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }catch(err){status.className='ci-ai-status is-visible error';status.textContent=err.message||'Error al generar el PDF.';}
+  finally{downloadPdf.disabled=false;downloadPdf.textContent='Descargar informe PDF';}
+ });
  modal.addEventListener('click',e=>{if(e.target===modal)close();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.classList.contains('is-open'))close();});
  mode.addEventListener('change',()=>{const cat=mode.value==='categoria';target.value='';target.placeholder=cat?'Seleccione o escriba una categoría':'Nombre del producto o SKU';target.setAttribute('list',cat?'ci-ai-categories':'ci-ai-targets');});
@@ -1184,6 +1196,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
    const response=await fetch(@json(route('commercial-intelligence.ai')), {method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name="csrf-token"]')?.content||'','Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form).entries()))});
    const data=await response.json();
    if(!response.ok){const msg=data.message||Object.values(data.errors||{}).flat().join(' ')||'No se pudo generar el análisis.';throw new Error(msg);}
+   lastAnalysis={report:data.report||'',sources:data.sources||[],target:data.target||'',period:data.period||'',internal:data.internal||{},mode:data.mode||mode.value};
    report.innerHTML=renderMarkdown(data.report||'No se recibió el informe.');
    if((data.sources||[]).length){const title=document.createElement('strong');title.textContent='Fuentes consultadas';sources.appendChild(title);data.sources.forEach(src=>{const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=src.title||src.url;sources.appendChild(a);});}
    status.className='ci-ai-status is-visible';status.textContent='Análisis generado para '+data.target+'. Verifica las fuentes y la fecha de consulta antes de tomar decisiones.';result.classList.add('is-visible');
