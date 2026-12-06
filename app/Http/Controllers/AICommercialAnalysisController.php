@@ -135,9 +135,11 @@ class AICommercialAnalysisController extends Controller
             'nota' => 'El valor no despachado es demanda valorizada no atendida según las líneas de pedido; no equivale automáticamente a pérdida definitiva ni a utilidad perdida. No se dispone aquí de inversión publicitaria, exhibición, stock histórico ni causas operativas verificadas.',
         ];
 
-        $prompt = "Actúa como analista senior de inteligencia comercial para una empresa peruana de alimentos. Elabora un informe ejecutivo breve, concreto y accionable sobre el objetivo indicado. Investiga únicamente el mercado peruano mediante búsqueda web. Compara con marcas y productos equivalentes; advierte cuando las presentaciones, gramajes, formulaciones o canales no sean comparables. Busca precios publicados, presentación, precio por 100 g o 100 ml cuando sea posible, promociones, disponibilidad y enlaces. Nunca inventes precios ni disponibilidad: si no encuentras evidencia verificable, dilo.\n\n".
-            "REGLAS DE ANÁLISIS: separa claramente DATO CONFIRMADO, HIPÓTESIS y RECOMENDACIÓN. No afirmes causalidad a partir de correlaciones. No atribuyas caídas a publicidad, precio, competencia o stock sin evidencia. Usa los indicadores internos calculados como cifras exactas; no los recalcules ni inventes datos. El valor no despachado no es automáticamente pérdida definitiva.\n\n".
-            "ESTRUCTURA: 1) Diagnóstico ejecutivo (máximo 5 viñetas); 2) Comparación con mercado peruano (tabla breve: marca/producto, presentación, precio, precio por 100 g/100 ml, portal, disponibilidad y enlace; fecha de consulta); 3) Hallazgos por canal; 4) Oportunidades y riesgos; 5) Tres recomendaciones priorizadas. Incluye fuentes citadas/enlaces visibles. Máximo aproximado 700 palabras.\n\n".
+        $prompt = "Actúa como analista senior de inteligencia comercial para una empresa peruana de alimentos. Elabora un informe ejecutivo breve, concreto y accionable. Investiga exclusivamente el mercado peruano mediante búsqueda web.\n\n".
+            "COMPARACIÓN DE PRECIOS OBLIGATORIA: usa como referencia el precio unitario promedio ponderado de DISTAN incluido en los datos internos (es el precio de venta registrado en pedidos, NO lo llames costo de fabricación ni costo de compra). Busca precios al consumidor publicados por cadenas y comercios peruanos, priorizando Tottus, Plaza Vea, Metro, Wong, Vivanda, Makro y Vega; puedes incluir otras cadenas peruanas relevantes si encuentras evidencia verificable. Busca el mismo producto y marca primero; si no está disponible, busca equivalentes de otras marcas. No presentes como equivalentes productos con distinta presentación, gramaje, formulación o formato sin advertirlo.\n\n".
+            "Para cada referencia de mercado informa: cadena/tienda, marca y producto, presentación exacta, precio publicado en S/, precio normal o promocional (identifica la promoción), precio normalizado por 100 g o 100 ml cuando corresponda, diferencia porcentual frente al precio unitario de DISTAN SOLO cuando la unidad de venta y presentación sean comparables, disponibilidad observada y enlace directo. Incluye fecha de consulta. Si el portal no publica precio o disponibilidad, escribe 'No publicado' o 'No verificable'; nunca inventes ni estimes. No confundas precio por unidad, por caja, por kilo ni por 100 g.\n\n".
+            "REGLAS DE ANÁLISIS: separa DATO CONFIRMADO, HIPÓTESIS y RECOMENDACIÓN. No afirmes causalidad a partir de correlaciones. No atribuyas caídas a publicidad, precio, competencia o stock sin evidencia. Usa los indicadores internos calculados como cifras exactas; no los recalcules ni inventes datos. El valor no despachado no es automáticamente pérdida definitiva. Distingue claramente precio de venta DISTAN y precios publicados al consumidor en retail; no son necesariamente el mismo canal ni margen.\n\n".
+            "ESTRUCTURA: 1) Diagnóstico ejecutivo (máximo 5 viñetas); 2) Benchmark de precios en el mercado peruano (tabla: cadena, producto, presentación, precio publicado, precio por 100 g/100 ml, diferencia vs. DISTAN si comparable, promoción/disponibilidad, enlace; fecha de consulta); 3) Hallazgos por canal; 4) Oportunidades y riesgos; 5) Tres recomendaciones priorizadas. En categorías, compara hasta 5 productos representativos con mayor venta solicitada y presenta una tabla compacta por producto. Añade fuentes citadas/enlaces visibles. Máximo aproximado 900 palabras.\n\n".
             "DATOS INTERNOS DE DISTAN (JSON; fuente de datos interna):\n".json_encode($internal, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_PARTIAL_OUTPUT_ON_ERROR);
 
         try {
@@ -145,10 +147,10 @@ class AICommercialAnalysisController extends Controller
                 ->acceptJson()->asJson()->timeout(150)
                 ->post('https://api.openai.com/v1/responses', [
                     'model' => config('openai.model', 'gpt-5.4'),
-                    'tools' => [[ 'type' => 'web_search', 'search_context_size' => 'low' ]],
+                    'tools' => [[ 'type' => 'web_search', 'search_context_size' => 'medium' ]],
                     'input' => $prompt,
                     'store' => false,
-                    'max_output_tokens' => 1800,
+                    'max_output_tokens' => 2600,
                 ]);
         } catch (\Throwable $e) {
             report($e);
