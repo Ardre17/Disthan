@@ -265,23 +265,25 @@ public function downloadPdf(Request $request)
 
     } catch (\Throwable $e) {
 
-        \Illuminate\Support\Facades\Log::error(
-            'ERROR GENERANDO PDF DE FANO',
-            [
-                'exception' => get_class($e),
-                'message' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-                'target' => $request->input('target'),
-            ]
-        );
+    $errorDetails = [
+        'exception' => get_class($e),
+        'message' => $e->getMessage(),
+        'file' => $e->getFile(),
+        'line' => $e->getLine(),
+        'target' => $request->input('target'),
+    ];
 
-        return response()->json([
-            'message' => 'No se pudo generar el PDF. Se registró el error técnico en Render.'
-        ], 500);
-    }
+    error_log(
+        'ERROR GENERANDO PDF DE FANO: ' .
+        json_encode($errorDetails, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+    );
+
+    return response()->json([
+        'message' => 'No se pudo generar el PDF. Revisa los logs técnicos de Render.'
+    ], 500);
+
 }
-
+}
     /** Extrae únicamente filas de benchmark que contienen un precio numérico publicado. */
     private function extractMarketPrices(string $markdown): array
     {
