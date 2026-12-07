@@ -96,9 +96,9 @@
   </div>
  </header>
  <div class="pc-kpis">
-  <div class="pc-kpi k-blue"><div class="ic"><svg class="pc-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><strong>{{ number_format($openOrders) }}</strong><small>Órdenes en curso</small></div></div>
-  <div class="pc-kpi k-green"><div class="ic"><svg class="pc-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><div><strong>{{ number_format($finishedOrders) }}</strong><small>Órdenes finalizadas</small></div></div>
-  <div class="pc-kpi k-orange"><div class="ic"><svg class="pc-i" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div><div><strong>{{ number_format((float) $unitsProduced,0) }}</strong><small>Unidades fabricadas</small></div></div>
+  <div class="pc-kpi k-blue"><div class="ic"><svg class="pc-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><strong>{{ number_format($openOrders ?? 0) }}</strong><small>Órdenes en curso</small></div></div>
+  <div class="pc-kpi k-green"><div class="ic"><svg class="pc-i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div><div><strong>{{ number_format($finishedOrders ?? 0) }}</strong><small>Órdenes finalizadas</small></div></div>
+  <div class="pc-kpi k-orange"><div class="ic"><svg class="pc-i" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div><div><strong>{{ number_format((float) ($unitsProduced ?? 0), 0) }}</strong><small>Unidades fabricadas</small></div></div>
   <div class="pc-fano"><img src="{{ asset('images/fano_senala.png') }}" alt="Fano, asistente de DISTAN" loading="lazy"></div>
  </div>
  @if(session('success'))<div class="pc-alert">{{ session('success') }}</div>@endif
@@ -113,7 +113,7 @@
    <form method="GET" action="{{ route('production-center.index') }}">
     <select name="per_page" onchange="this.form.submit()" aria-label="Registros por página">
      @foreach([10, 15, 25, 50] as $size)
-      <option value="{{ $size }}" {{ (int) $perPage === $size ? 'selected' : '' }}>{{ $size }}</option>
+      <option value="{{ $size }}" {{ (int) ($perPage ?? 10) === $size ? 'selected' : '' }}>{{ $size }}</option>
      @endforeach
     </select>
    </form>
