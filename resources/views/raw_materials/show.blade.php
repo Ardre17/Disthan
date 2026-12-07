@@ -22,12 +22,6 @@
 }
 *{box-sizing:border-box}
 .page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);padding:0;min-height:100vh;font-size:14px}
-.erp-bar{background:#16345c;min-height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;margin:-20px -20px 0}
-.erp-bar-left{display:flex;align-items:center;gap:10px}
-.erp-sep{width:4px;height:20px;background:#60a5fa;border-radius:8px}
-.erp-module{color:#dbeafe;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.09em}
-.erp-breadcrumb{font-size:12px;color:#bfdbfe}
-.erp-breadcrumb a{color:#fff;text-decoration:none}
 .body{padding:1.35rem}
 .page-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;flex-wrap:wrap;gap:12px}
 .page-title{font-size:23px;font-weight:750;color:#102a4c;display:flex;align-items:center;gap:10px;letter-spacing:-.025em}
@@ -74,17 +68,12 @@
 .ftarea{resize:vertical;min-height:82px}
 .finput-qty{padding:13px;border:1px solid #bbf7d0;border-radius:10px;font-size:27px;font-weight:800;text-align:center;outline:none;width:100%;font-family:var(--font-mono);color:var(--erp-ok);background:#f0fdf4;transition:border-color .15s}
 .finput-qty:focus{border-color:var(--erp-ok);box-shadow:0 0 0 3px rgba(21,128,61,.10)}
-.prod-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #f1f4f8;font-size:12px}
-.prod-row:last-child{border-bottom:none}
-.prod-num{font-family:var(--font-mono);font-weight:750;color:var(--erp-accent)}
 .alert-ok{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;border-radius:10px;padding:11px 15px;font-size:12px;font-weight:550;margin-bottom:1rem;display:flex;align-items:center;gap:8px}
 .alert-err{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:11px 15px;font-size:12px;margin-bottom:1rem}
 @media(max-width:1050px){.main-layout{grid-template-columns:minmax(0,1fr) 320px}}
 @media(max-width:900px){.main-layout{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){
     .body{padding:1rem .75rem}
-    .erp-bar{padding:0 1rem}
-    .erp-breadcrumb{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .page-hdr{align-items:flex-start}
     .page-title{font-size:20px}
     .kpis{gap:8px}
@@ -100,18 +89,6 @@
 </style>
 
 <div class="page">
-
-{{-- Top bar --}}
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-sep"></div>
-        <div class="erp-module">Materia Prima</div>
-    </div>
-    <span class="erp-breadcrumb">
-        <a href="{{ route('raw-materials.index') }}">Materia Prima</a>
-        › {{ $raw_material->name }}
-    </span>
-</div>
 
 <div class="body">
 
@@ -257,38 +234,6 @@
             </div>
         </div>
 
-        {{-- Órdenes de producción donde se usó --}}
-        @if($produccionesUsadas->count())
-        <div class="erp-card">
-            <div class="erp-card-hdr">
-                <div class="erp-card-title">🏭 Usado en producción</div>
-                <span style="font-size:11px;color:var(--erp-ink-muted);">Últimas {{ $produccionesUsadas->count() }} órdenes</span>
-            </div>
-            <div class="erp-card-body">
-                @foreach($produccionesUsadas as $prod)
-                @php
-                    $prodColor = $prod->status === 'FINALIZADA' ? 'var(--erp-ok)' : ($prod->status === 'EN_PROCESO' ? 'var(--erp-warn)' : '#94a3b8');
-                @endphp
-                <div class="prod-row">
-                    <div>
-                        <span class="prod-num">{{ $prod->number }}</span>
-                        <span style="font-size:11px;color:var(--erp-ink-muted);margin-left:6px;">
-                            {{ optional($prod->created_at)->format('d/m/Y') }}
-                        </span>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:10px;">
-                        <span style="font-size:11px;color:var(--erp-danger);font-weight:600;">
-                            −{{ number_format($prod->consumed_quantity) }} {{ $raw_material->unit }}
-                        </span>
-                        <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;background:#f4f6f9;color:{{ $prodColor }};">
-                            {{ $prod->status }}
-                        </span>
-                    </div>
-                </div>
-                @endforeach
-            </div>
-        </div>
-        @endif
 
     </div>{{-- /.left --}}
 
