@@ -16,13 +16,39 @@ use Illuminate\Validation\ValidationException;
 
 class ProductionCenterController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $orders = ProductionOrder::with(['product', 'rawMaterial', 'shifts.workers', 'shifts.pauses'])
-            ->latest()
-            ->get();
+        // Opciones permitidas para el selector de paginación.
+        $allowedPerPage = [10, 15, 25, 50];
+        $perPage = (int) $request->input('per_page', 10);
 
-        return view('production_center.index', compact('orders'));
+        if (!in_array($perPage, $allowedPerPage, true)) {
+            $perPage = 10;
+        }
+
+        // Indicadores del Centro de Producción.
+        $openOrders = ProductionOrder::where('status', 'EN_PRODUCCION')->count();
+        $finishedOrders = ProductionOrder::where('status', 'FINALIZADA')->count();
+        $unitsProduced = ProductionOrder::where('status', 'FINALIZADA')->sum('produced_quantity');
+
+        // Paginación real para que la vista pueda utilizar links().
+        $orders = ProductionOrder::with([
+                'product',
+                'rawMaterial',
+                'shifts.workers',
+                'shifts.pauses',
+            ])
+            ->latest()
+            ->paginate($perPage)
+            ->withQueryString();
+
+        return view('production_center.index', compact(
+            'orders',
+            'openOrders',
+            'finishedOrders',
+            'unitsProduced',
+            'perPage'
+        ));
     }
 
     public function create()
