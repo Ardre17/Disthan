@@ -70,6 +70,19 @@
 .finput-qty:focus{border-color:var(--erp-ok);box-shadow:0 0 0 3px rgba(21,128,61,.10)}
 .alert-ok{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;border-radius:10px;padding:11px 15px;font-size:12px;font-weight:550;margin-bottom:1rem;display:flex;align-items:center;gap:8px}
 .alert-err{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:10px;padding:11px 15px;font-size:12px;margin-bottom:1rem}
+
+.hist-table{width:100%;border-collapse:collapse;font-size:12px;min-width:560px;}
+.hist-table th{background:#f8fafc;color:var(--erp-ink-muted);font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.055em;padding:12px 14px;text-align:left;border-bottom:1px solid var(--erp-border);white-space:nowrap;}
+.hist-table td{padding:12px 14px;border-bottom:1px solid #f1f4f8;color:var(--erp-ink);vertical-align:middle;}
+.hist-table tbody tr:hover td{background:#f8fbff;}
+.hist-table tfoot td{background:#f8fafc;font-weight:750;color:var(--erp-accent);border-top:1px solid var(--erp-border);}
+.tipo-entrada{display:inline-flex;align-items:center;font-size:10px;font-weight:750;padding:5px 9px;border-radius:7px;background:var(--erp-ok-bg);color:var(--erp-ok);border:1px solid #bbf7d0;white-space:nowrap;}
+.pager{display:flex;gap:5px;align-items:center;flex-wrap:wrap;}
+.pager a,.pager span{padding:6px 10px;border:1px solid var(--erp-border);border-radius:7px;font-size:11px;text-decoration:none;color:var(--erp-ink-muted);background:#fff;}
+.pager a:hover{background:#f8fafc;border-color:#cbd5e1;}
+.pager .active-page{background:var(--erp-accent);color:#fff;border-color:var(--erp-accent);}
+.pager .disabled{color:#cbd5e1;cursor:default;}
+
 @media(max-width:1050px){.main-layout{grid-template-columns:minmax(0,1fr) 320px}}
 @media(max-width:900px){.main-layout{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){
@@ -232,6 +245,87 @@
                 @endif
 
             </div>
+        </div>
+
+        {{-- Historial de entradas --}}
+        <div class="erp-card">
+            <div class="erp-card-hdr">
+                <div class="erp-card-title">📥 Historial de entradas</div>
+                <span style="font-size:11px;color:var(--erp-ink-muted);">{{ $entradas->total() }} registros</span>
+            </div>
+            <div style="overflow-x:auto;">
+                <table class="hist-table">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Proveedor</th>
+                            <th style="text-align:right;">Cantidad</th>
+                            <th>Observación</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($entradas as $entrada)
+                        <tr>
+                            <td style="white-space:nowrap;color:var(--erp-ink-muted);">
+                                {{ $entrada->created_at->format('d/m/Y') }}
+                            </td>
+                            {{-- 👉 AJUSTA: si tu campo se llama distinto a 'supplier' --}}
+                            <td>{{ $entrada->supplier ?? '—' }}</td>
+                            {{-- 👉 AJUSTA: si tu campo se llama distinto a 'quantity' --}}
+                            <td style="text-align:right;">
+                                <span class="tipo-entrada">+{{ number_format($entrada->quantity) }} {{ $raw_material->unit }}</span>
+                            </td>
+                            {{-- 👉 AJUSTA: si tu campo se llama distinto a 'observation' --}}
+                            <td style="color:var(--erp-ink-muted);font-size:11px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                {{ $entrada->observation ?? '—' }}
+                            </td>
+                        </tr>
+                        @empty
+                        <tr>
+                            <td colspan="4" style="text-align:center;padding:24px;color:#94a3b8;">
+                                📭 Sin entradas registradas aún
+                            </td>
+                        </tr>
+                        @endforelse
+                    </tbody>
+                    @if($entradas->total() > 0)
+                    <tfoot>
+                        <tr>
+                            <td colspan="2" style="text-align:right;color:var(--erp-ink-muted);">TOTAL INGRESADO</td>
+                            <td style="text-align:right;">{{ number_format($totalEntradas) }} {{ $raw_material->unit }}</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                    @endif
+                </table>
+            </div>
+
+            {{-- Paginador --}}
+            @if($entradas->hasPages())
+            <div style="padding:10px 14px;border-top:1px solid var(--erp-border);">
+                <div class="pager">
+                    @if($entradas->onFirstPage())
+                        <span class="disabled">‹</span>
+                    @else
+                        <a href="{{ $entradas->previousPageUrl() }}">‹</a>
+                    @endif
+
+                    @foreach($entradas->getUrlRange(max(1,$entradas->currentPage()-2), min($entradas->lastPage(),$entradas->currentPage()+2)) as $page => $url)
+                        @if($page == $entradas->currentPage())
+                            <span class="active-page">{{ $page }}</span>
+                        @else
+                            <a href="{{ $url }}">{{ $page }}</a>
+                        @endif
+                    @endforeach
+
+                    @if($entradas->hasMorePages())
+                        <a href="{{ $entradas->nextPageUrl() }}">›</a>
+                    @else
+                        <span class="disabled">›</span>
+                    @endif
+                </div>
+            </div>
+            @endif
         </div>
 
 
