@@ -389,6 +389,19 @@
  .pv-fano-welcome span{font-size:11px}
 }
 
+/* Fano: la imagen ya trae su propio globo, se muestra sola y completa debajo del menú */
+.pv-fano-welcome{bottom:calc(100% - 4px);}
+.pv-fano-welcome img{order:0;width:220px;height:auto;max-width:none;margin:0;object-fit:contain;}
+@media(min-width:641px){
+ .pv-head{margin-top:92px}
+ .pv-fano-welcome img{width:220px;height:auto}
+}
+@media(max-width:640px){
+ .pv-head{margin-top:0}
+ .pv-head-actions{margin-top:84px}
+ .pv-fano-welcome img{width:170px;height:auto}
+}
+
 /* ---------- Análisis de rotación ---------- */
 .pv-head-actions{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .pv-btn-analysis{background:#fff;color:#1558d6;border:1px solid #cfe0ff;padding:12px 15px;border-radius:12px;font-weight:700;text-decoration:none;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;cursor:pointer;font-family:inherit;transition:background .15s}
@@ -559,7 +572,6 @@
         <div class="pv-head-actions">
             <div class="pv-fano-welcome">
                 <img src="{{ asset('images/fano_saludo.png') }}" alt="Fano, asistente de DISTAN" loading="lazy">
-                <div><strong>¡Hola!</strong><span>Aquí gestionas tus productos, stock y tiempos de armado.</span></div>
             </div>
             <button type="button" class="pv-btn-analysis" onclick="abrirAnalisisRotacion()">
                 <svg class="pv-i"><use href="#i-trend"/></svg> Análisis de rotación
