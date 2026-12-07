@@ -28,17 +28,69 @@ class ProductionOrderSupplyGuideController extends Controller
         'PRECINTO' => [Precinto::class, PrecintoMovement::class, 'precinto_id'],
     ];
 
-    public function index()
-    {
-        $orders = ProductionOrder::with(['product', 'supplyGuide'])
-            ->where('status', 'FINALIZADA')
-            ->whereNotNull('supplies_eligible_at')
-            ->whereDoesntHave('supplyGuide', fn ($q) => $q->where('estado', 'CONFIRMADA'))
-            ->orderByDesc('supplies_eligible_at')
-            ->get();
+    
+public function index(Request $request)
+{
+    $status = strtoupper((string) $request->query('estado', 'TODAS'));
+    $search = trim((string) $request->query('buscar', ''));
 
-        return view('production_supply_guides.index', compact('orders'));
+    $baseQuery = ProductionOrder::with(['product', 'supplyGuide'])
+        ->where('status', 'FINALIZADA')
+        ->whereNotNull('supplies_eligible_at');
+
+    // Indicadores generales
+    $totalOrders = (clone $baseQuery)->count();
+
+    $pendingCount = (clone $baseQuery)
+        ->whereDoesntHave('supplyGuide')
+        ->count();
+
+    $draftCount = (clone $baseQuery)
+        ->whereHas('supplyGuide', fn ($q) => $q->where('estado', 'BORRADOR'))
+        ->count();
+
+    $confirmedCount = (clone $baseQuery)
+        ->whereHas('supplyGuide', fn ($q) => $q->where('estado', 'CONFIRMADA'))
+        ->count();
+
+    $ordersQuery = clone $baseQuery;
+
+    // Filtros
+    if ($status === 'PENDIENTES') {
+        $ordersQuery->whereDoesntHave('supplyGuide');
+    } elseif ($status === 'BORRADOR') {
+        $ordersQuery->whereHas('supplyGuide', fn ($q) => $q->where('estado', 'BORRADOR'));
+    } elseif ($status === 'CONFIRMADA') {
+        $ordersQuery->whereHas('supplyGuide', fn ($q) => $q->where('estado', 'CONFIRMADA'));
+    } else {
+        $status = 'TODAS';
     }
+
+    // Búsqueda
+    if ($search !== '') {
+        $ordersQuery->where(function ($query) use ($search) {
+            $query->where('number', 'ILIKE', '%' . $search . '%')
+                ->orWhereHas('product', fn ($productQuery) =>
+                    $productQuery->where('nombre', 'ILIKE', '%' . $search . '%')
+                );
+        });
+    }
+
+    $orders = $ordersQuery
+        ->orderByDesc('supplies_eligible_at')
+        ->paginate(15)
+        ->withQueryString();
+
+    return view('production_supply_guides.index', compact(
+        'orders',
+        'status',
+        'search',
+        'totalOrders',
+        'pendingCount',
+        'draftCount',
+        'confirmedCount'
+    ));
+}
 
     public function createDraft(ProductionOrder $production_order)
     {

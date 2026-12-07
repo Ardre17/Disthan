@@ -9,43 +9,20 @@ use App\Models\ProductionOrderShift;
 use App\Models\ProductionShiftWorker;
 use App\Models\ProductionShiftPause;
 use App\Models\ProductionTimeStandard;
+use App\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ProductionCenterController extends Controller
 {
-    public function index(Request $request)
+    public function index()
     {
-        // Cantidad de registros por página: solo se permiten estas opciones.
-        $perPage = (int) $request->input('per_page', 10);
-
-        if (!in_array($perPage, [10, 15, 25, 50], true)) {
-            $perPage = 10;
-        }
-
-        // Los indicadores se calculan sobre todas las órdenes, no solo la página visible.
-        $openOrders = ProductionOrder::where('status', 'EN_PRODUCCION')->count();
-        $finishedOrders = ProductionOrder::where('status', 'FINALIZADA')->count();
-        $unitsProduced = ProductionOrder::where('status', 'FINALIZADA')->sum('produced_quantity');
-
-        $orders = ProductionOrder::with([
-            'product',
-            'rawMaterial',
-            'shifts.workers',
-            'shifts.pauses',
-        ])
+        $orders = ProductionOrder::with(['product', 'rawMaterial', 'shifts.workers', 'shifts.pauses'])
             ->latest()
-            ->paginate($perPage)
-            ->withQueryString();
+            ->get();
 
-        return view('production_center.index', compact(
-            'orders',
-            'openOrders',
-            'finishedOrders',
-            'unitsProduced',
-            'perPage'
-        ));
+        return view('production_center.index', compact('orders'));
     }
 
     public function create()
@@ -346,35 +323,52 @@ class ProductionCenterController extends Controller
                 throw ValidationException::withMessages(['order' => 'No se encontró el producto o la materia prima de esta orden.']);
             }
 
-            // consumed_quantity representa el consumo previsto para completar
-            // toda la cantidad planificada. Ajustamos el descuento a lo realmente fabricado.
             $plannedQuantity = (float) $order->target_quantity;
+            $plannedMaterialConsumption = (float) $order->consumed_quantity;
+
             if ($plannedQuantity <= 0) {
-                throw ValidationException::withMessages(['inventory' => 'La cantidad planificada de la orden no es válida.']);
-            }
-
-            $actualMaterialConsumption = ((float) $order->consumed_quantity / $plannedQuantity) * $actualProduced;
-            $actualMaterialConsumption = round($actualMaterialConsumption, 2);
-
-            if ((float) $material->stock < $actualMaterialConsumption) {
                 throw ValidationException::withMessages([
-                    'inventory' => 'No hay suficiente materia prima. Se necesitan ' . number_format($actualMaterialConsumption, 2) . ' unidades para la producción real registrada.',
+                    'inventory' => 'La cantidad planificada de la orden no es válida.',
                 ]);
             }
 
-            // Descuenta solo la materia prima proporcional a las unidades realmente fabricadas.
-            $material->stock = (float) $material->stock - $actualMaterialConsumption;
-            if ($material->stock <= 0) {
-                $material->status = 'AGOTADO';
-            } elseif ($material->stock <= $material->minimum_stock) {
-                $material->status = 'STOCK_BAJO';
-            } else {
-                $material->status = 'DISPONIBLE';
-            }
-            $material->save();
+            // consumed_quantity es el consumo previsto para fabricar toda la OP.
+            // Se descuenta únicamente la proporción correspondiente a lo fabricado.
+            $actualMaterialConsumption = round(
+                ($plannedMaterialConsumption / $plannedQuantity) * $actualProduced,
+                2
+            );
 
-            $product->stock = (float) $product->stock + $actualProduced;
-            $product->save();
+            if ((float) $material->stock < $actualMaterialConsumption) {
+                throw ValidationException::withMessages([
+                    'inventory' => 'No hay suficiente materia prima. Se necesitan '
+                        . number_format($actualMaterialConsumption, 2)
+                        . ' unidades para la producción real registrada.',
+                ]);
+            }
+
+            // Actualiza existencias y registra ambos movimientos en el Kardex.
+            InventoryService::salidaMateriaPrima(
+                $material,
+                $actualMaterialConsumption,
+                $order->number,
+                'CENTRO_PRODUCCION',
+                auth()->id(),
+                'Consumo real proporcional. Fabricado: '
+                    . number_format($actualProduced, 2)
+                    . ' de '
+                    . number_format($plannedQuantity, 2)
+            );
+
+            InventoryService::entradaProducto(
+                $product,
+                $actualProduced,
+                $order->number,
+                'CENTRO_PRODUCCION',
+                null,
+                auth()->id(),
+                'Ingreso por producción real de la OP ' . $order->number
+            );
 
             $order->produced_quantity = $actualProduced;
             $order->actual_duration_seconds = (int) $order->shifts()
@@ -382,15 +376,11 @@ class ProductionCenterController extends Controller
             $order->status = 'FINALIZADA';
             $order->finished_at = now();
             $order->fecha_produccion = now();
-
-            // Elegible para guía de suministros únicamente desde esta implementación.
-            // Las OP históricas mantienen supplies_eligible_at = NULL.
-            $order->supplies_eligible_at = now();
             $order->save();
         });
 
         return redirect()->route('production-center.show', $production_order)
-            ->with('success', 'Orden finalizada. Se descontó materia prima proporcional a la cantidad realmente fabricada y se actualizó el inventario de producto terminado.');
+            ->with('success', 'Orden finalizada. El inventario se actualizó con la cantidad realmente fabricada.');
     }
 
     public function standards()
