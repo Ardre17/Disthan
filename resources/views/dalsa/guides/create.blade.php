@@ -14,7 +14,7 @@
             <div class="dg-muted">Registra varios productos y clasificaciones en un solo documento.</div>
         </div>
         <div class="dg-brand">
-            <img src="{{ asset('images/valle-fertil-logo.png') }}" alt="Valle Fértil" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+            <img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
             <b style="display:none">VALLE FÉRTIL</b>
         </div>
     </header>
