@@ -15,8 +15,6 @@
 }
 *{box-sizing:border-box;}
 .page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);min-height:100vh;font-size:13px;}
-.erp-bar{background:#1e3a5f;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 1.25rem;margin:-20px -20px 0;}
-.erp-bar-left{display:flex;align-items:center;gap:10px;}
 .erp-sep{width:1px;height:18px;background:#334155;}
 .erp-module{color:#7eb8f7;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;}
 .body{padding:1.1rem;}
@@ -35,8 +33,8 @@
 .kpi-sub{font-size:10px;color:#94a3b8;margin-top:1px;}
 
 /* Layout */
-.main-layout{display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start;}
-@media(max-width:960px){.main-layout{grid-template-columns:1fr;}}
+.main-layout{display:block;width:100%;}
+
 
 /* Alerts */
 .alert-ok{background:var(--erp-ok-bg);color:var(--erp-ok);border:1px solid #b7dfca;border-radius:4px;padding:9px 14px;font-size:12px;font-weight:500;margin-bottom:.85rem;display:flex;align-items:center;gap:8px;}
@@ -95,17 +93,33 @@
 .info-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:12px;color:var(--erp-ink-muted);}
 .info-row:last-child{border-bottom:none;}
 .info-val{font-weight:600;color:var(--erp-ink);}
+
+/* Barra superior de acciones */
+.entry-toolbar{display:flex;justify-content:flex-end;align-items:center;margin:0 0 12px;}
+.btn-new-entry{display:inline-flex;align-items:center;gap:8px;background:var(--erp-ok);color:#fff;border:0;border-radius:7px;padding:10px 16px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 3px 9px rgba(28,124,77,.16);}
+.btn-new-entry:hover{background:#17683f;}
+/* Ventana emergente de registro */
+.entry-modal{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.58);backdrop-filter:blur(3px);}
+.entry-modal.is-open{display:flex;}
+.entry-modal-dialog{width:min(680px,100%);max-height:92vh;overflow:auto;background:#fff;border:1px solid var(--erp-border);border-radius:14px;box-shadow:0 24px 70px rgba(15,23,42,.28);}
+.entry-modal-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;border-bottom:1px solid var(--erp-border);background:#f8fafc;}
+.entry-modal-heading{display:flex;align-items:center;gap:12px;}
+.entry-modal-logo{width:48px;height:48px;object-fit:contain;background:#fff;border:1px solid #e8edf2;border-radius:10px;padding:5px;}
+.entry-modal-title{font-size:16px;font-weight:800;color:var(--erp-ink);}
+.entry-modal-subtitle{font-size:11px;color:var(--erp-ink-muted);margin-top:3px;}
+.entry-modal-close{width:34px;height:34px;border:1px solid var(--erp-border);border-radius:8px;background:#fff;color:#64748b;font-size:20px;cursor:pointer;}
+.entry-modal-body{padding:20px;}
+.entry-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;}
+.entry-form-field{min-width:0;}
+.entry-form-field.full{grid-column:1/-1;}
+.entry-form-field .finput,.entry-form-field .fselect,.entry-form-field .ftarea{width:100%;margin-top:5px;}
+.entry-modal-footer{display:flex;justify-content:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--erp-border);background:#f8fafc;}
+.entry-table-card{width:100%;}
+@media(max-width:600px){.body{padding:.8rem;}.entry-modal{padding:8px;}.entry-modal-dialog{max-height:96vh;}.entry-form-grid{grid-template-columns:1fr;}.entry-form-field.full{grid-column:auto;}.entry-modal-header,.entry-modal-body{padding:14px;}}
+
 </style>
 
 <div class="page">
-
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-sep"></div>
-        <div class="erp-module">Tienda · Entradas</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Inventario › Entradas de Productos</span>
-</div>
 
 <div class="body">
 
@@ -128,6 +142,7 @@
         <div class="page-title">Entradas de productos al stock</div>
         <div class="page-sub">Registra productos listos para distribución · El stock se actualiza automáticamente</div>
     </div>
+    <img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil" style="width:132px;max-height:54px;object-fit:contain;">
 </div>
 
 {{-- KPIs --}}
@@ -161,21 +176,24 @@
 {{-- Layout --}}
 <div class="main-layout">
 
-    {{-- ── IZQUIERDA: historial ── --}}
-    <div>
+    <div class="entry-toolbar">
+        <button type="button" class="btn-new-entry" onclick="abrirModalEntrada()">＋ Registrar nueva entrada</button>
+    </div>
 
-        {{-- Filtros --}}
+    {{-- Filtros --}}
         <form method="GET" action="{{ route('product-entries.index') }}">
         <div class="filter-bar">
             <div class="fgroup">
                 <span class="flabel">Producto</span>
                 <select name="product_id" class="fselect" style="min-width:200px;">
                     <option value="">Todos los productos</option>
-                    @foreach($products as $p)
+                    @forelse($products as $p)
                         <option value="{{ $p->id }}" {{ request('product_id') == $p->id ? 'selected' : '' }}>
                             {{ $p->nombre }} @if($p->sku)({{ $p->sku }})@endif
                         </option>
-                    @endforeach
+                    @empty
+                        <option value="" disabled>No hay productos Enlatados activos</option>
+                    @endforelse
                 </select>
             </div>
             <div class="fgroup">
@@ -301,110 +319,74 @@
             @endif
         </div>
 
-    </div>{{-- /.left --}}
+    </div>{{-- historial --}}
 
-    {{-- ── DERECHA: formulario ── --}}
-    <div>
-        <div class="erp-card">
+    {{-- Formulario en ventana emergente --}}
+    <div class="entry-modal {{ $errors->any() ? 'is-open' : '' }}" id="entryModal" aria-hidden="{{ $errors->any() ? 'false' : 'true' }}">
+      <div class="entry-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="entryModalTitle">
+        <div class="entry-modal-header">
+          <div class="entry-modal-heading">
+            <img class="entry-modal-logo" src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil">
+            <div><div class="entry-modal-title" id="entryModalTitle">Registrar nueva entrada</div><div class="entry-modal-subtitle">Ingreso de productos terminados al inventario</div></div>
+          </div>
+          <button type="button" class="entry-modal-close" onclick="cerrarModalEntrada()" aria-label="Cerrar">×</button>
+        </div>
+        <div class="entry-modal-body">
+          <div class="erp-card" style="border:0;margin:0;box-shadow:none;">
             <div class="erp-card-hdr" style="background:#e8f5ee;border-color:#b7dfca;">
                 <div class="erp-card-title" style="color:var(--erp-ok);">📥 Registrar nueva entrada</div>
             </div>
             <div class="erp-card-body">
                 <form method="POST" action="{{ route('product-entries.store') }}" id="entryForm">
                     @csrf
-
-                    {{-- Producto --}}
-                    <div style="margin-bottom:10px;">
+                    <div class="entry-form-grid">
+                      <div class="entry-form-field full">
                         <label class="flabel">Producto <span style="color:var(--erp-danger);">*</span></label>
-                        <select name="product_id" class="fselect" style="width:100%;margin-top:3px;"
-                            required onchange="actualizarStockPreview(this)">
-                            <option value="">Seleccione un producto...</option>
-                            @foreach($products as $p)
-                            <option value="{{ $p->id }}"
-                                data-stock="{{ $p->stock }}"
-                                data-nombre="{{ $p->nombre }}"
-                                data-sku="{{ $p->sku }}"
-                                data-lote="{{ $p->lote }}"
-                                data-vence="{{ $p->fecha_vencimiento }}">
-                                {{ $p->nombre }}
-                                @if($p->sku)({{ $p->sku }})@endif
-                                · Stock: {{ $p->stock }}
+                        <select name="product_id" id="entryProductSelect" class="fselect" required onchange="actualizarStockPreview(this)">
+                          <option value="">Seleccione un producto enlatado...</option>
+                          @forelse($products as $p)
+                            <option value="{{ $p->id }}" data-stock="{{ $p->stock }}" data-nombre="{{ $p->nombre }}" data-sku="{{ $p->sku }}" data-lote="{{ $p->lote }}" data-vence="{{ $p->fecha_vencimiento }}" {{ old('product_id') == $p->id ? 'selected' : '' }}>
+                              {{ $p->nombre }} @if($p->sku)({{ $p->sku }})@endif · Stock: {{ $p->stock }}
                             </option>
-                            @endforeach
+                          @empty
+                            <option value="" disabled>No hay productos activos de la categoría Enlatados</option>
+                          @endforelse
                         </select>
-
-                        {{-- Preview stock actual --}}
-                        <div class="stock-preview" id="stockPreview" style="display:none;">
-                            <span style="color:var(--erp-ink-muted);">Stock actual</span>
-                            <span class="stock-preview-val" id="stockActual" style="color:var(--erp-ok);">—</span>
-                        </div>
-                    </div>
-
-                    {{-- Cantidad --}}
-                    <div style="margin-bottom:10px;">
+                        <div class="field-hint" style="font-size:10px;color:var(--erp-ink-muted);margin-top:5px;">Solo se permite el ingreso directo de productos de la categoría Enlatados.</div>
+                        <div class="stock-preview" id="stockPreview" style="display:none;"><span style="color:var(--erp-ink-muted);">Stock actual</span><span class="stock-preview-val" id="stockActual" style="color:var(--erp-ok);">—</span></div>
+                      </div>
+                      <div class="entry-form-field">
                         <label class="flabel">Cantidad a ingresar <span style="color:var(--erp-danger);">*</span></label>
-                        <input type="number" step="0.01" name="quantity" id="cantidadInput"
-                            class="finput-qty" placeholder="0" required min="0.01"
-                            value="{{ old('quantity') }}"
-                            oninput="calcularNuevoStock()">
-                        {{-- Nuevo stock calculado --}}
-                        <div class="stock-preview" id="nuevoStockPreview" style="display:none;">
-                            <span style="color:var(--erp-ink-muted);">Nuevo stock</span>
-                            <span class="stock-preview-val" id="nuevoStock" style="color:var(--erp-accent);">—</span>
-                        </div>
-                    </div>
-
-                    {{-- Proveedor --}}
-                    <div style="margin-bottom:10px;">
+                        <input type="number" step="0.01" name="quantity" id="cantidadInput" class="finput-qty" placeholder="0" required min="0.01" value="{{ old('quantity') }}" oninput="calcularNuevoStock()">
+                        <div class="stock-preview" id="nuevoStockPreview" style="display:none;"><span style="color:var(--erp-ink-muted);">Nuevo stock</span><span class="stock-preview-val" id="nuevoStock" style="color:var(--erp-accent);">—</span></div>
+                      </div>
+                      <div class="entry-form-field">
                         <label class="flabel">Proveedor</label>
-                        <input type="text" name="supplier" class="finput" style="margin-top:3px;"
-                            value="{{ old('supplier') }}" placeholder="Nombre del proveedor...">
+                        <input type="text" name="supplier" class="finput" value="{{ old('supplier') }}" placeholder="Nombre del proveedor...">
+                      </div>
+                      <div class="entry-form-field">
+                        <label class="flabel">Lote</label>
+                        <input type="text" name="lote" class="finput" id="loteInput" style="font-family:var(--font-mono);" value="{{ old('lote') }}" placeholder="Ej: LOT-001">
+                      </div>
+                      <div class="entry-form-field">
+                        <label class="flabel">Fecha de vencimiento</label>
+                        <input type="date" name="fecha_vencimiento" class="finput" id="venceInput" value="{{ old('fecha_vencimiento') }}">
+                      </div>
+                      <div class="entry-form-field full">
+                        <label class="flabel">Documento</label>
+                        <input type="text" name="observation" class="finput" value="{{ old('observation') }}" placeholder="Número de guía de remisión o documento de ingreso...">
+                      </div>
                     </div>
-
-                    {{-- Lote y Vencimiento --}}
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-                        <div>
-                            <label class="flabel">Lote</label>
-                            <input type="text" name="lote" class="finput" id="loteInput"
-                                style="margin-top:3px;font-family:var(--font-mono);"
-                                value="{{ old('lote') }}" placeholder="Ej: LOT-001">
-                        </div>
-                        <div>
-                            <label class="flabel">Fecha vencimiento</label>
-                            <input type="date" name="fecha_vencimiento" class="finput" id="venceInput"
-                                style="margin-top:3px;" value="{{ old('fecha_vencimiento') }}">
-                        </div>
+                    <div class="entry-modal-footer" style="margin:18px -20px -20px;">
+                      <button type="button" class="btn btn-ghost" onclick="cerrarModalEntrada()">Cancelar</button>
+                      <button type="submit" class="btn btn-ok">📥 Registrar entrada al stock</button>
                     </div>
-
-                    {{-- Observación --}}
-                    <div style="margin-bottom:14px;">
-                        <label class="flabel">Observación</label>
-                        <textarea name="observation" class="ftarea" style="margin-top:3px;"
-                            placeholder="Guía de remisión, notas de recepción...">{{ old('observation') }}</textarea>
-                    </div>
-
-                    <button type="submit" class="btn btn-ok" style="width:100%;justify-content:center;font-size:13px;padding:10px;">
-                        📥 Registrar entrada al stock
-                    </button>
                 </form>
             </div>
+          </div>
         </div>
-
-        {{-- Info del producto seleccionado --}}
-        <div class="erp-card" id="productInfoCard" style="display:none;">
-            <div class="erp-card-hdr">
-                <div class="erp-card-title">📦 Producto seleccionado</div>
-            </div>
-            <div class="erp-card-body">
-                <div class="info-row"><span>Nombre</span><span class="info-val" id="infoNombre">—</span></div>
-                <div class="info-row"><span>SKU</span><span class="info-val" style="font-family:var(--font-mono);" id="infoSku">—</span></div>
-                <div class="info-row"><span>Lote actual</span><span class="info-val" style="font-family:var(--font-mono);" id="infoLote">—</span></div>
-                <div class="info-row"><span>Vencimiento actual</span><span class="info-val" id="infoVence">—</span></div>
-                <div class="info-row"><span>Stock actual</span><span class="info-val" style="color:var(--erp-ok);" id="infoStock">—</span></div>
-            </div>
-        </div>
-
-    </div>{{-- /.right --}}
+      </div>
+    </div>
 
 </div>{{-- /.main-layout --}}
 </div>{{-- /.body --}}
@@ -418,7 +400,7 @@ function actualizarStockPreview(select) {
     if (!select.value) {
         document.getElementById('stockPreview').style.display = 'none';
         document.getElementById('nuevoStockPreview').style.display = 'none';
-        document.getElementById('productInfoCard').style.display = 'none';
+        
         stockActualVal = 0;
         return;
     }
@@ -428,14 +410,6 @@ function actualizarStockPreview(select) {
     // Stock preview
     document.getElementById('stockActual').textContent = stockActualVal.toLocaleString() + ' u.';
     document.getElementById('stockPreview').style.display = 'flex';
-
-    // Info card
-    document.getElementById('infoNombre').textContent = opt.dataset.nombre || '—';
-    document.getElementById('infoSku').textContent    = opt.dataset.sku    || '—';
-    document.getElementById('infoLote').textContent   = opt.dataset.lote   || '—';
-    document.getElementById('infoVence').textContent  = opt.dataset.vence  || '—';
-    document.getElementById('infoStock').textContent  = stockActualVal.toLocaleString() + ' u.';
-    document.getElementById('productInfoCard').style.display = 'block';
 
     // Pre-llenar lote y vencimiento si el producto los tiene
     if (opt.dataset.lote  && !document.getElementById('loteInput').value)
@@ -456,6 +430,26 @@ function calcularNuevoStock() {
     document.getElementById('nuevoStock').textContent = nuevo.toLocaleString() + ' u.';
     document.getElementById('nuevoStockPreview').style.display = 'flex';
 }
+
+function abrirModalEntrada(){
+    const modal=document.getElementById('entryModal');
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden','false');
+    document.body.style.overflow='hidden';
+    setTimeout(()=>document.getElementById('entryProductSelect')?.focus(),80);
+}
+function cerrarModalEntrada(){
+    const modal=document.getElementById('entryModal');
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden','true');
+    document.body.style.overflow='';
+}
+document.getElementById('entryModal')?.addEventListener('click',function(e){
+    if(e.target===this) cerrarModalEntrada();
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape') cerrarModalEntrada();});
+
+
 </script>
 
 @endsection
