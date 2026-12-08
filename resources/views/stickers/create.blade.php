@@ -44,12 +44,23 @@
 .lp{flex:1;padding:10px;border-radius:3px;text-align:center;font-size:12px;font-weight:700;cursor:pointer;border:2px solid transparent;transition:.15s;}
 .lp-en{background:#dbeafe;color:#1d4ed8;}
 .lp-pt{background:#dcfce7;color:#15803d;}
+
+/* DISTAN modern UI overrides */
+.page{background:#f3f6fb;color:#17243a;font-size:13px;}
+.erp-bar{background:#17365d;height:44px;border-radius:0 0 12px 12px;margin-bottom:0;padding:0 26px;box-shadow:0 3px 12px rgba(15,35,65,.12)}
+.erp-logo{color:#fff;font-size:13px;font-weight:850}.erp-module{color:#b9d5fa;font-weight:800;letter-spacing:.07em}.body{max-width:1440px;margin:0 auto;padding:26px 24px 38px}
+.page-hdr{margin-bottom:20px}.page-title{font-size:24px;font-weight:850;letter-spacing:-.03em;color:#17243a}.page-title:before{width:5px;height:29px;border-radius:5px;background:#2563eb}.page-sub{font-size:12px;color:#718096;margin:6px 0 0 14px}
+.grid-main{grid-template-columns:minmax(0,1fr) 290px;gap:18px}.sec-card,.side-card{border:1px solid #dce5f0;border-radius:14px;overflow:hidden;margin-bottom:16px;box-shadow:0 3px 12px rgba(22,42,70,.04)}
+.sec-hdr,.side-hdr{background:#fbfcfe;border-bottom:1px solid #e7edf5;padding:14px 18px}.sec-hdr-title,.side-hdr{font-size:11px;color:#33445d;letter-spacing:.07em}.sec-hdr-num{width:27px;height:27px;border-radius:9px!important}.sec-body{padding:19px}.field-grid{gap:16px}.field{gap:6px}.flabel{font-size:11px;color:#52647c}.finput,.fselect{min-height:42px;padding:9px 12px;border:1px solid #d5dfeb;border-radius:9px;background:#fff;font-size:12px}.finput:focus,.fselect:focus{border-color:#60a5fa;box-shadow:0 0 0 3px #dbeafe}.side-body{padding:16px}.lp{border-radius:9px;padding:13px 8px}.btn-row{gap:10px;padding-top:16px;margin-top:4px}.btn-save,.btn-cancel{min-height:41px;border-radius:9px;padding:10px 17px;font-weight:800}.btn-save{background:#2563eb}.btn-save:hover{background:#1d4ed8}.btn-cancel{border-radius:9px}.info-item{padding:9px 0;font-size:11px}
+@media(max-width:850px){.grid-main{grid-template-columns:1fr}.body{padding:20px 14px 30px}}
+@media(max-width:600px){.body{padding:17px 12px 26px}.page-title{font-size:21px}.sec-body{padding:15px}.erp-bar{padding:0 14px}.btn-row{flex-wrap:wrap}.btn-row>*{flex:1;justify-content:center}}
+
 </style>
 
 <div class="page">
 <div class="erp-bar">
     <div class="erp-bar-left">
-        <div class="erp-sep"></div>
+        <div class="erp-logo">JOYBER PERÚ</div><div class="erp-sep"></div>
         <div class="erp-module">Nuevo sticker de tapa</div>
     </div>
     <span style="font-size:11px;color:#5a8abf;">Inventario › Stickers › Nuevo</span>

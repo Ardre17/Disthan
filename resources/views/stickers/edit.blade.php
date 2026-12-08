@@ -1,61 +1,33 @@
 @extends('layouts.app')
 @section('content')
-{{-- Misma estructura que create, solo cambian action y valores --}}
-<style>/* igual que create */</style>
-<div class="page">
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-sep"></div>
-        <div class="erp-module">Editar sticker</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Inventario › Stickers › Editar</span>
-</div>
-<div style="padding:1.1rem;background:#eef1f5;min-height:100vh;font-family:'Segoe UI',sans-serif;">
-    <h2 style="font-size:17px;font-weight:700;color:#0f172a;margin-bottom:1rem;">Editar: {{ $sticker->nombre }}</h2>
-    @if($errors->any())
-    <div style="background:#fbe9e8;border:1px solid #f3c7c4;border-radius:4px;padding:9px 14px;margin-bottom:.85rem;font-size:12px;color:#c0312b;">
-        <strong>⚠️ Errores:</strong>
-        <ul style="margin:.4rem 0 0 1rem;">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
-    </div>
-    @endif
-    <form method="POST" action="{{ route('stickers.update', $sticker) }}">
-        @csrf @method('PUT')
-        <div style="background:#fff;border:1px solid #dde2ea;border-radius:4px;padding:1rem;margin-bottom:10px;">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div>
-                    <label style="font-size:10px;font-weight:700;color:#5b6b7d;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:3px;">Nombre *</label>
-                    <input type="text" name="nombre" required
-                           value="{{ old('nombre',$sticker->nombre) }}"
-                           style="width:100%;padding:7px 9px;border:1px solid #dde2ea;border-radius:3px;font-size:12px;outline:none;">
-                </div>
-                <div>
-                    <label style="font-size:10px;font-weight:700;color:#5b6b7d;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:3px;">Idioma *</label>
-                    <select name="idioma" required style="width:100%;padding:7px 9px;border:1px solid #dde2ea;border-radius:3px;font-size:12px;outline:none;">
-                        <option value="EN" @selected(old('idioma',$sticker->idioma)==='EN')>🇺🇸 Inglés</option>
-                        <option value="PT" @selected(old('idioma',$sticker->idioma)==='PT')>🇧🇷 Portugués</option>
-                    </select>
-                </div>
-                <div>
-                    <label style="font-size:10px;font-weight:700;color:#5b6b7d;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:3px;">Stock mínimo *</label>
-                    <input type="number" name="stock_minimo" required min="0" step="0.01"
-                           value="{{ old('stock_minimo',$sticker->stock_minimo) }}"
-                           style="width:100%;padding:7px 9px;border:1px solid #dde2ea;border-radius:3px;font-size:14px;font-weight:700;text-align:center;color:#b9690e;background:#fdf1e2;outline:none;">
-                </div>
-                <div style="display:flex;align-items:flex-end;">
-                    <div style="background:#f4f6f9;border-radius:3px;padding:8px;text-align:center;width:100%;">
-                        <div style="font-size:10px;color:#5b6b7d;text-transform:uppercase;margin-bottom:3px;">Stock actual</div>
-                        <div style="font-size:20px;font-weight:800;font-family:'Consolas',monospace;color:#1c7c4d;">{{ number_format($sticker->stock_actual,0) }}</div>
-                        <div style="font-size:10px;color:#94a3b8;">usar kardex para modificar</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div style="display:flex;gap:8px;">
-            <button type="submit" style="padding:8px 20px;background:#0b5ed7;color:#fff;border:none;border-radius:3px;font-size:12px;font-weight:600;cursor:pointer;">💾 Guardar cambios</button>
-            <a href="{{ route('stickers.index') }}" style="padding:8px 16px;background:#fff;color:#5b6b7d;border:1px solid #dde2ea;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;">✕ Cancelar</a>
-            <a href="{{ route('stickers.show', $sticker) }}" style="padding:8px 14px;background:#e8f5ee;color:#1c7c4d;border:1px solid #b7dfca;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;">📋 Ver kardex</a>
-        </div>
-    </form>
-</div>
+<style>
+.stk-page{--s-ink:#17243a;--s-muted:#64748b;--s-line:#dce5f0;--s-blue:#2563eb;min-height:calc(100vh - 60px);margin:-20px -20px 0;padding:0 24px 36px;background:#f3f6fb;color:var(--s-ink);font-family:'Segoe UI',Arial,sans-serif;font-size:13px}
+.stk-bar{height:44px;margin:0 -24px 25px;padding:0 26px;background:#17365d;display:flex;align-items:center;justify-content:space-between;color:#fff}.stk-brand{font-weight:850;font-size:13px}.stk-module{margin-left:15px;padding-left:15px;border-left:1px solid #456184;color:#b9d5fa;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}.stk-crumb{font-size:11px;color:#c5d5e9}
+.stk-wrap{max-width:1200px;margin:0 auto}.stk-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:20px}.stk-title{margin:0;font-size:25px;font-weight:850;letter-spacing:-.03em}.stk-sub{margin:6px 0 0;color:#718096;font-size:12px}.stk-actions{display:flex;gap:9px;flex-wrap:wrap}.stk-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 15px;border:1px solid var(--s-line);border-radius:9px;background:#fff;color:#40516a;text-decoration:none;font-size:12px;font-weight:800;cursor:pointer}.stk-btn-primary{background:#2563eb;border-color:#2563eb;color:#fff}.stk-btn-green{background:#e8f7ef;border-color:#bfe5ce;color:#147a45}
+.stk-alert{padding:12px 15px;margin-bottom:15px;border:1px solid #f2c5c5;border-radius:11px;background:#fff5f5;color:#a52b2b;font-size:12px}.stk-card{margin-bottom:17px;overflow:hidden;border:1px solid var(--s-line);border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(22,42,70,.04)}.stk-card-head{display:flex;align-items:center;gap:10px;padding:15px 19px;border-bottom:1px solid #e7edf5;background:#fbfcfe}.stk-icon{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:#eaf2ff;color:#2563eb;font-weight:900}.stk-card-title{margin:0;font-size:13px;font-weight:850;color:#1d2b43}.stk-card-desc{margin:3px 0 0;color:#8491a3;font-size:11px}.stk-card-body{padding:20px}.stk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}.stk-field{min-width:0}.stk-field label{display:block;margin-bottom:7px;color:#52647c;font-size:11px;font-weight:800}.stk-control{width:100%;height:44px;padding:10px 12px;border:1px solid #d5dfeb;border-radius:9px;background:#fff;color:#17243a;font:12px 'Segoe UI',Arial,sans-serif;outline:0}.stk-control:focus{border-color:#60a5fa;box-shadow:0 0 0 3px #dbeafe}.stk-hint{display:block;margin-top:6px;color:#8995a5;font-size:10px}.stk-stock{height:100%;min-height:75px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:12px;border:1px solid #dce8fa;border-radius:11px;background:linear-gradient(145deg,#f0f6ff,#e7f0ff);text-align:center}.stk-stock-label{color:#52647c;font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase}.stk-stock-value{margin:3px 0;color:#16834d;font-size:27px;font-weight:900;font-variant-numeric:tabular-nums}.stk-stock-hint{color:#718096;font-size:10px}.stk-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 20px;border-top:1px solid #e7edf5;background:#fbfcfe}.stk-foot-note{color:#718096;font-size:11px}.stk-foot-actions{display:flex;gap:9px;flex-wrap:wrap}
+@media(max-width:700px){.stk-page{margin:-20px -12px 0;padding:0 12px 25px}.stk-bar{margin:0 -12px 18px;padding:0 14px}.stk-crumb{display:none}.stk-head{flex-direction:column}.stk-title{font-size:21px}.stk-actions{width:100%}.stk-actions .stk-btn{flex:1}.stk-card-body{padding:15px}.stk-grid{grid-template-columns:1fr;gap:15px}.stk-foot{align-items:stretch;flex-direction:column}.stk-foot-actions{display:grid;grid-template-columns:1fr 1fr}.stk-foot-actions .stk-btn{width:100%}}
+</style>
+<div class="stk-page">
+ <div class="stk-bar"><div><span class="stk-brand">JOYBER PERÚ</span><span class="stk-module">Inventario · Stickers</span></div><span class="stk-crumb">Inventario › Stickers › Editar</span></div>
+ <div class="stk-wrap">
+  @if($errors->any())<div class="stk-alert"><strong>Revisa la información:</strong><ul style="margin:7px 0 0;padding-left:19px">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
+  <header class="stk-head"><div><h1 class="stk-title">Editar sticker</h1><p class="stk-sub">Actualiza la identificación y los parámetros de inventario de <strong>{{ $sticker->nombre }}</strong>.</p></div><div class="stk-actions"><a href="{{ route('stickers.show', $sticker) }}" class="stk-btn stk-btn-green">▤ Ver Kardex</a><a href="{{ route('stickers.index') }}" class="stk-btn">← Volver</a></div></header>
+  <form method="POST" action="{{ route('stickers.update', $sticker) }}">
+   @csrf @method('PUT')
+   <section class="stk-card"><div class="stk-card-head"><span class="stk-icon">▤</span><div><h2 class="stk-card-title">Identificación del sticker</h2><p class="stk-card-desc">Datos principales y clasificación por mercado.</p></div></div>
+    <div class="stk-card-body"><div class="stk-grid">
+     <div class="stk-field"><label for="nombre">Nombre <span style="color:#dc2626">*</span></label><input id="nombre" type="text" name="nombre" class="stk-control" value="{{ old('nombre',$sticker->nombre) }}" placeholder="Ej. Sticker Tapa 50 mm" required></div>
+     <div class="stk-field"><label for="idioma">Idioma <span style="color:#dc2626">*</span></label><select id="idioma" name="idioma" class="stk-control" required><option value="EN" @selected(old('idioma',$sticker->idioma)==='EN')>🇺🇸 Inglés</option><option value="PT" @selected(old('idioma',$sticker->idioma)==='PT')>🇧🇷 Portugués</option></select><span class="stk-hint">Selecciona el idioma correspondiente al mercado de destino.</span></div>
+    </div></div>
+   </section>
+   <section class="stk-card"><div class="stk-card-head"><span class="stk-icon">▦</span><div><h2 class="stk-card-title">Parámetros de inventario</h2><p class="stk-card-desc">Define el umbral de alerta y consulta las existencias actuales.</p></div></div>
+    <div class="stk-card-body"><div class="stk-grid">
+     <div class="stk-field"><label for="stock_minimo">Stock mínimo <span style="color:#dc2626">*</span></label><input id="stock_minimo" type="number" name="stock_minimo" class="stk-control" value="{{ old('stock_minimo',$sticker->stock_minimo) }}" min="0" step="0.01" required><span class="stk-hint">Se utilizará para identificar cuándo el inventario requiere reposición.</span></div>
+     <div class="stk-stock"><div class="stk-stock-label">Stock actual</div><div class="stk-stock-value">{{ number_format($sticker->stock_actual,0) }}</div><div class="stk-stock-hint">Las entradas y salidas se gestionan desde el Kardex.</div></div>
+    </div></div>
+    <div class="stk-foot"><div class="stk-foot-note">ⓘ El stock actual no se modifica desde esta pantalla.</div><div class="stk-foot-actions"><a href="{{ route('stickers.index') }}" class="stk-btn">Cancelar</a><button type="submit" class="stk-btn stk-btn-primary">✓ Guardar cambios</button></div></div>
+   </section>
+  </form>
+ </div>
 </div>
 @endsection

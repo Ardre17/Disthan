@@ -54,15 +54,6 @@
 </style>
 
 <div class="le-page">
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-logo">JOYBER PERÚ</div>
-        <div class="erp-sep"></div>
-        <div class="erp-module">{{ isset($label) ? 'Editar etiqueta' : 'Nueva etiqueta' }}</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Inventario › Etiquetas › {{ isset($label) ? 'Editar' : 'Nueva' }}</span>
-</div>
-
 <div class="body">
 <div class="page-hdr">
     <div>

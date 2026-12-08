@@ -103,15 +103,6 @@ body.kx-modal-open{overflow:hidden}
 </style>
 
 <div class="kx-page">
-    <div class="kx-topbar">
-        <div class="kx-brand">
-            <span class="kx-brand-name">JOYBER PERÚ</span>
-            <span class="kx-brand-sep"></span>
-            <span class="kx-module">Kardex — {{ $label->nombre }}</span>
-        </div>
-        <span class="kx-crumb">Inventario › Etiquetas › Kardex</span>
-    </div>
-
     <div class="kx-wrap">
         @if(session('success'))
             <div class="kx-alert kx-alert-success">✓ {{ session('success') }}</div>

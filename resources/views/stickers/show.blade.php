@@ -51,6 +51,13 @@
 .lang-tag{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:700;padding:2px 8px;border-radius:3px;}
 .tag-en{background:#dbeafe;color:#1d4ed8;}
 .tag-pt{background:#dcfce7;color:#15803d;}
+
+/* DISTAN modern sticker Kardex */
+.page{background:#f3f6fb;color:#17243a}.erp-bar{background:#17365d;height:44px;border-radius:0 0 12px 12px;margin-bottom:0;padding:0 26px;box-shadow:0 3px 12px rgba(15,35,65,.12)}.erp-module{color:#b9d5fa;font-weight:800}.body{max-width:1600px;margin:0 auto;padding:25px 24px 36px}.page-hdr{margin-bottom:19px;align-items:center}.page-title{font-size:23px;font-weight:850;letter-spacing:-.03em}.page-title:before{width:5px;height:29px;border-radius:5px;background:#2563eb}.layout{grid-template-columns:minmax(0,1fr) 300px;gap:18px}.card{border:1px solid #dce5f0;border-radius:14px;overflow:hidden;margin-bottom:17px;box-shadow:0 3px 12px rgba(22,42,70,.04)}.card-hdr{background:#fbfcfe;border-bottom:1px solid #e7edf5;padding:14px 18px;font-size:12px;color:#33445d}.card-body{padding:18px}.stock-hero{border-radius:11px;padding:20px}.info-row{padding:10px 4px;border-bottom-color:#edf1f6}.kardex-table{font-size:12px;min-width:730px}.kardex-table th{background:#f1f5fb;padding:11px 12px;border-bottom:1px solid #dce5f0}.kardex-table td{padding:11px 12px;border-bottom:1px solid #edf1f6}.tipo-e,.tipo-s{display:inline-flex;padding:5px 9px;border-radius:7px}.btn-back,.btn-edit-top{min-height:39px;padding:9px 14px;border-radius:9px;font-weight:800}.btn-edit-top{background:#fff8eb;border-color:#f2bd70;color:#a85d00}
+.stk-adjust-desc{margin:0 0 14px;color:#667891;font-size:12px;line-height:1.55}.stk-adjust-btn{width:100%;min-height:42px;border:1px solid #2563eb;border-radius:9px;background:#2563eb;color:#fff;font-size:12px;font-weight:850;cursor:pointer}.stk-adjust-btn:hover{background:#1d4ed8}.stk-stock-panel{padding:18px;border:1px solid #dce8fa;border-radius:12px;background:linear-gradient(145deg,#f0f6ff,#e7f0ff);text-align:center}.stk-stock-panel-label{color:#52647c;font-size:10px;font-weight:850;letter-spacing:.06em}.stk-stock-panel-number{margin:5px 0;color:#bd6908;font-size:34px;font-weight:900}.stk-stock-panel-note{color:#718096;font-size:10px}
+.stk-modal[hidden]{display:none!important}.stk-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(12,27,48,.58);backdrop-filter:blur(3px)}.stk-modal-box{width:min(100%,550px);max-height:90vh;overflow:auto;border:1px solid #dce5f0;border-radius:16px;background:#fff;box-shadow:0 24px 70px rgba(8,24,48,.28)}.stk-modal-head{display:flex;align-items:center;justify-content:space-between;padding:17px 20px;border-bottom:1px solid #e8edf4}.stk-modal-head h3{margin:0;font-size:16px;color:#192943}.stk-modal-close{width:35px;height:35px;border:1px solid #dce4ee;border-radius:9px;background:#fff;font-size:20px;cursor:pointer}.stk-modal-body{padding:20px}.stk-modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:15px 20px;border-top:1px solid #e8edf4;background:#fbfcfe}.stk-modal .field{margin-bottom:14px}.stk-modal .flabel{font-size:11px;margin-bottom:6px}.stk-modal .finput,.stk-modal .fselect{height:43px;padding:9px 12px;border-radius:9px}.stk-modal .tipo-btn{border-radius:9px;padding:11px}.stk-modal .btn-submit{min-height:42px;border-radius:9px;padding:10px 18px}.stk-cancel{min-height:42px;padding:9px 15px;border:1px solid #dce4ee;border-radius:9px;background:#fff;color:#52647c;font-weight:750;cursor:pointer}body.stk-modal-open{overflow:hidden}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}@media(max-width:650px){.body{padding:18px 12px 28px}.erp-bar{padding:0 14px}.page-title{font-size:20px}.card-body{padding:14px}.stk-modal{padding:10px;align-items:flex-end}.stk-modal-box{max-height:94vh;border-radius:16px 16px 10px 10px}.stk-modal-head,.stk-modal-body{padding:16px}.stk-modal-foot{padding:13px 16px}.stk-modal-foot .btn-submit{flex:1}}
+
 </style>
 
 <div class="page">
@@ -132,45 +139,39 @@
 
 <div>
     <div class="card">
-        <div class="card-hdr">Registrar movimiento</div>
+        <div class="card-hdr">Ajuste de inventario</div>
         <div class="card-body">
-            <form method="POST" action="{{ route('stickers.movimiento', $sticker) }}" id="formMov">
-            @csrf
-            <div class="tipo-btns">
-                <button type="button" class="tipo-btn active-e" id="btnEntrada" onclick="setTipo('ENTRADA')">⬆ ENTRADA</button>
-                <button type="button" class="tipo-btn" id="btnSalida" onclick="setTipo('SALIDA')">⬇ SALIDA</button>
-            </div>
-            <input type="hidden" name="tipo" id="inputTipo" value="ENTRADA">
-            <div class="field">
-                <label class="flabel">Cantidad *</label>
-                <input type="number" name="cantidad" class="finput" placeholder="0" min="0.01" step="0.01" required style="font-size:18px;font-weight:700;text-align:center;font-family:var(--font-mono);">
-            </div>
-            <div class="field">
-                <label class="flabel">Motivo *</label>
-                <select name="motivo" class="fselect" required>
-                    <option value="">Seleccionar motivo</option>
-                    @foreach(['Producción','Despacho cliente','Exportación','Merma','Ajuste inventario','Stock inicial','Otro'] as $m)
-                        <option value="{{ $m }}">{{ $m }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="field">
-                <label class="flabel">Referencia</label>
-                <input type="text" name="referencia" class="finput" placeholder="Ej: ORD-2025-045">
-            </div>
-            <button type="submit" class="btn-submit entrada" id="btnSubmit">⬆ Registrar entrada</button>
-            </form>
-            <hr style="border:none;border-top:1px solid #f1f5f9;margin:1rem 0;">
-            <div style="background:#f4f6f9;border-radius:3px;padding:10px;text-align:center;">
-                <div style="font-size:10px;color:var(--erp-ink-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;">Stock actual</div>
-                <div style="font-size:24px;font-weight:800;font-family:var(--font-mono);color:{{ $stkC }};">{{ number_format($sticker->stock_actual,0) }}</div>
-                <div style="font-size:10px;color:#94a3b8;">mín. {{ number_format($sticker->stock_minimo,0) }}</div>
-            </div>
+            <p class="stk-adjust-desc">Registra una entrada o salida manual únicamente cuando necesites corregir o actualizar el stock.</p>
+            <button type="button" class="stk-adjust-btn" id="stkOpenModal">＋ Registrar ajuste</button>
         </div>
+    </div>
+    <div class="card">
+        <div class="card-hdr">Stock actual</div>
+        <div class="card-body"><div class="stk-stock-panel">
+            <div class="stk-stock-panel-label">UNIDADES DISPONIBLES</div>
+            <div class="stk-stock-panel-number">{{ number_format($sticker->stock_actual,0) }}</div>
+            <div class="stk-stock-panel-note">Stock mínimo: {{ number_format($sticker->stock_minimo,0) }}</div>
+        </div></div>
     </div>
 </div>
 </div>
 </div>
+</div>
+</div>
+
+<div class="stk-modal" id="stkMovementModal" role="dialog" aria-modal="true" aria-labelledby="stkModalTitle" @if(!$errors->any()) hidden @endif>
+ <div class="stk-modal-box"><form method="POST" action="{{ route('stickers.movimiento', $sticker) }}" id="formMov">
+ @csrf
+ <div class="stk-modal-head"><div><h3 id="stkModalTitle">Registrar ajuste de inventario</h3><div style="margin-top:4px;color:#78879a;font-size:11px">{{ $sticker->nombre }}</div></div><button type="button" class="stk-modal-close" id="stkCloseModal">×</button></div>
+ <div class="stk-modal-body">
+  <div class="tipo-btns"><button type="button" class="tipo-btn active-e" id="btnEntrada" onclick="setTipo('ENTRADA')">⬆ ENTRADA</button><button type="button" class="tipo-btn" id="btnSalida" onclick="setTipo('SALIDA')">⬇ SALIDA</button></div>
+  <input type="hidden" name="tipo" id="inputTipo" value="{{ old('tipo','ENTRADA') }}">
+  <div class="field"><label class="flabel">Cantidad *</label><input type="number" name="cantidad" class="finput" value="{{ old('cantidad') }}" placeholder="0" min="0.01" step="0.01" required style="font-size:19px;font-weight:800;text-align:center"></div>
+  <div class="field"><label class="flabel">Motivo *</label><select name="motivo" class="fselect" required><option value="">Seleccionar motivo</option>@foreach(['Producción','Despacho cliente','Exportación','Merma','Ajuste inventario','Stock inicial','Otro'] as $m)<option value="{{ $m }}" @selected(old('motivo')===$m)>{{ $m }}</option>@endforeach</select></div>
+  <div class="field" style="margin-bottom:0"><label class="flabel">Referencia</label><input type="text" name="referencia" class="finput" value="{{ old('referencia') }}" placeholder="Ej: ORD-2025-045"></div>
+ </div>
+ <div class="stk-modal-foot"><button type="button" class="stk-cancel" id="stkCancelModal">Cancelar</button><button type="submit" class="btn-submit entrada" id="btnSubmit" style="width:auto">⬆ Registrar entrada</button></div>
+ </form></div>
 </div>
 
 <script>
@@ -187,5 +188,17 @@ function setTipo(tipo) {
         sub.className = 'btn-submit salida'; sub.textContent = '⬇ Registrar salida';
     }
 }
+
+(function(){
+ const modal=document.getElementById('stkMovementModal');
+ const open=document.getElementById('stkOpenModal');
+ const close=document.getElementById('stkCloseModal');
+ const cancel=document.getElementById('stkCancelModal');
+ function show(){modal.hidden=false;document.body.classList.add('stk-modal-open');setTimeout(()=>modal.querySelector('[name="cantidad"]').focus(),40)}
+ function hide(){modal.hidden=true;document.body.classList.remove('stk-modal-open')}
+ open.addEventListener('click',show);close.addEventListener('click',hide);cancel.addEventListener('click',hide);
+ modal.addEventListener('click',e=>{if(e.target===modal)hide()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)hide()});
+ if(!modal.hidden)document.body.classList.add('stk-modal-open');
+})();
 </script>
 @endsection
