@@ -77,73 +77,134 @@
 .empty-state{grid-column:1/-1;background:var(--erp-surface);border:1px dashed var(--erp-border);border-radius:4px;padding:3rem;text-align:center;color:var(--erp-ink-muted);}
 </style>
 
-<div class="page">
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-sep"></div>
-        <div class="erp-module">Almacén Joselito</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Logística › Joselito</span>
-</div>
 
-<div class="body">
+:root{--j-bg:#f3f6fb;--j-card:#fff;--j-line:#dfe7f1;--j-ink:#17243a;--j-muted:#687991;--j-blue:#2563eb;--j-green:#16834d;--j-green-bg:#e9f7ef;--j-amber:#b96b0e;--j-amber-bg:#fff5e6;--j-red:#c93636;--j-shadow:0 4px 16px rgba(26,48,78,.055)}
+.j-page{background:var(--j-bg);color:var(--j-ink);font:13px 'Segoe UI',Arial,sans-serif;min-height:calc(100vh - 55px);padding:24px 22px 34px;margin:-20px -20px 0}
+.j-wrap{max-width:1500px;margin:0 auto}
+.j-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:19px}
+.j-title{font-size:23px;font-weight:850;letter-spacing:-.03em;margin:0;display:flex;align-items:center;gap:10px}
+.j-title:before{content:"";width:5px;height:29px;border-radius:5px;background:var(--j-blue)}
+.j-sub{margin:5px 0 0 15px;color:var(--j-muted);font-size:12px}
+.j-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 15px;min-height:40px;border-radius:9px;border:1px solid var(--j-line);background:#fff;color:#465873;text-decoration:none;font-weight:750;font-size:12px;cursor:pointer}
+.j-btn-primary{background:var(--j-blue);border-color:var(--j-blue);color:#fff}.j-btn-primary:hover{background:#1d4ed8;color:#fff}
+.j-card{background:var(--j-card);border:1px solid var(--j-line);border-radius:14px;box-shadow:var(--j-shadow);overflow:hidden}
+.j-card-h{padding:14px 17px;border-bottom:1px solid #eaf0f6;background:#fbfcfe;font-size:12px;font-weight:850;letter-spacing:.045em;text-transform:uppercase;color:#34445c}
+.j-card-b{padding:16px 18px}
+.j-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.j-kpi{background:#fff;border:1px solid var(--j-line);border-radius:13px;padding:15px;box-shadow:var(--j-shadow);position:relative;overflow:hidden}
+.j-kpi:after{content:"";position:absolute;right:-20px;bottom:-28px;width:90px;height:90px;border-radius:50%;background:var(--kpi-tint,#eff6ff)}
+.j-kpi-label{font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:850;color:var(--j-muted)}
+.j-kpi-value{font-size:27px;font-weight:900;line-height:1.2;margin-top:5px;color:var(--j-ink);font-family:Consolas,monospace}
+.j-kpi-note{font-size:10px;color:#8794a6;margin-top:3px}
+.j-info{display:flex;gap:11px;align-items:flex-start;padding:14px 16px;border:1px solid #cfe0fb;border-radius:12px;background:#eff6ff;color:#244b83;margin-bottom:14px;line-height:1.55}
+.j-info strong{display:block;color:#1d4075;margin-bottom:2px}
+.j-principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-bottom:15px}
+.j-principle{background:#fff;border:1px solid var(--j-line);border-radius:12px;padding:13px 14px;display:flex;gap:10px;align-items:flex-start}
+.j-principle-icon{width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:#eef4ff;display:grid;place-items:center;font-size:17px}
+.j-principle b{display:block;font-size:11px;margin:1px 0 4px}.j-principle span{font-size:10px;color:var(--j-muted);line-height:1.45}
+.j-filter{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:12px;background:#fff;border:1px solid var(--j-line);border-radius:12px;margin-bottom:14px}
+.j-input,.j-select,.j-textarea{border:1px solid #d5dfeb;border-radius:9px;padding:10px 12px;background:#fff;color:var(--j-ink);font:13px 'Segoe UI',Arial,sans-serif;outline:0;width:100%;min-height:41px}
+.j-input:focus,.j-select:focus,.j-textarea:focus{border-color:#79aaf4;box-shadow:0 0 0 3px #dbeafe}
+.j-filter .j-input{flex:1;min-width:190px;width:auto}.j-filter .j-select{width:auto;min-width:180px}
+.j-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-bottom:16px}
+.j-item{background:#fff;border:1px solid var(--j-line);border-radius:13px;overflow:hidden;box-shadow:var(--j-shadow);display:flex;flex-direction:column;transition:.15s}
+.j-item:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(26,48,78,.09)}
+.j-item-top{padding:14px 15px 11px;border-bottom:1px solid #edf1f6;display:flex;justify-content:space-between;gap:9px}
+.j-item-name{font-size:13px;font-weight:850;line-height:1.4}.j-item-provider{font-size:10px;color:var(--j-muted);margin-top:4px}
+.j-item-body{padding:14px 15px;flex:1}.j-item-stock{font:900 30px/1.1 Consolas,monospace;color:var(--j-green)}
+.j-item-stock-sub{font-size:10px;color:var(--j-muted);margin:3px 0 12px}
+.j-tags{display:flex;gap:6px;flex-wrap:wrap}.j-tag{display:inline-flex;padding:5px 8px;border-radius:7px;background:#eff6ff;color:#28559a;border:1px solid #d8e7ff;font-size:10px;font-weight:700}
+.j-tag-muted{background:#f5f7fa;border-color:#e7edf4;color:#61718a}
+.j-item-foot{padding:11px 14px;background:#fbfcfe;border-top:1px solid #edf1f6}
+.j-badge{display:inline-flex;padding:5px 8px;border-radius:7px;font-size:10px;font-weight:850;white-space:nowrap}
+.j-ok{background:var(--j-green-bg);color:var(--j-green)}.j-warn{background:var(--j-amber-bg);color:var(--j-amber)}.j-done{background:#f1f5f9;color:#64748b}
+.j-table-wrap{overflow-x:auto}.j-table{width:100%;border-collapse:collapse;min-width:780px;font-size:12px}
+.j-table th{background:#f8fafc;padding:11px 12px;text-align:left;color:#64748b;font-size:10px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;border-bottom:1px solid var(--j-line)}
+.j-table td{padding:11px 12px;border-bottom:1px solid #edf1f6;vertical-align:middle}.j-table tbody tr:hover{background:#f8fbff}
+.j-empty{text-align:center;padding:35px 14px;color:#8794a6}
+.j-alert{padding:11px 14px;border-radius:10px;margin-bottom:13px;background:#effaf3;border:1px solid #b9e4cb;color:#187347}
+.j-alert-error{background:#fff5f5;border-color:#f2c5c5;color:#a52b2b}
+.j-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.j-form-card{background:#fff;border:1px solid var(--j-line);border-radius:13px;box-shadow:var(--j-shadow);overflow:hidden;margin-bottom:13px}
+.j-section-head{padding:14px 17px;background:#fbfcfe;border-bottom:1px solid #eaf0f6;display:flex;align-items:center;gap:10px}
+.j-num{width:27px;height:27px;border-radius:9px;background:#eaf1ff;color:#2457a6;display:grid;place-items:center;font-weight:900}
+.j-section-title{font-size:12px;font-weight:850;letter-spacing:.04em;text-transform:uppercase}
+.j-fields{padding:17px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.j-field{display:flex;flex-direction:column;gap:6px;min-width:0}.j-label{font-size:11px;font-weight:800;color:#52647c}
+.j-help{font-size:10px;color:#8794a6;line-height:1.45}
+.j-side{padding:15px 16px}.j-side-step{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #edf1f6;font-size:11px;line-height:1.5;color:#52647c}.j-side-step:last-child{border:0}
+.j-step-no{width:22px;height:22px;flex:0 0 22px;border-radius:7px;background:#edf4ff;color:#2457a6;display:grid;place-items:center;font-weight:850}
+.j-actions{display:flex;gap:9px;flex-wrap:wrap;padding:0 17px 17px}
+@media(max-width:900px){.j-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.j-layout{grid-template-columns:1fr}}
+@media(max-width:620px){.j-page{padding:21px 12px 28px;margin:-20px -12px 0}.j-title{font-size:20px}.j-principles{grid-template-columns:1fr}.j-fields{grid-template-columns:1fr}.j-kpis{gap:8px}.j-kpi{padding:12px}.j-kpi-value{font-size:23px}}
+
+
+<div class="j-page"><div class="j-wrap">
+<div class="j-body">
 
 @if(session('success'))
 <div class="alert-ok">✅ {{ session('success') }}</div>
 @endif
 
-<div class="page-hdr">
+<div class="j-head">
     <div>
-        <div class="page-title">Almacén Joselito</div>
-        <div class="page-sub">Mercadería en tránsito de provincia · Solo ítems con stock activo</div>
+        <h1 class="j-title">Almacén Joselito</h1>
+        <p class="j-sub">Control de mercadería temporal · Recepción desde provincias · Valle Fértil</p>
     </div>
-    <a href="{{ route('joselito.create') }}" class="btn-new">
+    <a href="{{ route('joselito.create') }}" class="j-btn j-btn-primary">
         📦 Registrar llegada
     </a>
 </div>
 
+
+<div class="j-principles">
+    <div class="j-principle"><div class="j-principle-icon">🧭</div><div><b>Trazabilidad de origen a destino</b><span>Registra procedencia, proveedor, fecha de llegada y cada movimiento para reconstruir el recorrido de la mercadería.</span></div></div>
+    <div class="j-principle"><div class="j-principle-icon">🔄</div><div><b>Información siempre actualizada</b><span>Registra entradas y salidas cuando ocurren. El saldo del sistema debe reflejar las existencias reales.</span></div></div>
+    <div class="j-principle"><div class="j-principle-icon">📋</div><div><b>Movimientos con sustento</b><span>Indica el motivo y destino de cada salida para evitar diferencias y pérdidas de seguimiento.</span></div></div>
+</div>
+
 {{-- KPIs --}}
-<div class="kpis">
-    <div class="kpi" style="border-left-color:var(--erp-accent);">
-        <div class="kpi-icon">📦</div>
-        <div class="kpi-label">Ítems en almacén</div>
-        <div class="kpi-val">{{ $totalItems }}</div>
-        <div class="kpi-sub">mercadería con stock</div>
+<div class="j-kpis">
+    <div class="j-kpi" style="border-left-color:var(--erp-accent);">
+        <div class="j-kpi-icon">📦</div>
+        <div class="j-kpi-label">Ítems en almacén</div>
+        <div class="j-kpi-value">{{ $totalItems }}</div>
+        <div class="j-kpi-note">mercadería con stock</div>
     </div>
-    <div class="kpi" style="border-left-color:var(--erp-ok);background:var(--erp-ok-bg);">
-        <div class="kpi-icon">📫</div>
-        <div class="kpi-label">Total cajas</div>
-        <div class="kpi-val" style="color:var(--erp-ok);">{{ number_format($totalCajas,0) }}</div>
-        <div class="kpi-sub">cajas disponibles</div>
+    <div class="j-kpi" style="border-left-color:var(--erp-ok);background:var(--erp-ok-bg);">
+        <div class="j-kpi-icon">📫</div>
+        <div class="j-kpi-label">Total cajas</div>
+        <div class="j-kpi-value" style="color:var(--erp-ok);">{{ number_format($totalCajas,0) }}</div>
+        <div class="j-kpi-note">cajas disponibles</div>
     </div>
-    <div class="kpi" style="border-left-color:#f59e0b;">
-        <div class="kpi-icon">⚠️</div>
-        <div class="kpi-label">Stock bajo</div>
-        <div class="kpi-val" style="color:var(--erp-warn);">{{ $poco }}</div>
-        <div class="kpi-sub">≤ 10 cajas</div>
+    <div class="j-kpi" style="border-left-color:#f59e0b;">
+        <div class="j-kpi-icon">⚠️</div>
+        <div class="j-kpi-label">Stock bajo</div>
+        <div class="j-kpi-value" style="color:var(--erp-warn);">{{ $poco }}</div>
+        <div class="j-kpi-note">≤ 10 cajas</div>
     </div>
-    <div class="kpi" style="border-left-color:#7c3aed;">
-        <div class="kpi-icon">🗺️</div>
-        <div class="kpi-label">Provincias activas</div>
-        <div class="kpi-val" style="color:#7c3aed;">{{ $provincias->count() }}</div>
-        <div class="kpi-sub">orígenes distintos</div>
+    <div class="j-kpi" style="border-left-color:#7c3aed;">
+        <div class="j-kpi-icon">🗺️</div>
+        <div class="j-kpi-label">Provincias activas</div>
+        <div class="j-kpi-value" style="color:#7c3aed;">{{ $provincias->count() }}</div>
+        <div class="j-kpi-note">orígenes distintos</div>
     </div>
 </div>
 
 {{-- Info strip --}}
-<div class="info-strip">
+<div class="j-info">
     ℹ️ Solo se muestran ítems con stock mayor a 0.
     Cuando una mercadería es despachada completamente desaparece de esta vista,
     pero su historial sigue disponible en el kardex individual.
 </div>
 
 {{-- Filtros --}}
-<div class="filter-bar">
+<div class="j-filter">
     🔍
-    <input type="text" class="finput" id="filtQ"
+    <input type="text" class="j-input" id="filtQ"
            placeholder="Buscar por nombre, proveedor u origen..."
            oninput="filtrarCards(this.value)">
-    <select class="fselect" id="filtOrigen" onchange="filtrarCards()">
+    <select class="j-select" id="filtOrigen" onchange="filtrarCards()">
         <option value="">Todas las provincias</option>
         @foreach($provincias as $p)
             <option value="{{ strtolower($p) }}">{{ $p }}</option>
@@ -160,7 +221,7 @@
 </div>
 
 {{-- Cards --}}
-<div class="catalog" id="catalogGrid">
+<div class="j-grid" id="catalogGrid">
 @forelse($items as $item)
 @php
     $est   = $item->estado;
@@ -169,35 +230,43 @@
     $sbCls = $est === 'EN_ALMACEN' ? 'sb-ok' : 'sb-warn';
     $sbLbl = $est === 'EN_ALMACEN' ? '✅ En almacén' : '⚠ Pocas cajas';
     $pct   = min(100, round($item->cantidad_actual / max($items->max('cantidad_actual'), 1) * 100));
+    $diasAlmacenado = $item->fecha_llegada
+        ? \Carbon\Carbon::parse($item->fecha_llegada)->startOfDay()->diffInDays(now()->startOfDay())
+        : null;
 @endphp
-<div class="item-card"
+<div class="j-item"
      style="border-top-color:{{ $topC }};"
      data-q="{{ strtolower($item->nombre.' '.$item->proveedor.' '.$item->origen) }}"
      data-origen="{{ strtolower($item->origen) }}">
 
-    <div class="item-hdr">
+    <div class="j-item-top">
         <div>
-            <div class="item-nombre">{{ $item->nombre }}</div>
-            <div class="item-proveedor">{{ $item->proveedor }}</div>
+            <div class="j-item-name">{{ $item->nombre }}</div>
+            <div class="j-item-provider">{{ $item->proveedor }}</div>
         </div>
         <span class="status-badge {{ $sbCls }}">{{ $sbLbl }}</span>
     </div>
 
-    <div class="item-body">
-        <div class="item-stock" style="color:{{ $stkC }};">
+    <div class="j-item-body">
+        <div class="j-item-stock" style="color:{{ $stkC }};">
             {{ number_format($item->cantidad_actual, 0) }}
         </div>
-        <div class="item-stock-sub">cajas en almacén</div>
+        <div class="j-item-stock-sub">cajas en almacén</div>
         <div class="mini-bar">
             <div class="mini-fill" style="width:{{ $pct }}%;background:{{ $topC }};"></div>
         </div>
-        <div class="meta-tags">
-            <span class="meta-tag tag-origen">
+        <div class="j-tags">
+            <span class="j-tag">
                 🗺️ {{ $item->origen }}
             </span>
-            <span class="meta-tag tag-fecha">
+            <span class="j-tag j-tag-muted">
                 📅 {{ \Carbon\Carbon::parse($item->fecha_llegada)->format('d M Y') }}
             </span>
+            @if($diasAlmacenado !== null)
+            <span class="j-tag" style="background:#eef4ff;color:#315b9b;border-color:#d9e6ff;">
+                ⏱️ Tiempo almacenado: <strong>{{ $diasAlmacenado === 0 ? 'Hoy' : $diasAlmacenado.' '.($diasAlmacenado === 1 ? 'día' : 'días') }}</strong>
+            </span>
+            @endif
         </div>
         @if($item->observaciones)
         <div style="font-size:11px;color:#94a3b8;margin-top:6px;font-style:italic;">
@@ -206,7 +275,7 @@
         @endif
     </div>
 
-    <div class="item-footer">
+    <div class="j-item-foot">
         <a href="{{ route('joselito.show', $item) }}" class="btn-sm btn-kardex">
             📋 Kardex / Movimientos
         </a>
@@ -229,24 +298,24 @@
 </div>
 
 {{-- Historial global --}}
-<div class="ht-card">
-    <div class="ht-hdr">
+<div class="j-card">
+    <div class="j-card-h">
         <div style="font-size:13px;font-weight:700;color:var(--erp-ink);">
             📋 Historial de movimientos
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
-            <select class="fselect" onchange="filtrarHist(this.value,'tipo')">
+            <select class="j-select" onchange="filtrarHist(this.value,'tipo')">
                 <option value="">Todos</option>
                 <option value="ENTRADA">⬆ Entradas</option>
                 <option value="SALIDA">⬇ Salidas</option>
             </select>
-            <input class="finput" style="width:180px;"
+            <input class="j-input" style="width:180px;"
                    placeholder="Buscar mercadería..."
                    oninput="filtrarHist(this.value,'nombre')">
         </div>
     </div>
-    <div class="ht" style="overflow-x:auto;">
-        <table>
+    <div class="j-table-wrap">
+        <table class="j-table">
             <thead>
                 <tr>
                     <th>Fecha</th>
@@ -274,7 +343,7 @@
                     {{ $mov->item->proveedor ?? '—' }}
                 </td>
                 <td>
-                    <span class="meta-tag tag-origen" style="font-size:10px;">
+                    <span class="j-tag" style="font-size:10px;">
                         🗺️ {{ $mov->item->origen ?? '—' }}
                     </span>
                 </td>
@@ -307,6 +376,7 @@
     </div>
 </div>
 
+</div>
 </div>
 </div>
 
