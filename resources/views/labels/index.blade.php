@@ -28,6 +28,22 @@ table.sc-table{width:100%;border-collapse:separate;border-spacing:0;min-width:72
 .sc-alert{padding:10px 13px;border-radius:8px;margin-bottom:13px;font-size:13px;background:#e9f8ef;color:#12643e}.sc-errors{background:#fff0f0;color:#a52222}
 @media(max-width:900px){.sc-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-two{grid-template-columns:1fr}}
 @media(max-width:600px){#mainContent{padding:12px!important}.sc-kpis{gap:8px}.sc-kpi{padding:11px;gap:8px}.sc-kpi strong{font-size:21px}.sc-title{font-size:20px}.sc-form-grid,.sc-item-grid{grid-template-columns:1fr 1fr}.sc-modal{padding:10px}.sc-modal-body{padding:14px}.sc-table-wrap{max-height:620px}}
+
+/* Menú de acceso rápido para crear familias de suministros */
+.sc-create-menu{position:relative;display:inline-flex}
+.sc-create-toggle{white-space:nowrap}
+.sc-chevron{font-size:11px;color:#64748b;transition:transform .18s ease}
+.sc-create-menu.open .sc-chevron{transform:rotate(180deg)}
+.sc-create-dropdown{position:absolute;top:calc(100% + 8px);right:0;width:265px;padding:6px;background:#fff;border:1px solid #dbe4f0;border-radius:12px;box-shadow:0 16px 38px rgba(15,23,42,.16);z-index:1200}
+.sc-create-dropdown[hidden]{display:none}
+.sc-create-dropdown a{display:flex;align-items:center;gap:11px;padding:10px;border-radius:9px;text-decoration:none;color:#0f172a;transition:background .15s ease}
+.sc-create-dropdown a:hover{background:#f1f6ff}
+.sc-create-dropdown a+a{margin-top:2px}
+.sc-create-dropdown strong{display:block;font-size:12.5px;font-weight:800}
+.sc-create-dropdown small{display:block;margin-top:2px;color:#64748b;font-size:10.5px}
+.sc-create-icon{width:34px;height:34px;flex:0 0 34px;border-radius:9px;display:grid;place-items:center;font-size:17px;font-weight:800}
+.sc-create-icon.caja{background:#e8f0ff;color:#2563eb}.sc-create-icon.label{background:#e8f8ef;color:#159455}.sc-create-icon.precinto{background:#fff3df;color:#c47a12}.sc-create-icon.sticker{background:#f2eaff;color:#8250c8}
+@media(max-width:600px){.sc-create-dropdown{right:auto;left:0;width:min(265px,calc(100vw - 32px))}}
 </style>
 
 <div class="sc-wrap">
@@ -39,6 +55,21 @@ table.sc-table{width:100%;border-collapse:separate;border-spacing:0;min-width:72
         </div>
         <div class="sc-actions">
             <a class="sc-btn" href="{{ route('supply-suppliers.index') }}">▤ Proveedores</a>
+
+            <div class="sc-create-menu">
+                <button class="sc-btn sc-create-toggle" type="button"
+                        id="scCreateToggle" aria-expanded="false" aria-controls="scCreateDropdown"
+                        onclick="scToggleCreateMenu(event)">
+                    <span aria-hidden="true">＋</span> Crear suministro <span class="sc-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="sc-create-dropdown" id="scCreateDropdown" hidden>
+                    <a href="{{ route('cajas.create') }}"><span class="sc-create-icon caja">▣</span><span><strong>Crear caja</strong><small>Registrar un nuevo tipo de caja</small></span></a>
+                    <a href="{{ route('labels.create') }}"><span class="sc-create-icon label">▤</span><span><strong>Crear label</strong><small>Registrar una nueva etiqueta</small></span></a>
+                    <a href="{{ route('precintos.create') }}"><span class="sc-create-icon precinto">◇</span><span><strong>Crear precinto</strong><small>Registrar un nuevo precinto</small></span></a>
+                    <a href="{{ route('stickers.create') }}"><span class="sc-create-icon sticker">▧</span><span><strong>Crear sticker</strong><small>Registrar un nuevo sticker</small></span></a>
+                </div>
+            </div>
+
             <button class="sc-btn" type="button" onclick="scOpenModal()">＋ Crear guía de ingreso</button>
             <a class="sc-btn primary" href="{{ route('supply-orders.index') }}">↗ Abastecimiento a plantas</a>
         </div>
@@ -199,5 +230,32 @@ function scRemoveItem(button){
 }
 document.querySelectorAll('[data-item] select[name$="[material_id]"]').forEach(s=>scMaterialType(s.closest('[data-item]').querySelector('select[name$="[tipo_material]"]')));
 scTypeChange();
+
+function scToggleCreateMenu(event){
+ event.stopPropagation();
+ const menu=document.querySelector('.sc-create-menu');
+ const dropdown=document.getElementById('scCreateDropdown');
+ const button=document.getElementById('scCreateToggle');
+ const opening=dropdown.hidden;
+ dropdown.hidden=!opening;
+ menu.classList.toggle('open',opening);
+ button.setAttribute('aria-expanded',opening?'true':'false');
+}
+document.addEventListener('click',function(event){
+ const menu=document.querySelector('.sc-create-menu');
+ if(menu&&!menu.contains(event.target)){
+  const dropdown=document.getElementById('scCreateDropdown');
+  const button=document.getElementById('scCreateToggle');
+  dropdown.hidden=true;menu.classList.remove('open');button.setAttribute('aria-expanded','false');
+ }
+});
+document.addEventListener('keydown',function(event){
+ if(event.key==='Escape'){
+  const dropdown=document.getElementById('scCreateDropdown');
+  const menu=document.querySelector('.sc-create-menu');
+  const button=document.getElementById('scCreateToggle');
+  if(dropdown&&!dropdown.hidden){dropdown.hidden=true;menu.classList.remove('open');button.setAttribute('aria-expanded','false');button.focus();}
+ }
+});
 </script>
 @endsection
