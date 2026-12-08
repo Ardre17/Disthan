@@ -1,0 +1,10 @@
+@extends('layouts.app')
+@section('content')
+<div style="background:#f3f6fa;min-height:100vh;padding:22px;font-family:Segoe UI,Arial;color:#172435">
+@if(session('success'))<p style="color:#17633e;background:#e8f5ee;padding:12px;border-radius:8px">{{ session('success') }}</p>@endif
+@if($errors->any())<div style="color:#a52a25;background:#fff0ef;padding:12px">@foreach($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
+<div style="background:#fff;padding:18px;border-radius:13px;margin-bottom:14px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><span>{{ $guide->estado }}</span><h1>{{ $guide->numero }}</h1><p>{{ $guide->tipo }} · {{ $guide->fecha->format('d/m/Y') }}</p></div><div><a href="{{ route('dalsa.guides.index') }}">Volver</a>　<a target="_blank" href="{{ route('dalsa.guides.print',$guide) }}">Imprimir</a>　@if($guide->estado==='BORRADOR')<form style="display:inline" method="POST" action="{{ route('dalsa.guides.confirm',$guide) }}" onsubmit="return confirm('¿Confirmar y aplicar al inventario?')">@csrf<button>Confirmar guía</button></form>@endif</div></div>
+<div style="background:#fff;padding:18px;border-radius:13px;margin-bottom:14px"><p><b>Descripción:</b> {{ $guide->descripcion??'—' }}</p><p><b>Destino:</b> {{ $guide->destino??'—' }}</p><p><b>Observaciones:</b> {{ $guide->observaciones??'—' }}</p></div>
+<div style="background:#fff;padding:18px;border-radius:13px;overflow-x:auto"><h3>Detalle de productos</h3><table width="100%" cellpadding="10"><tr><th align="left">SKU</th><th align="left">Producto</th><th align="left">Tipo</th><th align="right">Cajas</th><th align="right">Saldo</th></tr>@foreach($guide->details as $d)@php($m=$guide->stockMovements->firstWhere('dalsa_guide_detail_id',$d->id))<tr><td>{{ $d->product->sku }}</td><td>{{ $d->product->nombre }}</td><td>{{ str_replace('_',' ',$d->tipo_mercaderia) }}</td><td align="right">{{ number_format($d->cantidad,2) }}</td><td align="right">{{ $m?number_format($m->saldo_post,2):'—' }}</td></tr>@endforeach</table></div>
+</div>
+@endsection
