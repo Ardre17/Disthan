@@ -19,7 +19,8 @@ class ProductEntryController extends Controller
             ->with('category')
             ->where('activo', true)
             ->whereHas('category', function ($query) {
-                $query->where('name', 'ILIKE', '%enlatado%');
+                $query->where('nombre', 'ILIKE', 'Enlatados')
+                      ->where('activo', true);
             });
     }
 
@@ -90,12 +91,12 @@ class ProductEntryController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $categoryName = (string) ($product->category->name ?? '');
+            $categoryName = trim((string) ($product->category->nombre ?? ''));
 
             // Validación de servidor: no se confía en las opciones del navegador.
             if (
                 !$product->activo ||
-                stripos($categoryName, 'enlatado') === false
+                mb_strtolower($categoryName, 'UTF-8') !== 'enlatados'
             ) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'product_id' => 'Solo se permiten entradas directas de productos activos de la categoría Enlatados.',
