@@ -10,11 +10,11 @@
 
 .card{
     background:white;
-    max-width:900px;
+    max-width:1000px;
     margin:auto;
     padding:25px;
-    border-radius:12px;
-    box-shadow:0 3px 15px rgba(0,0,0,.1);
+    border-radius:15px;
+    box-shadow:0 4px 15px rgba(0,0,0,.10);
 }
 
 .row{
@@ -33,22 +33,115 @@ label{
     margin-bottom:5px;
 }
 
-input,select,textarea{
+input,
+select,
+textarea{
     width:100%;
     padding:10px;
-    border:1px solid #ccc;
-    border-radius:6px;
+    border:1px solid #d1d5db;
+    border-radius:8px;
     box-sizing:border-box;
 }
 
-.btn-save{
-    background:#16a34a;
+textarea{
+    min-height:100px;
+}
+
+.image-preview{
+    margin-bottom:20px;
+}
+
+.image-preview img{
+    width:200px;
+    height:200px;
+    object-fit:cover;
+    border-radius:10px;
+    border:1px solid #ddd;
+}
+
+.buttons{
+    display:flex;
+    gap:10px;
+    margin-top:20px;
+}
+
+.btn-back{
+    background:#6b7280;
+    color:white;
+    text-decoration:none;
+    padding:12px 20px;
+    border-radius:8px;
+}
+
+.btn-update{
+    background:#2563eb;
     color:white;
     border:none;
     padding:12px 20px;
-    border-radius:6px;
+    border-radius:8px;
     cursor:pointer;
+    font-weight:bold;
 }
+
+
+.image-panel{margin:22px 0;padding:18px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:13px}
+.image-panel-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:14px}
+.image-panel-head h3{margin:0 0 4px;font-size:15px;color:#0f172a}
+.image-panel-head p{margin:0;color:#64748b;font-size:12px}
+.image-format{font-size:10px;font-weight:700;color:#475569;background:#e2e8f0;padding:5px 8px;border-radius:6px;white-space:nowrap}
+.image-upload-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;align-items:center}
+.image-preview{width:190px;height:190px;border:1px solid #e2e8f0;border-radius:12px;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.image-preview img{width:100%;height:100%;object-fit:contain}
+.image-empty{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#94a3b8}
+.image-empty span{font-size:42px}.image-empty small{font-size:11px}
+.image-upload-actions{min-width:0}
+.image-dropzone{min-height:125px;border:2px dashed #93c5fd;border-radius:11px;background:#eff6ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#1d4ed8;cursor:pointer;text-align:center;padding:14px;transition:.15s}
+.image-dropzone:hover,.image-dropzone.dragover{background:#dbeafe;border-color:#2563eb}
+.image-dropzone strong{font-size:13px}.image-dropzone span:not(.upload-icon){font-size:11px;color:#475569}.image-dropzone small{font-size:10px;color:#64748b}
+.upload-icon{width:28px;height:28px;border-radius:8px;background:#dbeafe;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800}
+.image-file-info{font-size:11px;color:#64748b;margin-top:8px;overflow-wrap:anywhere}
+.remove-image-option{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:11px;color:#b91c1c;font-weight:600}
+.remove-image-option input{width:auto}
+.image-error{margin-top:8px;color:#b91c1c;font-size:12px;font-weight:600}
+@media(max-width:600px){.image-upload-layout{grid-template-columns:1fr}.image-preview{width:100%;max-width:220px;margin:auto}.image-panel-head{flex-direction:column}}
+
+
+/* DISTAN ERP - estilo renovado */
+:root{--erp-navy:#123d72;--erp-blue:#2563eb;--erp-ink:#172b4d;--erp-muted:#64748b;--erp-line:#e2e8f0;--erp-bg:#f3f6fb}
+html,body{background:var(--erp-bg)!important}
+.page{max-width:1220px;margin:0 auto;padding:30px 22px 48px}
+.card{max-width:1080px;padding:0;margin:0 auto;overflow:hidden;border:1px solid #e4eaf2;border-radius:20px;background:#fff;box-shadow:0 12px 36px rgba(15,42,75,.08)}
+.card h2{position:relative;margin:0;padding:26px 30px 24px 76px;color:#fff;font-size:23px;font-weight:800;letter-spacing:-.35px;background:linear-gradient(120deg,#123d72,#1769aa 65%,#2585c7)}
+.card h2:before{content:"▦";position:absolute;left:29px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid #ffffff55;border-radius:10px;background:#ffffff20;font-size:20px}
+.card form{padding:25px 30px 30px}
+.row{column-gap:20px;row-gap:2px}
+.form-group{margin-bottom:17px;min-width:0}
+label{color:#334155;font-size:12px;font-weight:750;letter-spacing:.01em}
+input:not([type=checkbox]):not([type=file]),select,textarea{display:block;width:100%;min-height:43px;padding:10px 12px;color:var(--erp-ink);background:#fff;border:1px solid #cfd9e6;border-radius:9px;font-size:13px;outline:none;transition:border-color .15s,box-shadow .15s}
+input:not([type=checkbox]):not([type=file]):focus,select:focus,textarea:focus{border-color:#5792f5;box-shadow:0 0 0 3px #2563eb18;background:#fcfdff}
+textarea{resize:vertical;min-height:105px}
+.image-panel{margin:0 0 25px;padding:20px;border:1px solid #dce7f4;border-radius:15px;background:linear-gradient(145deg,#f8fbff,#f1f6fc)}
+.image-panel-head h3{font-size:16px;color:var(--erp-ink)}
+.image-panel-head p{font-size:12px;color:var(--erp-muted);line-height:1.5}
+.image-format{background:#e5efff;color:#245b91;border:1px solid #d5e5ff}
+.image-upload-layout{grid-template-columns:210px minmax(0,1fr);gap:22px}
+.image-preview{width:210px;height:210px;border:1px solid #dbe4ef;border-radius:13px;box-shadow:0 3px 12px #18324d0b}
+.image-dropzone{min-height:132px;border-color:#8bb7f7;background:#f0f6ff;border-radius:12px}
+.image-dropzone strong{font-size:14px}
+.image-dropzone:hover,.image-dropzone.dragover{background:#e3efff}
+.image-file-info{font-size:11px;line-height:1.5}
+.external-image-field{padding:13px;background:#fff;border:1px solid #e2e8f0;border-radius:11px}
+.remove-image-option{padding:9px 11px;background:#fff7f7;border:1px solid #fee2e2;border-radius:9px;width:max-content;max-width:100%}
+.remove-image-option input{accent-color:#dc2626}
+.buttons{justify-content:flex-end;align-items:center;gap:10px;padding-top:19px;margin-top:24px;border-top:1px solid #edf1f6}
+.btn-back,.btn-update,.btn-save{min-height:43px;display:inline-flex;align-items:center;justify-content:center;padding:11px 19px;border-radius:9px;font-size:13px;font-weight:800;transition:transform .15s,filter .15s,box-shadow .15s}
+.btn-back{background:#eef2f7;color:#334155;border:1px solid #dce3ec}
+.btn-update,.btn-save{background:linear-gradient(120deg,#2563eb,#1d4ed8);box-shadow:0 4px 10px #2563eb26;color:#fff;border:0;cursor:pointer}
+.btn-back:hover,.btn-update:hover,.btn-save:hover{filter:brightness(.98);transform:translateY(-1px)}
+.form-group>div[style*="display:grid"]{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important;padding:15px!important;background:#f8fafc!important;border:1px solid var(--erp-line)!important;border-radius:11px!important}
+.form-group>div[style*="display:grid"] label{display:flex;align-items:center;gap:8px;margin:0;padding:9px 10px;background:#fff;border:1px solid #e5eaf1;border-radius:8px;font-size:11px;line-height:1.35}
+.form-group>div[style*="display:grid"] input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;accent-color:var(--erp-blue)}
+@media(max-width:700px){#product-supply-config{grid-template-columns:1fr!important}.page{padding:12px 10px 28px}.card{border-radius:14px}.card h2{font-size:19px;padding:21px 18px 21px 62px}.card h2:before{left:17px}.card form{padding:17px 15px 20px}.row{grid-template-columns:1fr;gap:0}.image-panel{padding:14px}.image-upload-layout{grid-template-columns:1fr}.image-preview{width:100%;max-width:230px;height:210px;margin:0 auto}.form-group>div[style*="display:grid"]{grid-template-columns:1fr!important}.buttons{flex-direction:column-reverse;align-items:stretch}.btn-back,.btn-update,.btn-save{width:100%}}
 
 </style>
 
@@ -56,7 +149,7 @@ input,select,textarea{
 
 <div class="card">
 
-<h2>📦 Nuevo Producto</h2>
+<h2>Nuevo producto</h2>
 
 <form action="{{ route('products.store') }}"
       method="POST"
@@ -64,16 +157,53 @@ input,select,textarea{
 
 @csrf
 
+<div class="image-panel">
+    <div class="image-panel-head">
+        <div>
+            <h3>Imagen del producto</h3>
+            <p>Sube una fotografía para identificar el producto en el inventario.</p>
+        </div>
+        <span class="image-format">JPG · PNG · WEBP</span>
+    </div>
+
+    <div class="image-upload-layout">
+        <div class="image-preview" id="imagePreviewBox">
+            <img id="imagePreview" src="" alt="Vista previa" style="display:none;">
+            <div id="imagePreviewEmpty" class="image-empty">
+                <span>📦</span><small>Sin imagen seleccionada</small>
+            </div>
+        </div>
+
+        <div class="image-upload-actions">
+            <label for="imagen" class="image-dropzone" id="imageDropzone">
+                <span class="upload-icon">↑</span>
+                <strong>Seleccionar imagen</strong>
+                <span>Haz clic o arrastra un archivo aquí</span>
+                <small>Máximo 5 MB</small>
+            </label>
+            <input type="file" id="imagen" name="imagen" accept="image/jpeg,image/png,image/webp" hidden>
+            <div class="image-file-info" id="imageFileInfo">Todavía no has seleccionado una imagen.</div>
+
+            <div class="external-image-field" style="margin-top:14px;">
+                <label for="imagen_url" style="font-size:12px;color:#334155;font-weight:700;">O utilizar imagen desde una URL externa</label>
+                <input type="url" id="imagen_url" name="imagen_url" value="{{ old('imagen_url') }}" placeholder="https://sitio-web.com/imagen-producto.jpg" autocomplete="url" style="width:100%;margin-top:6px;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;box-sizing:border-box;">
+                <small style="display:block;margin-top:6px;color:#64748b;font-size:11px;">Pega la dirección directa de una imagen JPG, PNG o WEBP. La imagen seguirá alojada en el servidor externo.</small>
+            </div>
+        </div>
+    </div>
+    <div class="image-error" id="imageError" role="alert" style="display:none;"></div>
+</div>
+
 <div class="row">
 
 <div class="form-group">
 <label>SKU</label>
-<input type="text" name="sku">
+<input type="text" name="sku" value="{{ old('sku') }}">
 </div>
 
 <div class="form-group">
 <label>Código de Barras</label>
-<input type="text" name="barcode">
+<input type="text" name="barcode" value="{{ old('barcode') }}">
 </div>
 
 <div class="form-group">
@@ -82,17 +212,17 @@ input,select,textarea{
         type="text"
         class="form-control"
         name="box_barcode"
-        value="{{ old('box_barcode', $product->box_barcode ?? '') }}">
+        value="{{ old('box_barcode') }}">
 </div>
 
 <div class="form-group">
 <label>Nombre</label>
-<input type="text" name="nombre">
+<input type="text" name="nombre" value="{{ old('nombre') }}">
 </div>
 
 <div class="form-group">
 <label>Marca</label>
-<input type="text" name="marca">
+<input type="text" name="marca" value="{{ old('marca') }}">
 </div>
 
 <div class="form-group">
@@ -107,7 +237,7 @@ input,select,textarea{
 
         @foreach($categories as $category)
 
-            <option value="{{ $category->id }}">
+            <option value="{{ $category->id }}" {{ old('category_id') == $category->id ? 'selected' : '' }}>
 
                 {{ $category->nombre }}
 
@@ -121,7 +251,7 @@ input,select,textarea{
 
 <div class="form-group">
 <label>Cantidad por Caja</label>
-<input type="number" name="cantidad_por_caja">
+<input type="number" name="cantidad_por_caja" value="{{ old('cantidad_por_caja') }}">
 </div>
 
 <div style="margin-bottom:15px;">
@@ -131,7 +261,7 @@ input,select,textarea{
     <input
         type="number"
         name="peso"
-        value="{{ old('peso', $product->peso ?? '') }}"
+        value="{{ old('peso') }}"
         placeholder="Ej: 425"
         style="
             width:100%;
@@ -144,37 +274,37 @@ input,select,textarea{
 
 <div class="form-group">
 <label>Lote</label>
-<input type="text" name="lote">
+<input type="text" name="lote" value="{{ old('lote') }}">
 </div>
 
 <div class="form-group">
 <label>Rotación</label>
 <select name="rotacion">
-<option>MUY_ALTA</option>
-<option>ALTA</option>
-<option>MEDIA</option>
-<option>BAJA</option>
+<option value="MUY_ALTA" {{ old('rotacion') == 'MUY_ALTA' ? 'selected' : '' }}>MUY_ALTA</option>
+<option value="ALTA" {{ old('rotacion') == 'ALTA' ? 'selected' : '' }}>ALTA</option>
+<option value="MEDIA" {{ old('rotacion') == 'MEDIA' ? 'selected' : '' }}>MEDIA</option>
+<option value="BAJA" {{ old('rotacion') == 'BAJA' ? 'selected' : '' }}>BAJA</option>
 </select>
 </div>
 
 <div class="form-group">
 <label>Fecha Producción</label>
-<input type="date" name="fecha_produccion">
+<input type="date" name="fecha_produccion" value="{{ old('fecha_produccion') }}">
 </div>
 
 <div class="form-group">
 <label>Fecha Vencimiento</label>
-<input type="date" name="fecha_vencimiento">
+<input type="date" name="fecha_vencimiento" value="{{ old('fecha_vencimiento') }}">
 </div>
 
 <div class="form-group">
 <label>Stock</label>
-<input type="number" step="0.01" name="stock">
+<input type="number" step="0.01" name="stock" value="{{ old('stock') }}">
 </div>
 
 <div class="form-group">
 <label>Stock Mínimo</label>
-<input type="number" step="0.01" name="stock_minimo">
+<input type="number" step="0.01" name="stock_minimo" value="{{ old('stock_minimo') }}">
 </div>
 
 </div>
@@ -207,12 +337,12 @@ input,select,textarea{
     <div class="row">
         <div class="form-group">
             <label for="tiempo_armado_caja_local">Pedido local (segundos por caja)</label>
-            <input type="number" id="tiempo_armado_caja_local" name="tiempo_armado_caja_local" min="1" step="1" value="{{ old('tiempo_armado_caja_local', $product->tiempo_armado_caja_local ?? '') }}" placeholder="Pendiente de medición">
+            <input type="number" id="tiempo_armado_caja_local" name="tiempo_armado_caja_local" min="1" step="1" value="{{ old('tiempo_armado_caja_local') }}" placeholder="Pendiente de medición">
             @error('tiempo_armado_caja_local')<small style="color:#b91c1c">{{ $message }}</small>@enderror
         </div>
         <div class="form-group">
             <label for="tiempo_armado_caja_supermercado">Supermercado (segundos por caja)</label>
-            <input type="number" id="tiempo_armado_caja_supermercado" name="tiempo_armado_caja_supermercado" min="1" step="1" value="{{ old('tiempo_armado_caja_supermercado', $product->tiempo_armado_caja_supermercado ?? '') }}" placeholder="Pendiente de medición">
+            <input type="number" id="tiempo_armado_caja_supermercado" name="tiempo_armado_caja_supermercado" min="1" step="1" value="{{ old('tiempo_armado_caja_supermercado') }}" placeholder="Pendiente de medición">
             @error('tiempo_armado_caja_supermercado')<small style="color:#b91c1c">{{ $message }}</small>@enderror
         </div>
     </div>
@@ -220,7 +350,7 @@ input,select,textarea{
 
 <div class="form-group">
 <label>Descripción</label>
-<textarea name="descripcion"></textarea>
+<textarea name="descripcion">{{ old('descripcion') }}</textarea>
 </div>
 
 <div class="form-group">
@@ -238,23 +368,17 @@ border-radius:8px;
 ">
 
 <label>
-<input type="checkbox"
-       name="advertencias[]"
-       value="AZUCAR">
+<input type="checkbox" name="advertencias[]" value="AZUCAR" {{ in_array('AZUCAR', old('advertencias', [])) ? 'checked' : '' }}>
  Alto en Azúcar
 </label>
 
 <label>
-<input type="checkbox"
-       name="advertencias[]"
-       value="SODIO">
+<input type="checkbox" name="advertencias[]" value="SODIO" {{ in_array('SODIO', old('advertencias', [])) ? 'checked' : '' }}>
  Alto en Sodio
 </label>
 
 <label>
-<input type="checkbox"
-       name="advertencias[]"
-       value="GRASAS">
+<input type="checkbox" name="advertencias[]" value="GRASAS" {{ in_array('GRASAS', old('advertencias', [])) ? 'checked' : '' }}>
  Alto en Grasas Saturadas
 </label>
 
@@ -262,19 +386,107 @@ border-radius:8px;
 
 </div>
     
-<div class="form-group">
-<label>Imagen</label>
-<input type="file" name="imagen">
+<div class="buttons">
+    <a href="{{ route('products.index') }}" class="btn-back">Volver</a>
+    <button type="submit" class="btn-save">Guardar producto</button>
 </div>
-
-<button type="submit" class="btn-save">
-Guardar Producto
-</button>
 
 </form>
 
 </div>
 
 </div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const input = document.getElementById('imagen');
+    const preview = document.getElementById('imagePreview');
+    const empty = document.getElementById('imagePreviewEmpty');
+    const info = document.getElementById('imageFileInfo');
+    const error = document.getElementById('imageError');
+    const dropzone = document.getElementById('imageDropzone');
+    const urlInput = document.getElementById('imagen_url');
+    if (!input || !preview || !empty) return;
+
+    let objectUrl = null;
+    function showFile(file) {
+        error.style.display = 'none';
+        if (!file) return;
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+            input.value = '';
+            error.textContent = 'Formato no válido. Usa JPG, PNG o WEBP.';
+            error.style.display = 'block';
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            input.value = '';
+            error.textContent = 'La imagen supera el límite de 5 MB.';
+            error.style.display = 'block';
+            return;
+        }
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(file);
+        preview.src = objectUrl;
+        preview.style.display = 'block';
+        empty.style.display = 'none';
+        info.textContent = file.name + ' · ' + (file.size / 1024 / 1024).toFixed(2) + ' MB';
+        if (urlInput) urlInput.value = '';
+    }
+    input.addEventListener('change', () => showFile(input.files[0]));
+
+    if (urlInput) {
+        urlInput.addEventListener('input', function () {
+            const url = this.value.trim();
+            if (input.files.length) input.value = '';
+            if (!url) {
+                preview.removeAttribute('src');
+                preview.style.display = 'none';
+                empty.style.display = 'flex';
+                info.textContent = 'Todavía no has seleccionado una imagen.';
+                error.style.display = 'none';
+                return;
+            }
+            try {
+                const parsed = new URL(url);
+                if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('invalid');
+            } catch (_) {
+                error.textContent = 'Introduce una URL válida que comience con https:// o http://.';
+                error.style.display = 'block';
+                return;
+            }
+            preview.onload = () => {
+                preview.style.display = 'block';
+                empty.style.display = 'none';
+                info.textContent = 'Imagen externa: ' + url;
+                error.style.display = 'none';
+            };
+            preview.onerror = () => {
+                preview.style.display = 'none';
+                empty.style.display = 'flex';
+                error.textContent = 'No se pudo cargar la imagen. Comprueba la URL o si el sitio permite mostrar imágenes externas.';
+                error.style.display = 'block';
+            };
+            preview.src = url;
+        });
+    }
+    if (dropzone) {
+        ['dragenter', 'dragover'].forEach(evt => dropzone.addEventListener(evt, e => {
+            e.preventDefault(); dropzone.classList.add('dragover');
+        }));
+        ['dragleave', 'drop'].forEach(evt => dropzone.addEventListener(evt, e => {
+            e.preventDefault(); dropzone.classList.remove('dragover');
+        }));
+        dropzone.addEventListener('drop', e => {
+            const file = e.dataTransfer.files && e.dataTransfer.files[0];
+            if (!file) return;
+            const transfer = new DataTransfer();
+            transfer.items.add(file);
+            input.files = transfer.files;
+            showFile(file);
+        });
+    }
+});
+</script>
 
 @endsection

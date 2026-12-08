@@ -3,72 +3,52 @@
 @section('content')
 
 <style>
-*{box-sizing:border-box;}
-.pg{padding:1.1rem;background:#eef1f5;min-height:100vh;font-family:'Segoe UI',-apple-system,sans-serif;}
-
-/* ── ERP Bar ── */
-.erp-bar{background:#1e3a5f;height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 1.25rem;margin:-20px -20px 0;}
-.erp-module{color:#7eb8f7;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;}
-.erp-breadcrumb{font-size:11px;color:#5a8abf;}
-.erp-sep{width:1px;height:18px;background:#334155;}
-
-/* ── Header ── */
-.doc-header{background:#fff;border:1px solid #dde2ea;border-top:4px solid #1e3a5f;border-radius:4px;padding:.9rem 1.1rem;margin-bottom:.85rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
-.doc-title{font-size:16px;font-weight:800;color:#1e3a5f;}
-.doc-sub{font-size:11px;color:#64748b;margin-top:3px;}
-.product-chip{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;padding:5px 14px;border-radius:3px;font-size:12px;font-weight:700;}
-
-/* ── Secciones ── */
-.sec{background:#fff;border:1px solid #dde2ea;border-radius:4px;overflow:hidden;margin-bottom:.85rem;}
-.sec-hdr{background:#f4f6f9;border-bottom:1px solid #dde2ea;padding:.6rem 1rem;display:flex;align-items:center;gap:8px;}
-.sec-num{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:#fff;flex-shrink:0;}
-.sec-title{font-size:11px;font-weight:700;color:#1e3a5f;text-transform:uppercase;letter-spacing:.06em;}
-.sec-body{padding:1rem 1.1rem;}
-.field-grid{display:grid;gap:10px;}
-.g2{grid-template-columns:repeat(2,1fr);}
-.g3{grid-template-columns:repeat(3,1fr);}
-.g4{grid-template-columns:repeat(4,1fr);}
-@media(max-width:700px){.g2,.g3,.g4{grid-template-columns:1fr 1fr;}}
-@media(max-width:400px){.g2,.g3,.g4{grid-template-columns:1fr;}}
-
-/* ── Campos ── */
-.field{display:flex;flex-direction:column;gap:3px;}
-.flabel{font-size:10px;font-weight:700;color:#5b6b7d;text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:4px;}
-.finput,.fselect{padding:7px 9px;border:1px solid #dde2ea;border-radius:3px;font-size:12px;color:#1e293b;background:#fbfcfe;outline:none;width:100%;transition:border-color .15s;}
-.finput:focus,.fselect:focus{border-color:#1e3a5f;box-shadow:0 0 0 2px rgba(30,58,95,.1);}
-.field-hint{font-size:10px;color:#94a3b8;margin-top:1px;}
-
-/* Input especial para medidas */
-.finput-measure{
-    padding:8px 9px 8px 9px;
-    border:1px solid #dde2ea;border-radius:3px;
-    font-size:14px;font-weight:700;font-family:'Consolas',monospace;
-    color:#1e3a5f;background:#f0f7ff;outline:none;width:100%;
-    transition:border-color .15s;text-align:center;
-}
-.finput-measure:focus{border-color:#1e3a5f;box-shadow:0 0 0 2px rgba(30,58,95,.1);}
-
-/* ── Info chips ── */
-.info-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:3px;font-size:10px;font-weight:600;}
-.chip-warn{background:#fef3c7;color:#b45309;border:1px solid #fde68a;}
-.chip-info{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;}
-.chip-ok  {background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;}
-
-/* ── Preview visual de dimensiones ── */
-.dim-preview{background:#f8fafc;border:1px solid #dde2ea;border-radius:3px;padding:10px 14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
-.dim-block{text-align:center;}
-.dim-val{font-size:16px;font-weight:800;font-family:'Consolas',monospace;color:#1e3a5f;line-height:1;}
-.dim-lbl{font-size:9px;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;margin-top:2px;}
-
-/* ── Botones ── */
-.btn-row{display:flex;justify-content:space-between;align-items:center;padding:.85rem 1.1rem;border-top:1px solid #f1f5f9;background:#f8fafc;}
-.btn-back{display:inline-flex;align-items:center;gap:5px;padding:8px 14px;border:1px solid #dde2ea;border-radius:3px;background:#fff;color:#5b6b7d;font-size:12px;font-weight:600;text-decoration:none;transition:background .15s;}
-.btn-back:hover{background:#f1f5f9;}
-.btn-save{display:inline-flex;align-items:center;gap:6px;padding:9px 22px;background:#16a34a;color:#fff;border:none;border-radius:3px;font-size:13px;font-weight:700;cursor:pointer;transition:background .15s;}
-.btn-save:hover{background:#15803d;}
-
-/* ── Advertencia logística ── */
-.warn-box{background:#fffbeb;border:1px solid #fde68a;border-left:4px solid #f59e0b;border-radius:3px;padding:.75rem 1rem;margin-bottom:.85rem;font-size:11px;color:#7c4b00;display:flex;align-items:flex-start;gap:8px;}
+:root{--erp-navy:#123d72;--erp-blue:#2563eb;--erp-ink:#172b4d;--erp-muted:#64748b;--erp-line:#e2e8f0;--erp-bg:#f3f6fb}
+*{box-sizing:border-box}
+html,body{background:var(--erp-bg)!important}
+.pg{max-width:1220px;margin:0 auto;padding:26px 22px 48px;min-height:100vh;font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif;color:var(--erp-ink)}
+.erp-bar{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;margin:-26px -22px 22px;background:linear-gradient(110deg,#123d72,#1769aa);border-radius:0 0 12px 12px;box-shadow:0 5px 15px rgba(18,61,114,.12)}
+.erp-module{color:#dbeafe;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.erp-breadcrumb{font-size:11px;color:#dbeafe;opacity:.9}
+.erp-sep{width:7px;height:7px;border-radius:50%;background:#60a5fa}
+.doc-header{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px;padding:22px 25px 22px 82px;border:1px solid #dbeafe;border-radius:17px;background:linear-gradient(120deg,#fff,#f4f8ff);box-shadow:0 8px 24px rgba(15,42,75,.055)}
+.doc-header:before{content:"📦";position:absolute;left:24px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:13px;background:linear-gradient(145deg,#dbeafe,#bfdbfe);font-size:22px}
+.doc-title{font-size:20px;font-weight:850;letter-spacing:-.35px;color:#123d72}
+.doc-sub{font-size:12px;color:#64748b;margin-top:5px;line-height:1.5}
+.product-chip{display:inline-flex;align-items:center;gap:7px;background:#eaf2ff;border:1px solid #c9ddff;color:#1d4ed8;padding:9px 14px;border-radius:11px;font-size:12px;font-weight:750;max-width:100%}
+.warn-box{display:flex;align-items:flex-start;gap:11px;padding:14px 16px;margin-bottom:17px;border:1px solid #fde68a;border-left:4px solid #f59e0b;border-radius:12px;background:linear-gradient(100deg,#fffbeb,#fffdf5);font-size:12px;line-height:1.55;color:#854d0e}
+.warn-box>span{font-size:19px;flex-shrink:0}
+.sec{overflow:hidden;margin-bottom:16px;border:1px solid #e2e8f0;border-radius:16px;background:#fff;box-shadow:0 7px 22px rgba(15,42,75,.045)}
+.sec-hdr{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #e8eef6;background:linear-gradient(100deg,#f8fbff,#f1f6fd)}
+.sec-num{width:30px;height:30px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:10px;color:#fff;font-size:12px;font-weight:850;box-shadow:0 3px 8px rgba(15,42,75,.14)}
+.sec-title{font-size:12px;font-weight:850;color:#173f70;text-transform:uppercase;letter-spacing:.045em}
+.sec-body{padding:19px 20px 21px}
+.field-grid{display:grid;gap:16px 18px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.flabel{display:flex;align-items:center;gap:6px;color:#334155;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.035em}
+.finput,.fselect{width:100%;min-height:43px;padding:10px 12px;border:1px solid #d7e0ec;border-radius:10px;background:#fbfdff;color:#1e293b;font:500 13px 'Segoe UI',sans-serif;outline:none;transition:border-color .18s,box-shadow .18s,background .18s}
+.finput:focus,.fselect:focus,.finput-measure:focus{border-color:#3b82f6;background:#fff;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.finput-measure{width:100%;min-height:48px;padding:10px 12px;border:1px solid #bfdbfe;border-radius:11px;background:#f2f7ff;color:#123d72;font:800 17px Consolas,monospace;text-align:center;outline:none;transition:.18s}
+.field-hint{font-size:10px;color:#94a3b8;line-height:1.4}
+.info-chip{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:8px;font-size:10px;font-weight:750;white-space:nowrap}
+.chip-warn{background:#fff7df;color:#a16207;border:1px solid #fde68a}
+.chip-info{background:#eaf2ff;color:#1d4ed8;border:1px solid #c9ddff}
+.chip-ok{background:#ecfdf5;color:#15803d;border:1px solid #bbf7d0}
+.dim-preview{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:15px 17px;border:1px solid #dbeafe;border-radius:13px;background:linear-gradient(110deg,#f7fbff,#eef6ff)}
+.dim-block{min-width:65px;text-align:center}
+.dim-val{font-size:19px;font-weight:850;font-family:Consolas,monospace;color:#123d72;line-height:1.15}
+.dim-lbl{margin-top:4px;color:#8293a8;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.btn-row{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:17px 20px;border-top:1px solid #e8eef6;background:#f8fbff}
+.btn-back,.btn-save{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:43px;padding:10px 17px;border-radius:10px;font-size:12px;font-weight:800;text-decoration:none;transition:.18s}
+.btn-back{border:1px solid #d8e1ec;background:#fff;color:#475569}
+.btn-back:hover{background:#f1f5f9;transform:translateY(-1px)}
+.btn-save{border:0;background:linear-gradient(110deg,#2563eb,#1476c9);color:#fff;cursor:pointer;box-shadow:0 5px 12px rgba(37,99,235,.2)}
+.btn-save:hover{filter:brightness(.96);transform:translateY(-1px)}
+@media(max-width:760px){.pg{padding:18px 13px 32px}.erp-bar{margin:-18px -13px 18px;padding:0 14px}.erp-breadcrumb{max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.doc-header{padding:18px 16px 18px 68px}.doc-header:before{left:15px}.doc-title{font-size:17px}.g3,.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.sec-body{padding:16px}}
+@media(max-width:520px){.g2,.g3,.g4{grid-template-columns:1fr}.btn-row>div{width:100%;flex-wrap:wrap}.btn-save,.btn-back{flex:1}.dim-preview{gap:10px}.product-chip{width:100%;justify-content:center}}
 </style>
 
 <div class="erp-bar">
@@ -84,7 +64,7 @@
 {{-- Header --}}
 <div class="doc-header">
     <div>
-        <div class="doc-title">📦 Configuración Logística del Producto</div>
+        <div class="doc-title">Configuración logística del producto</div>
         <div class="doc-sub">Define las reglas de paletizado, dimensiones y restricciones de apilado</div>
     </div>
     <span class="product-chip">📦 {{ $product->nombre }}</span>
