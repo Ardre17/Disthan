@@ -5,14 +5,7 @@
 :root{--erp-bg:#eef1f5;--erp-surface:#fff;--erp-border:#dde2ea;--erp-ink:#1c2733;--erp-ink-muted:#5b6b7d;--erp-accent:#0b5ed7;--erp-danger:#c0312b;--erp-danger-bg:#fbe9e8;--erp-warn:#b9690e;--erp-warn-bg:#fdf1e2;--erp-ok:#1c7c4d;--erp-ok-bg:#e8f5ee;--font-ui:'Segoe UI',sans-serif;--font-mono:'Consolas',monospace;}
 *{box-sizing:border-box;}
 .page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);padding:0;min-height:100vh;font-size:13px;}
-#loadingScreen{position:fixed;inset:0;background:#1e3a5f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9999;transition:opacity .5s;}
-#loadingScreen.hidden{opacity:0;pointer-events:none;}
-.box-anim{font-size:72px;animation:boxBounce 1s ease infinite;}
-@keyframes boxBounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-18px);}}
-.loading-text{color:#7eb8f7;font-size:14px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;}
-.loading-bar-bg{width:180px;height:4px;background:#334155;border-radius:99px;overflow:hidden;}
-.loading-bar-fill{height:100%;background:#7eb8f7;border-radius:99px;animation:loadBar 1.2s ease infinite;}
-@keyframes loadBar{0%{width:0%;}100%{width:100%;}}
+100%{width:100%;}}
 .erp-bar{background:#1e3a5f;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 1.25rem;margin:-20px -20px 0;}
 .erp-bar-left{display:flex;align-items:center;gap:10px;}
 .erp-logo{color:#fff;font-size:13px;font-weight:700;}
@@ -60,23 +53,48 @@
 .alert-err{background:var(--erp-danger-bg);color:var(--erp-danger);border:1px solid #f3c7c4;border-radius:4px;padding:8px 14px;font-size:12px;margin-bottom:.75rem;}
 .btn-back{background:#fff;color:#5b6b7d;border:1px solid #dde2ea;padding:7px 14px;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:5px;}
 .btn-edit-top{background:#fdf1e2;color:#b9690e;border:1px solid #b9690e;padding:7px 14px;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:5px;}
+
+/* Ajustes visuales DISTAN: continuidad con las vistas modernas de suministros */
+.page{background:#f2f5fb!important;padding:24px 24px 36px!important;min-height:calc(100vh - 42px)!important;font-family:'Segoe UI',Arial,sans-serif!important;}
+.body{max-width:1540px;margin:0 auto;padding:0!important;}
+.page-hdr{margin-bottom:20px!important;align-items:center!important;}
+.page-title{font-size:22px!important;font-weight:800!important;color:#17243a!important;letter-spacing:-.02em;}
+.sec-card,.side-card,.card{border:1px solid #dce5f0!important;border-radius:14px!important;overflow:hidden;background:#fff!important;box-shadow:0 3px 12px rgba(22,42,70,.045)!important;margin-bottom:16px!important;}
+.sec-hdr,.side-hdr,.card-hdr{background:#fbfcfe!important;border-bottom:1px solid #e7edf5!important;padding:14px 18px!important;border-radius:0!important;}
+.sec-hdr-title,.side-hdr,.card-hdr{color:#1d2b43!important;font-size:11px!important;font-weight:850!important;letter-spacing:.055em!important;}
+.sec-body,.side-body,.card-body{padding:18px!important;}
+.finput,.fselect{height:42px!important;padding:9px 12px!important;border:1px solid #d5dfeb!important;border-radius:9px!important;background:#fff!important;font-size:13px!important;transition:.15s!important;}
+.finput:focus,.fselect:focus{border-color:#6ba5f5!important;box-shadow:0 0 0 3px #dbeafe!important;}
+.flabel{font-size:11px!important;color:#52647c!important;font-weight:800!important;}
+.tipo-option{border-radius:11px!important;border:1px solid #dce5f0!important;padding:14px!important;transition:.15s!important;}
+.btn-save,.btn-cancel,.btn-kardex,.btn-back,.btn-edit-top{min-height:40px!important;padding:9px 15px!important;border-radius:9px!important;font-weight:750!important;font-size:12px!important;}
+.btn-save{background:#2563eb!important;border:1px solid #2563eb!important;}
+.btn-cancel,.btn-back{background:#fff!important;border:1px solid #dce5f0!important;color:#52647c!important;}
+.btn-kardex{background:#e8f7ef!important;border:1px solid #b9e4cb!important;color:#176b40!important;}
+.btn-edit-top{background:#fff8eb!important;border:1px solid #f2bd70!important;color:#a85d00!important;}
+.stock-hero{border-radius:12px!important;padding:22px!important;}
+.card-body .stock-big{font-size:48px!important;}
+.info-row{padding:10px 4px!important;border-bottom:1px solid #edf1f6!important;}
+.kardex-table th{background:#f1f5fb!important;padding:11px 12px!important;border-bottom:1px solid #dce5f0!important;}
+.kardex-table td{padding:11px 12px!important;border-bottom:1px solid #edf1f6!important;}
+.grid-main,.layout{gap:18px!important;}
+.btn-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px!important;}
+@media(max-width:700px){.page{padding:18px 12px 28px!important}.sec-body,.side-body,.card-body{padding:14px!important}.page-title{font-size:20px!important}.grid-main,.layout{grid-template-columns:1fr!important}}
+/* Modal de ajuste */
+.cx-modal[hidden]{display:none!important}.cx-modal{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,27,48,.58);backdrop-filter:blur(3px)}
+.cx-dialog{width:min(100%,560px);max-height:92vh;overflow:auto;border:1px solid #dce5f0;border-radius:16px;background:#fff;box-shadow:0 24px 70px rgba(8,24,48,.28)}
+.cx-modal-head{display:flex;justify-content:space-between;align-items:center;padding:17px 20px;border-bottom:1px solid #e8edf4;background:#fff}
+.cx-modal-head h3{margin:0;font-size:16px;color:#192943;font-weight:850}.cx-modal-head p{margin:4px 0 0;color:#78879a;font-size:11px}
+.cx-close{width:35px;height:35px;border:1px solid #dce4ee;border-radius:9px;background:#fff;font-size:21px;color:#53647c;cursor:pointer}
+.cx-modal-body{padding:20px}.cx-modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:14px 20px;border-top:1px solid #e8edf4;background:#fbfcfe}
+.cx-open{width:100%;min-height:42px;border:1px solid #2563eb;border-radius:9px;background:#2563eb;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+.cx-cancel{min-height:42px;padding:9px 15px;border:1px solid #dce4ee;border-radius:9px;background:#fff;color:#52647c;font-size:12px;font-weight:750;cursor:pointer}
+body.cx-modal-open{overflow:hidden}
+@media(max-width:600px){.cx-modal{padding:9px;align-items:flex-end}.cx-dialog{max-height:94vh;border-radius:16px 16px 9px 9px}.cx-modal-body{padding:15px}.cx-modal-foot{padding:12px 15px}}
+
 </style>
 
-<div id="loadingScreen">
-    <div class="box-anim">📦</div>
-    <div class="loading-text">Cargando kardex...</div>
-    <div class="loading-bar-bg"><div class="loading-bar-fill"></div></div>
-</div>
-
 <div class="page">
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-sep"></div>
-        <div class="erp-module">Kardex — {{ $caja->nombre }}</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Inventario › Cajas › Kardex</span>
-</div>
-
 <div class="body">
 
 @if(session('success'))<div class="alert-ok">✅ {{ session('success') }}</div>@endif
@@ -100,7 +118,7 @@
     </div>
     <div style="display:flex;gap:7px;flex-wrap:wrap;">
         <a href="{{ route('cajas.edit', $caja) }}" class="btn-edit-top">✏️ Editar</a>
-        <a href="{{ route('cajas.index') }}" class="btn-back">← Volver</a>
+        <a href="{{ route('supply-receipts.index') }}" class="btn-back">← Volver</a>
     </div>
 </div>
 
@@ -173,60 +191,26 @@
     </div>
 </div>
 
-{{-- Panel movimiento --}}
+{{-- Acciones de inventario: el formulario se abre solo bajo solicitud --}}
 <div>
     <div class="card">
-        <div class="card-hdr">Registrar movimiento</div>
+        <div class="card-hdr">Ajuste de inventario</div>
         <div class="card-body">
-            <form method="POST" action="{{ route('cajas.movimiento', $caja) }}">
-            @csrf
-            <div class="tipo-btns">
-                <button type="button" class="tipo-btn active-e" id="btnEntrada"
-                        onclick="setTipo('ENTRADA')">⬆ ENTRADA</button>
-                <button type="button" class="tipo-btn" id="btnSalida"
-                        onclick="setTipo('SALIDA')">⬇ SALIDA</button>
-            </div>
-            <input type="hidden" name="tipo" id="inputTipo" value="ENTRADA">
-            <div class="field">
-                <label class="flabel">Cantidad *</label>
-                <input type="number" name="cantidad" class="finput"
-                       placeholder="0" min="1" step="1" required
-                       style="font-size:20px;font-weight:700;text-align:center;font-family:var(--font-mono);">
-            </div>
-            <div class="field">
-                <label class="flabel">Motivo *</label>
-                <select name="motivo" class="fselect" required>
-                    <option value="">Seleccionar motivo</option>
-                    @foreach(['Producción','Despacho cliente','Exportación','Merma','Ajuste inventario','Stock inicial','Otro'] as $m)
-                        <option value="{{ $m }}">{{ $m }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div class="field">
-                <label class="flabel">Referencia</label>
-                <input type="text" name="referencia" class="finput"
-                       placeholder="Ej: ORD-2025-045, Lote #12">
-                <span style="font-size:10px;color:#94a3b8;margin-top:1px;">Opcional</span>
-            </div>
-            <button type="submit" class="btn-submit entrada" id="btnSubmit">
-                ⬆ Registrar entrada
-            </button>
-            </form>
-
-            <hr style="border:none;border-top:1px solid #f1f5f9;margin:1rem 0;">
-
-            <div style="background:#f4f6f9;border-radius:3px;padding:12px;text-align:center;">
-                <div style="font-size:28px;margin-bottom:4px;">{{ $esLogo ? '🏷️📦' : '📦' }}</div>
-                <div style="font-size:10px;color:var(--erp-ink-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;">Stock actual</div>
-                <div style="font-size:26px;font-weight:800;font-family:var(--font-mono);color:{{ $stkC }};">
-                    {{ number_format($caja->stock_actual,0) }}
-                </div>
-                <div style="font-size:10px;color:#94a3b8;margin-top:2px;">
-                    cajas · mín. {{ number_format($caja->stock_minimo,0) }}
-                </div>
+            <p style="margin:0 0 14px;color:#667891;font-size:12px;line-height:1.55;">Registra una entrada o salida manual únicamente cuando necesites corregir o actualizar el stock.</p>
+            <button type="button" class="cx-open" id="cxOpenModal">＋ Registrar ajuste</button>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-hdr">Stock actual</div>
+        <div class="card-body">
+            <div style="background:linear-gradient(145deg,#f0f6ff,#e7f0ff);border:1px solid #dce8fa;border-radius:12px;padding:18px;text-align:center;">
+                <div style="font-size:10px;color:#52647d;font-weight:850;letter-spacing:.06em;text-transform:uppercase;">Unidades disponibles</div>
+                <div style="font-size:36px;font-weight:900;color:{{ $stkC }};margin:5px 0;font-family:var(--font-mono);">{{ number_format($caja->stock_actual,0) }}</div>
+                <div style="font-size:11px;color:#667891;">Stock mínimo: {{ number_format($caja->stock_minimo,0) }} cajas</div>
             </div>
         </div>
     </div>
+</div>
 </div>
 
 </div>
@@ -234,10 +218,6 @@
 </div>
 
 <script>
-window.addEventListener('load', function(){
-    var s=document.getElementById('loadingScreen');
-    setTimeout(function(){ s.classList.add('hidden'); setTimeout(function(){ s.style.display='none'; },500); },800);
-});
 function setTipo(tipo){
     document.getElementById('inputTipo').value=tipo;
     var e=document.getElementById('btnEntrada');
@@ -252,4 +232,43 @@ function setTipo(tipo){
     }
 }
 </script>
+
+<div class="cx-modal" id="cxMovementModal" role="dialog" aria-modal="true" aria-labelledby="cxModalTitle" hidden>
+    <div class="cx-dialog">
+        <form method="POST" action="{{ route('cajas.movimiento', $caja) }}">
+            @csrf
+            <div class="cx-modal-head">
+                <div><h3 id="cxModalTitle">Registrar ajuste de inventario</h3><p>{{ $caja->nombre }}</p></div>
+                <button type="button" class="cx-close" id="cxCloseModal" aria-label="Cerrar">×</button>
+            </div>
+            <div class="cx-modal-body">
+                <div class="tipo-btns">
+                    <button type="button" class="tipo-btn active-e" id="btnEntrada" onclick="setTipo('ENTRADA')">⬆ ENTRADA</button>
+                    <button type="button" class="tipo-btn" id="btnSalida" onclick="setTipo('SALIDA')">⬇ SALIDA</button>
+                </div>
+                <input type="hidden" name="tipo" id="inputTipo" value="{{ old('tipo','ENTRADA') }}">
+                <div class="field"><label class="flabel" for="cxCantidad">Cantidad *</label><input id="cxCantidad" type="number" name="cantidad" class="finput" value="{{ old('cantidad') }}" placeholder="0" min="1" step="1" required style="font-size:20px;font-weight:800;text-align:center;font-family:var(--font-mono);"></div>
+                <div class="field"><label class="flabel" for="cxMotivo">Motivo *</label><select id="cxMotivo" name="motivo" class="fselect" required><option value="">Seleccionar motivo</option>@foreach(['Producción','Despacho cliente','Exportación','Merma','Ajuste inventario','Stock inicial','Otro'] as $m)<option value="{{ $m }}" @selected(old('motivo')===$m)>{{ $m }}</option>@endforeach</select></div>
+                <div class="field"><label class="flabel" for="cxReferencia">Referencia</label><input id="cxReferencia" type="text" name="referencia" class="finput" value="{{ old('referencia') }}" placeholder="Ej: ORD-2025-045, Lote #12"><span style="font-size:10px;color:#94a3b8;">Opcional — número de orden, lote o documento</span></div>
+            </div>
+            <div class="cx-modal-foot"><button type="button" class="cx-cancel" id="cxCancelModal">Cancelar</button><button type="submit" class="btn-submit entrada" id="btnSubmit" style="width:auto;min-width:180px;">⬆ Registrar entrada</button></div>
+        </form>
+    </div>
+</div>
+<script>
+(function(){
+ const modal=document.getElementById('cxMovementModal');
+ const open=document.getElementById('cxOpenModal');
+ const close=document.getElementById('cxCloseModal');
+ const cancel=document.getElementById('cxCancelModal');
+ function show(){modal.hidden=false;document.body.classList.add('cx-modal-open');setTimeout(()=>document.getElementById('cxCantidad').focus(),40)}
+ function hide(){modal.hidden=true;document.body.classList.remove('cx-modal-open')}
+ open.addEventListener('click',show);close.addEventListener('click',hide);cancel.addEventListener('click',hide);
+ modal.addEventListener('click',e=>{if(e.target===modal)hide()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)hide()});
+ window.setTipo('ENTRADA');
+ if(@json($errors->any())) show();
+})();
+</script>
+
 @endsection

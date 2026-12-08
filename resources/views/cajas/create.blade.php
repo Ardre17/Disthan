@@ -5,14 +5,7 @@
 :root{--erp-bg:#eef1f5;--erp-surface:#fff;--erp-border:#dde2ea;--erp-ink:#1c2733;--erp-ink-muted:#5b6b7d;--erp-accent:#0b5ed7;--erp-accent-dark:#0a4eb3;--erp-ok:#1c7c4d;--erp-ok-bg:#e8f5ee;--erp-warn:#b9690e;--font-ui:'Segoe UI',sans-serif;}
 *{box-sizing:border-box;}
 .page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);padding:0;min-height:100vh;font-size:13px;}
-#loadingScreen{position:fixed;inset:0;background:#1e3a5f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9999;transition:opacity .5s ease;}
-#loadingScreen.hidden{opacity:0;pointer-events:none;}
-.box-anim{font-size:72px;animation:boxBounce 1s ease infinite;}
-@keyframes boxBounce{0%,100%{transform:translateY(0) scale(1);}50%{transform:translateY(-18px) scale(1.1);}}
-.loading-text{color:#7eb8f7;font-size:14px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;}
-.loading-bar-bg{width:180px;height:4px;background:#334155;border-radius:99px;overflow:hidden;}
-.loading-bar-fill{height:100%;background:#7eb8f7;border-radius:99px;animation:loadBar 1.2s ease infinite;}
-@keyframes loadBar{0%{width:0%;}100%{width:100%;}}
+100%{width:100%;}}
 .erp-bar{background:#1e3a5f;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 1.25rem;margin:-20px -20px 0;}
 .erp-bar-left{display:flex;align-items:center;gap:10px;}
 .erp-logo{color:#fff;font-size:13px;font-weight:700;}
@@ -60,23 +53,48 @@
 .side-body{padding:.85rem 1rem;}
 .info-item{display:flex;align-items:flex-start;gap:7px;padding:6px 0;border-bottom:1px solid #f4f6f9;font-size:11px;color:var(--erp-ink-muted);line-height:1.5;}
 .info-item:last-child{border:none;}
+
+/* Ajustes visuales DISTAN: continuidad con las vistas modernas de suministros */
+.page{background:#f2f5fb!important;padding:24px 24px 36px!important;min-height:calc(100vh - 42px)!important;font-family:'Segoe UI',Arial,sans-serif!important;}
+.body{max-width:1540px;margin:0 auto;padding:0!important;}
+.page-hdr{margin-bottom:20px!important;align-items:center!important;}
+.page-title{font-size:22px!important;font-weight:800!important;color:#17243a!important;letter-spacing:-.02em;}
+.sec-card,.side-card,.card{border:1px solid #dce5f0!important;border-radius:14px!important;overflow:hidden;background:#fff!important;box-shadow:0 3px 12px rgba(22,42,70,.045)!important;margin-bottom:16px!important;}
+.sec-hdr,.side-hdr,.card-hdr{background:#fbfcfe!important;border-bottom:1px solid #e7edf5!important;padding:14px 18px!important;border-radius:0!important;}
+.sec-hdr-title,.side-hdr,.card-hdr{color:#1d2b43!important;font-size:11px!important;font-weight:850!important;letter-spacing:.055em!important;}
+.sec-body,.side-body,.card-body{padding:18px!important;}
+.finput,.fselect{height:42px!important;padding:9px 12px!important;border:1px solid #d5dfeb!important;border-radius:9px!important;background:#fff!important;font-size:13px!important;transition:.15s!important;}
+.finput:focus,.fselect:focus{border-color:#6ba5f5!important;box-shadow:0 0 0 3px #dbeafe!important;}
+.flabel{font-size:11px!important;color:#52647c!important;font-weight:800!important;}
+.tipo-option{border-radius:11px!important;border:1px solid #dce5f0!important;padding:14px!important;transition:.15s!important;}
+.btn-save,.btn-cancel,.btn-kardex,.btn-back,.btn-edit-top{min-height:40px!important;padding:9px 15px!important;border-radius:9px!important;font-weight:750!important;font-size:12px!important;}
+.btn-save{background:#2563eb!important;border:1px solid #2563eb!important;}
+.btn-cancel,.btn-back{background:#fff!important;border:1px solid #dce5f0!important;color:#52647c!important;}
+.btn-kardex{background:#e8f7ef!important;border:1px solid #b9e4cb!important;color:#176b40!important;}
+.btn-edit-top{background:#fff8eb!important;border:1px solid #f2bd70!important;color:#a85d00!important;}
+.stock-hero{border-radius:12px!important;padding:22px!important;}
+.card-body .stock-big{font-size:48px!important;}
+.info-row{padding:10px 4px!important;border-bottom:1px solid #edf1f6!important;}
+.kardex-table th{background:#f1f5fb!important;padding:11px 12px!important;border-bottom:1px solid #dce5f0!important;}
+.kardex-table td{padding:11px 12px!important;border-bottom:1px solid #edf1f6!important;}
+.grid-main,.layout{gap:18px!important;}
+.btn-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px!important;}
+@media(max-width:700px){.page{padding:18px 12px 28px!important}.sec-body,.side-body,.card-body{padding:14px!important}.page-title{font-size:20px!important}.grid-main,.layout{grid-template-columns:1fr!important}}
+/* Modal de ajuste */
+.cx-modal[hidden]{display:none!important}.cx-modal{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(12,27,48,.58);backdrop-filter:blur(3px)}
+.cx-dialog{width:min(100%,560px);max-height:92vh;overflow:auto;border:1px solid #dce5f0;border-radius:16px;background:#fff;box-shadow:0 24px 70px rgba(8,24,48,.28)}
+.cx-modal-head{display:flex;justify-content:space-between;align-items:center;padding:17px 20px;border-bottom:1px solid #e8edf4;background:#fff}
+.cx-modal-head h3{margin:0;font-size:16px;color:#192943;font-weight:850}.cx-modal-head p{margin:4px 0 0;color:#78879a;font-size:11px}
+.cx-close{width:35px;height:35px;border:1px solid #dce4ee;border-radius:9px;background:#fff;font-size:21px;color:#53647c;cursor:pointer}
+.cx-modal-body{padding:20px}.cx-modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:14px 20px;border-top:1px solid #e8edf4;background:#fbfcfe}
+.cx-open{width:100%;min-height:42px;border:1px solid #2563eb;border-radius:9px;background:#2563eb;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+.cx-cancel{min-height:42px;padding:9px 15px;border:1px solid #dce4ee;border-radius:9px;background:#fff;color:#52647c;font-size:12px;font-weight:750;cursor:pointer}
+body.cx-modal-open{overflow:hidden}
+@media(max-width:600px){.cx-modal{padding:9px;align-items:flex-end}.cx-dialog{max-height:94vh;border-radius:16px 16px 9px 9px}.cx-modal-body{padding:15px}.cx-modal-foot{padding:12px 15px}}
+
 </style>
 
-<div id="loadingScreen">
-    <div class="box-anim">📦</div>
-    <div class="loading-text">Cargando...</div>
-    <div class="loading-bar-bg"><div class="loading-bar-fill"></div></div>
-</div>
-
 <div class="page">
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-sep"></div>
-        <div class="erp-module">Nueva caja</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Inventario › Cajas › Nueva</span>
-</div>
-
 <div class="body">
 <div class="page-hdr">
     <div>
@@ -162,7 +180,7 @@
 
     <div class="btn-row">
         <button type="submit" class="btn-save">📦 Guardar caja</button>
-        <a href="{{ route('cajas.index') }}" class="btn-cancel">✕ Cancelar</a>
+        <a href="{{ route('supply-receipts.index') }}" class="btn-cancel">✕ Cancelar</a>
     </div>
 </div>
 
@@ -200,10 +218,6 @@
 </div>
 
 <script>
-window.addEventListener('load', function(){
-    var s=document.getElementById('loadingScreen');
-    setTimeout(function(){ s.classList.add('hidden'); setTimeout(function(){ s.style.display='none'; },500); },700);
-});
 function selectTipo(tipo){
     document.getElementById('tipoSelect').value = tipo;
     updateTipoPreview();
