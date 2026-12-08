@@ -1,61 +1,59 @@
 {{-- resources/views/labels/_form.blade.php --}}
 <style>
-:root{
-    --erp-bg:#eef1f5;--erp-surface:#fff;--erp-border:#dde2ea;
-    --erp-ink:#1c2733;--erp-ink-muted:#5b6b7d;
-    --erp-accent:#0b5ed7;--erp-accent-dark:#0a4eb3;
-    --erp-ok:#1c7c4d;--erp-ok-bg:#e8f5ee;
-    --erp-warn:#b9690e;--erp-warn-bg:#fdf1e2;
-    --font-ui:'Segoe UI',sans-serif;
-}
-*{box-sizing:border-box;}
-.page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);padding:0;min-height:100vh;font-size:13px;}
-.erp-bar{background:#1e3a5f;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 1.25rem;margin:-20px -20px 0;}
-.erp-bar-left{display:flex;align-items:center;gap:10px;}
-.erp-logo{color:#fff;font-size:13px;font-weight:700;}
-.erp-sep{width:1px;height:18px;background:#334155;}
-.erp-module{color:#7eb8f7;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;}
-.body{padding:1.1rem;}
-.page-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem;flex-wrap:wrap;gap:8px;}
-.page-title{font-size:17px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:8px;}
-.page-title:before{content:"";width:4px;height:20px;background:var(--erp-accent);border-radius:2px;display:inline-block;}
-.page-sub{font-size:11px;color:#64748b;margin-top:2px;}
-.grid-main{display:grid;grid-template-columns:1fr 260px;gap:14px;}
-@media(max-width:800px){.grid-main{grid-template-columns:1fr;}}
-.sec-card{background:var(--erp-surface);border:1px solid var(--erp-border);border-radius:4px;margin-bottom:10px;}
-.sec-hdr{padding:.65rem 1rem;display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--erp-border);background:#f4f6f9;}
-.sec-hdr-num{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex-shrink:0;}
-.sec-hdr-title{font-size:11px;font-weight:700;color:var(--erp-ink);text-transform:uppercase;letter-spacing:.06em;}
-.sec-body{padding:1rem;}
-.field-grid{display:grid;gap:10px;}
-.g-2{grid-template-columns:1fr 1fr;}
-.g-3{grid-template-columns:1fr 1fr 1fr;}
-@media(max-width:600px){.g-2,.g-3{grid-template-columns:1fr;}}
-.field{display:flex;flex-direction:column;gap:3px;}
-.flabel{font-size:10px;font-weight:700;color:var(--erp-ink-muted);text-transform:uppercase;letter-spacing:.06em;}
-.required-star{color:#c0312b;}
-.finput,.fselect{padding:7px 9px;border:1px solid var(--erp-border);border-radius:3px;font-size:12px;color:var(--erp-ink);background:#fbfcfe;outline:none;width:100%;font-family:var(--font-ui);transition:border-color .15s;}
-.finput:focus,.fselect:focus{border-color:var(--erp-accent);box-shadow:0 0 0 2px rgba(11,94,215,.1);}
-.field-hint{font-size:10px;color:#94a3b8;margin-top:1px;}
-.btn-row{display:flex;gap:8px;padding-top:.85rem;border-top:1px solid #f1f5f9;margin-top:.5rem;}
-.btn-save{padding:8px 20px;background:var(--erp-accent);color:#fff;border:none;border-radius:3px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background .15s;}
-.btn-save:hover{background:var(--erp-accent-dark);}
-.btn-cancel{padding:8px 16px;background:#fff;color:var(--erp-ink-muted);border:1px solid var(--erp-border);border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:5px;}
-.btn-cancel:hover{background:#f4f6f9;}
-.side-col{display:flex;flex-direction:column;gap:10px;}
-.side-card{background:var(--erp-surface);border:1px solid var(--erp-border);border-radius:4px;}
-.side-hdr{background:#f4f6f9;border-bottom:1px solid var(--erp-border);padding:.6rem 1rem;font-size:11px;font-weight:700;color:var(--erp-ink);text-transform:uppercase;letter-spacing:.06em;}
-.side-body{padding:.85rem 1rem;}
-.info-item{display:flex;align-items:flex-start;gap:7px;padding:6px 0;border-bottom:1px solid #f4f6f9;font-size:11px;color:var(--erp-ink-muted);line-height:1.5;}
-.info-item:last-child{border:none;}
-.lang-flag{font-size:15px;flex-shrink:0;}
-.badge-lang{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;margin-right:4px;}
-.bl-es{background:#fee2e2;color:#b91c1c;}
-.bl-pt{background:#dcfce7;color:#15803d;}
-.bl-en{background:#dbeafe;color:#1d4ed8;}
+/* DISTAN ERP · Formulario de etiquetas */
+.le-page{--le-bg:#f3f6fb;--le-card:#fff;--le-line:#dce5f0;--le-ink:#17243a;--le-muted:#64748b;--le-blue:#2563eb;--le-blue-soft:#eff6ff;--le-green:#16834d;--le-amber:#b96b0b;box-sizing:border-box;min-height:calc(100vh - 60px);margin:-20px -20px 0;padding:0 24px 36px;background:var(--le-bg);color:var(--le-ink);font:13px 'Segoe UI',Arial,sans-serif}
+.le-page *{box-sizing:border-box}
+.le-page .erp-bar{height:43px;margin:0 -24px 23px;padding:0 26px;background:#17365d;display:flex;align-items:center;justify-content:space-between;gap:14px;color:#fff}
+.le-page .erp-bar-left{display:flex;align-items:center;gap:14px;min-width:0}
+.le-page .erp-logo{color:#fff;font-size:13px;font-weight:850;letter-spacing:.03em}
+.le-page .erp-sep{width:1px;height:19px;background:#456184}
+.le-page .erp-module{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a9ceff;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.06em}
+.le-page .erp-bar>span{color:#c5d5e9!important;font-size:11px!important;white-space:nowrap}
+.le-page .body{max-width:1440px;margin:0 auto;padding:0}
+.le-page .page-hdr{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 20px;flex-wrap:wrap}
+.le-page .page-title{display:flex;align-items:center;gap:11px;color:#14243d;font-size:23px;font-weight:850;letter-spacing:-.025em}
+.le-page .page-title:before{content:"";display:inline-block;width:6px;height:30px;border-radius:5px;background:var(--le-blue)}
+.le-page .page-sub{margin:5px 0 0 17px;color:#718096;font-size:12px}
+.le-page .page-hdr>span{color:#8492a6!important;font-size:11px!important}
+.le-page .grid-main{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:18px;align-items:start}
+.le-page .sec-card,.le-page .side-card{overflow:hidden;margin-bottom:17px;border:1px solid var(--le-line);border-radius:14px;background:var(--le-card);box-shadow:0 3px 12px rgba(22,42,70,.045)}
+.le-page .sec-hdr{display:flex;align-items:center;gap:11px;padding:15px 19px;border-bottom:1px solid #e7edf5;background:#fbfcfe}
+.le-page .sec-hdr-num{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;color:#fff;font-size:12px;font-weight:850;flex-shrink:0}
+.le-page .sec-hdr-title{color:#1d2b43;font-size:13px;font-weight:850;letter-spacing:.015em;text-transform:uppercase}
+.le-page .sec-body{padding:20px}
+.le-page .field-grid{display:grid;gap:17px 18px}
+.le-page .g-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.le-page .g-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.le-page .field{display:flex;min-width:0;flex-direction:column;gap:6px}
+.le-page .flabel{color:#52647c;font-size:11px;font-weight:800;letter-spacing:.025em;text-transform:uppercase}
+.le-page .required-star{color:#dc2626}
+.le-page .finput,.le-page .fselect{display:block;width:100%;min-height:43px;padding:10px 12px;border:1px solid #d5dfeb;border-radius:9px;outline:0;background:#fff;color:#17243a;font:13px 'Segoe UI',Arial,sans-serif;transition:border-color .16s,box-shadow .16s}
+.le-page .finput:focus,.le-page .fselect:focus{border-color:#6ba5f5;box-shadow:0 0 0 3px #dbeafe}
+.le-page .finput::placeholder{color:#9aa6b5}
+.le-page .field-hint{margin-top:0;color:#8794a6;font-size:10px;line-height:1.45}
+.le-page .btn-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:2px;padding:17px 0 0;border-top:1px solid #e8edf4}
+.le-page .btn-save,.le-page .btn-cancel{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 18px;border-radius:9px;font-size:12px;font-weight:800;text-decoration:none;cursor:pointer;transition:.16s}
+.le-page .btn-save{border:1px solid #2563eb;background:#2563eb;color:#fff;box-shadow:0 3px 8px #2563eb20}
+.le-page .btn-save:hover{border-color:#1d4ed8;background:#1d4ed8}
+.le-page .btn-cancel{border:1px solid var(--le-line);background:#fff;color:#52647c}
+.le-page .btn-cancel:hover{background:#f8fafc;border-color:#b8c8dc}
+.le-page .side-col{display:flex;flex-direction:column;gap:0}
+.le-page .side-hdr{padding:14px 17px;border-bottom:1px solid #e7edf5;background:#fbfcfe;color:#1d2b43;font-size:12px;font-weight:850;letter-spacing:.04em;text-transform:uppercase}
+.le-page .side-body{padding:16px 17px}
+.le-page .info-item{display:flex;align-items:flex-start;gap:9px;padding:11px 0;border-bottom:1px solid #edf1f6;color:#5b6b80;font-size:11px;line-height:1.55}
+.le-page .info-item:first-child{padding-top:0}
+.le-page .info-item:last-child{padding-bottom:0;border-bottom:0}
+.le-page .lang-flag{flex-shrink:0;font-size:16px}
+.le-page .badge-lang{display:inline-block;margin-right:4px;padding:3px 8px;border-radius:7px;font-size:10px;font-weight:850}
+.le-page .bl-es{background:#fff0f0;color:#b4232e}.le-page .bl-pt{background:#e8f7ef;color:#187347}.le-page .bl-en{background:#edf4ff;color:#2456a6}
+.le-page form>div[style*="background:#fbe9e8"]{padding:13px 16px!important;margin:0 0 17px!important;border:1px solid #fecaca!important;border-radius:11px!important;background:#fff5f5!important;color:#991b1b!important}
+.le-page .side-card[style*="background:#fffbeb"]{border-color:#f3dfb8!important;background:#fffaf0!important}
+.le-page .side-card[style*="background:#fffbeb"] .side-hdr{border-color:#f3dfb8!important;background:#fff4df!important;color:#9a5b0a!important}
+@media(max-width:950px){.le-page .grid-main{grid-template-columns:1fr}.le-page .side-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.le-page .side-card{margin-bottom:0}}
+@media(max-width:650px){.le-page{margin:-20px -12px 0;padding:0 12px 26px}.le-page .erp-bar{margin:0 -12px 18px;padding:0 14px}.le-page .erp-bar>span{display:none}.le-page .page-hdr{align-items:flex-start}.le-page .page-title{font-size:20px}.le-page .sec-hdr{padding:13px 14px}.le-page .sec-body,.le-page .side-body{padding:15px}.le-page .g-2,.le-page .g-3{grid-template-columns:1fr}.le-page .side-col{grid-template-columns:1fr}.le-page .btn-row{flex-direction:column}.le-page .btn-save,.le-page .btn-cancel{width:100%}}
 </style>
 
-<div class="page">
+<div class="le-page">
 <div class="erp-bar">
     <div class="erp-bar-left">
         <div class="erp-logo">JOYBER PERÚ</div>
@@ -71,7 +69,6 @@
         <div class="page-title">{{ isset($label) ? 'Editar etiqueta' : 'Nueva etiqueta' }}</div>
         <div class="page-sub">{{ isset($label) ? 'Actualiza los datos de '.$label->nombre : 'Registra una nueva etiqueta en el inventario' }}</div>
     </div>
-    <span style="font-size:11px;color:#94a3b8;">Inventario › Etiquetas › {{ isset($label) ? 'Editar' : 'Nueva' }}</span>
 </div>
 
 @if($errors->any())
@@ -100,14 +97,14 @@
     <div class="sec-body">
         <div class="field-grid g-2" style="margin-bottom:10px;">
             <div class="field">
-                <label class="flabel">Nombre <span class="required-star">*</span></label>
-                <input type="text" name="nombre" class="finput"
+                <label class="flabel" for="label-nombre">Nombre <span class="required-star">*</span></label>
+                <input id="label-nombre" type="text" name="nombre" class="finput"
                        value="{{ old('nombre', $label->nombre ?? '') }}"
                        placeholder="Ej: Etiqueta Frontal 100x50" required>
             </div>
             <div class="field">
-                <label class="flabel">Formato / Tamaño</label>
-                <input type="text" name="formato" class="finput"
+                <label class="flabel" for="label-formato">Formato / Tamaño</label>
+                <input id="label-formato" type="text" name="formato" class="finput"
                        value="{{ old('formato', $label->formato ?? '') }}"
                        placeholder="Ej: A4, 100x50mm, Roll">
                 <span class="field-hint">Dimensión o tipo de impresión</span>
@@ -115,7 +112,7 @@
         </div>
         <div class="field-grid g-3">
             <div class="field">
-                <label class="flabel">Idioma <span class="required-star">*</span></label>
+                <label class="flabel" for="selIdioma">Idioma <span class="required-star">*</span></label>
                 <select name="idioma" class="fselect" id="selIdioma"
                         onchange="toggleCampos()" required>
                     @foreach($idiomas as $id)
@@ -179,16 +176,16 @@
         <div class="field-grid g-2">
             @if(!isset($label))
             <div class="field">
-                <label class="flabel">Stock inicial</label>
-                <input type="number" name="stock_inicial" class="finput"
+                <label class="flabel" for="label-stock-inicial">Stock inicial</label>
+                <input id="label-stock-inicial" type="number" name="stock_inicial" class="finput"
                        value="{{ old('stock_inicial', 0) }}" min="0" step="0.01"
                        style="font-size:16px;font-weight:700;text-align:center;font-family:'Consolas',monospace;color:var(--erp-ok);background:#e8f5ee;">
                 <span class="field-hint">Se registrará como primera entrada</span>
             </div>
             @endif
             <div class="field">
-                <label class="flabel">Stock mínimo <span class="required-star">*</span></label>
-                <input type="number" name="stock_minimo" class="finput"
+                <label class="flabel" for="label-stock-minimo">Stock mínimo <span class="required-star">*</span></label>
+                <input id="label-stock-minimo" type="number" name="stock_minimo" class="finput"
                        value="{{ old('stock_minimo', $label->stock_minimo ?? 0) }}" min="0" step="0.01"
                        style="font-size:16px;font-weight:700;text-align:center;font-family:'Consolas',monospace;color:var(--erp-warn);background:#fdf1e2;"
                        required>
