@@ -56,7 +56,7 @@ $menu = [
     ],
 
     'almacen' => [
-        'label' => 'Almacén', 'icon' => 'box','roles' => ['admin'], 'color' => '#f59e0b', 'group' => true,
+        'label' => 'Almacén', 'icon' => 'box','roles' => ['admin','gerencia'], 'color' => '#f59e0b', 'group' => true,
         'items' => [
             ['label' => 'Productos',     'icon' => 'cube',   'href'  => '/products',
              'paths' => ['products'], 'not' => ['proyectado']],
@@ -67,11 +67,10 @@ $menu = [
             ['label' => 'Joselito',      'icon' => 'building', 'route' => 'joselito.index',
              'roles' => ['admin','gerencia'], 'paths' => ['joselito']],
 
-            ['label' => 'Dalsa',         'icon' => 'factory',  'route' => 'dalsa.index',
-             'roles' => ['admin','gerencia'], 'paths' => ['dalsa']],
-
-            ['label' => 'Guías y Kardex Dalsa', 'icon' => 'clipboard', 'route' => 'dalsa.guides.index',
-             'roles' => ['admin','gerencia'], 'routes' => ['dalsa.guides.*'], 'paths' => ['dalsa/guias']],
+            // Dalsa ahora abre directamente el nuevo módulo de Guías y Kardex.
+            // Se conserva una sola opción en el menú para admin y gerencia.
+            ['label' => 'Dalsa', 'icon' => 'factory', 'href' => '/dalsa/guias',
+             'roles' => ['admin','gerencia'], 'routes' => ['dalsa.guides.*'], 'paths' => ['dalsa']],
         ],
     ],
 
