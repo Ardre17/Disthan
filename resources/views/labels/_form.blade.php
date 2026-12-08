@@ -1,14 +1,8 @@
 {{-- resources/views/labels/_form.blade.php --}}
 <style>
 /* DISTAN ERP · Formulario de etiquetas */
-.le-page{--le-bg:#f3f6fb;--le-card:#fff;--le-line:#dce5f0;--le-ink:#17243a;--le-muted:#64748b;--le-blue:#2563eb;--le-blue-soft:#eff6ff;--le-green:#16834d;--le-amber:#b96b0b;box-sizing:border-box;min-height:calc(100vh - 60px);margin:-20px -20px 0;padding:0 24px 36px;background:var(--le-bg);color:var(--le-ink);font:13px 'Segoe UI',Arial,sans-serif}
+.le-page{--le-bg:#f3f6fb;--le-card:#fff;--le-line:#dce5f0;--le-ink:#17243a;--le-muted:#64748b;--le-blue:#2563eb;--le-blue-soft:#eff6ff;--le-green:#16834d;--le-amber:#b96b0b;box-sizing:border-box;min-height:calc(100vh - 60px);margin:0 -20px 0;padding:25px 24px 36px;background:var(--le-bg);color:var(--le-ink);font:13px 'Segoe UI',Arial,sans-serif}
 .le-page *{box-sizing:border-box}
-.le-page .erp-bar{height:43px;margin:0 -24px 23px;padding:0 26px;background:#17365d;display:flex;align-items:center;justify-content:space-between;gap:14px;color:#fff}
-.le-page .erp-bar-left{display:flex;align-items:center;gap:14px;min-width:0}
-.le-page .erp-logo{color:#fff;font-size:13px;font-weight:850;letter-spacing:.03em}
-.le-page .erp-sep{width:1px;height:19px;background:#456184}
-.le-page .erp-module{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a9ceff;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.06em}
-.le-page .erp-bar>span{color:#c5d5e9!important;font-size:11px!important;white-space:nowrap}
 .le-page .body{max-width:1440px;margin:0 auto;padding:0}
 .le-page .page-hdr{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 20px;flex-wrap:wrap}
 .le-page .page-title{display:flex;align-items:center;gap:11px;color:#14243d;font-size:23px;font-weight:850;letter-spacing:-.025em}
@@ -50,7 +44,7 @@
 .le-page .side-card[style*="background:#fffbeb"]{border-color:#f3dfb8!important;background:#fffaf0!important}
 .le-page .side-card[style*="background:#fffbeb"] .side-hdr{border-color:#f3dfb8!important;background:#fff4df!important;color:#9a5b0a!important}
 @media(max-width:950px){.le-page .grid-main{grid-template-columns:1fr}.le-page .side-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.le-page .side-card{margin-bottom:0}}
-@media(max-width:650px){.le-page{margin:-20px -12px 0;padding:0 12px 26px}.le-page .erp-bar{margin:0 -12px 18px;padding:0 14px}.le-page .erp-bar>span{display:none}.le-page .page-hdr{align-items:flex-start}.le-page .page-title{font-size:20px}.le-page .sec-hdr{padding:13px 14px}.le-page .sec-body,.le-page .side-body{padding:15px}.le-page .g-2,.le-page .g-3{grid-template-columns:1fr}.le-page .side-col{grid-template-columns:1fr}.le-page .btn-row{flex-direction:column}.le-page .btn-save,.le-page .btn-cancel{width:100%}}
+@media(max-width:650px){.le-page{margin:0 -12px;padding:20px 12px 26px}.le-page .page-hdr{align-items:flex-start}.le-page .page-title{font-size:20px}.le-page .sec-hdr{padding:13px 14px}.le-page .sec-body,.le-page .side-body{padding:15px}.le-page .g-2,.le-page .g-3{grid-template-columns:1fr}.le-page .side-col{grid-template-columns:1fr}.le-page .btn-row{flex-direction:column}.le-page .btn-save,.le-page .btn-cancel{width:100%}}
 </style>
 
 <div class="le-page">

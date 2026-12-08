@@ -4,11 +4,6 @@
 :root{--erp-bg:#eef1f5;--erp-surface:#fff;--erp-border:#dde2ea;--erp-ink:#1c2733;--erp-ink-muted:#5b6b7d;--erp-accent:#0b5ed7;--erp-danger:#c0312b;--erp-danger-bg:#fbe9e8;--erp-warn:#b9690e;--erp-warn-bg:#fdf1e2;--erp-ok:#1c7c4d;--erp-ok-bg:#e8f5ee;--font-ui:'Segoe UI',sans-serif;--font-mono:'Consolas',monospace;}
 *{box-sizing:border-box;}
 .page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);padding:0;min-height:100vh;font-size:13px;}
-.erp-bar{background:#1e3a5f;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 1.25rem;margin:-20px -20px 0;}
-.erp-bar-left{display:flex;align-items:center;gap:10px;}
-.erp-logo{color:#fff;font-size:13px;font-weight:700;}
-.erp-sep{width:1px;height:18px;background:#334155;}
-.erp-module{color:#7eb8f7;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;}
 .body{padding:1.1rem;}
 .page-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem;flex-wrap:wrap;gap:8px;}
 .page-title{font-size:17px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:8px;}
@@ -53,22 +48,14 @@
 .tag-pt{background:#dcfce7;color:#15803d;}
 
 /* DISTAN modern sticker Kardex */
-.page{background:#f3f6fb;color:#17243a}.erp-bar{background:#17365d;height:44px;border-radius:0 0 12px 12px;margin-bottom:0;padding:0 26px;box-shadow:0 3px 12px rgba(15,35,65,.12)}.erp-module{color:#b9d5fa;font-weight:800}.body{max-width:1600px;margin:0 auto;padding:25px 24px 36px}.page-hdr{margin-bottom:19px;align-items:center}.page-title{font-size:23px;font-weight:850;letter-spacing:-.03em}.page-title:before{width:5px;height:29px;border-radius:5px;background:#2563eb}.layout{grid-template-columns:minmax(0,1fr) 300px;gap:18px}.card{border:1px solid #dce5f0;border-radius:14px;overflow:hidden;margin-bottom:17px;box-shadow:0 3px 12px rgba(22,42,70,.04)}.card-hdr{background:#fbfcfe;border-bottom:1px solid #e7edf5;padding:14px 18px;font-size:12px;color:#33445d}.card-body{padding:18px}.stock-hero{border-radius:11px;padding:20px}.info-row{padding:10px 4px;border-bottom-color:#edf1f6}.kardex-table{font-size:12px;min-width:730px}.kardex-table th{background:#f1f5fb;padding:11px 12px;border-bottom:1px solid #dce5f0}.kardex-table td{padding:11px 12px;border-bottom:1px solid #edf1f6}.tipo-e,.tipo-s{display:inline-flex;padding:5px 9px;border-radius:7px}.btn-back,.btn-edit-top{min-height:39px;padding:9px 14px;border-radius:9px;font-weight:800}.btn-edit-top{background:#fff8eb;border-color:#f2bd70;color:#a85d00}
+.page{background:#f3f6fb;color:#17243a}.body{max-width:1600px;margin:0 auto;padding:25px 24px 36px}.page-hdr{margin-bottom:19px;align-items:center}.page-title{font-size:23px;font-weight:850;letter-spacing:-.03em}.page-title:before{width:5px;height:29px;border-radius:5px;background:#2563eb}.layout{grid-template-columns:minmax(0,1fr) 300px;gap:18px}.card{border:1px solid #dce5f0;border-radius:14px;overflow:hidden;margin-bottom:17px;box-shadow:0 3px 12px rgba(22,42,70,.04)}.card-hdr{background:#fbfcfe;border-bottom:1px solid #e7edf5;padding:14px 18px;font-size:12px;color:#33445d}.card-body{padding:18px}.stock-hero{border-radius:11px;padding:20px}.info-row{padding:10px 4px;border-bottom-color:#edf1f6}.kardex-table{font-size:12px;min-width:730px}.kardex-table th{background:#f1f5fb;padding:11px 12px;border-bottom:1px solid #dce5f0}.kardex-table td{padding:11px 12px;border-bottom:1px solid #edf1f6}.tipo-e,.tipo-s{display:inline-flex;padding:5px 9px;border-radius:7px}.btn-back,.btn-edit-top{min-height:39px;padding:9px 14px;border-radius:9px;font-weight:800}.btn-edit-top{background:#fff8eb;border-color:#f2bd70;color:#a85d00}
 .stk-adjust-desc{margin:0 0 14px;color:#667891;font-size:12px;line-height:1.55}.stk-adjust-btn{width:100%;min-height:42px;border:1px solid #2563eb;border-radius:9px;background:#2563eb;color:#fff;font-size:12px;font-weight:850;cursor:pointer}.stk-adjust-btn:hover{background:#1d4ed8}.stk-stock-panel{padding:18px;border:1px solid #dce8fa;border-radius:12px;background:linear-gradient(145deg,#f0f6ff,#e7f0ff);text-align:center}.stk-stock-panel-label{color:#52647c;font-size:10px;font-weight:850;letter-spacing:.06em}.stk-stock-panel-number{margin:5px 0;color:#bd6908;font-size:34px;font-weight:900}.stk-stock-panel-note{color:#718096;font-size:10px}
 .stk-modal[hidden]{display:none!important}.stk-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(12,27,48,.58);backdrop-filter:blur(3px)}.stk-modal-box{width:min(100%,550px);max-height:90vh;overflow:auto;border:1px solid #dce5f0;border-radius:16px;background:#fff;box-shadow:0 24px 70px rgba(8,24,48,.28)}.stk-modal-head{display:flex;align-items:center;justify-content:space-between;padding:17px 20px;border-bottom:1px solid #e8edf4}.stk-modal-head h3{margin:0;font-size:16px;color:#192943}.stk-modal-close{width:35px;height:35px;border:1px solid #dce4ee;border-radius:9px;background:#fff;font-size:20px;cursor:pointer}.stk-modal-body{padding:20px}.stk-modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:15px 20px;border-top:1px solid #e8edf4;background:#fbfcfe}.stk-modal .field{margin-bottom:14px}.stk-modal .flabel{font-size:11px;margin-bottom:6px}.stk-modal .finput,.stk-modal .fselect{height:43px;padding:9px 12px;border-radius:9px}.stk-modal .tipo-btn{border-radius:9px;padding:11px}.stk-modal .btn-submit{min-height:42px;border-radius:9px;padding:10px 18px}.stk-cancel{min-height:42px;padding:9px 15px;border:1px solid #dce4ee;border-radius:9px;background:#fff;color:#52647c;font-weight:750;cursor:pointer}body.stk-modal-open{overflow:hidden}
-@media(max-width:900px){.layout{grid-template-columns:1fr}}@media(max-width:650px){.body{padding:18px 12px 28px}.erp-bar{padding:0 14px}.page-title{font-size:20px}.card-body{padding:14px}.stk-modal{padding:10px;align-items:flex-end}.stk-modal-box{max-height:94vh;border-radius:16px 16px 10px 10px}.stk-modal-head,.stk-modal-body{padding:16px}.stk-modal-foot{padding:13px 16px}.stk-modal-foot .btn-submit{flex:1}}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}@media(max-width:650px){.body{padding:18px 12px 28px}.page-title{font-size:20px}.card-body{padding:14px}.stk-modal{padding:10px;align-items:flex-end}.stk-modal-box{max-height:94vh;border-radius:16px 16px 10px 10px}.stk-modal-head,.stk-modal-body{padding:16px}.stk-modal-foot{padding:13px 16px}.stk-modal-foot .btn-submit{flex:1}}
 
 </style>
 
 <div class="page">
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-sep"></div>
-        <div class="erp-module">Kardex — {{ $sticker->nombre }}</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Inventario › Stickers › Kardex</span>
-</div>
-
 <div class="body">
 
 @if(session('success'))<div class="alert-ok">✅ {{ session('success') }}</div>@endif
@@ -91,7 +78,7 @@
     </div>
     <div style="display:flex;gap:7px;flex-wrap:wrap;">
         <a href="{{ route('stickers.edit', $sticker) }}" class="btn-edit-top">✏️ Editar</a>
-        <a href="{{ route('stickers.index') }}" class="btn-back">← Volver</a>
+        <a href="{{ route('supply-receipts.index') }}" class="btn-back">← Volver a suministros</a>
     </div>
 </div>
 
