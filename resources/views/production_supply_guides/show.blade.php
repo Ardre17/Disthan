@@ -29,6 +29,15 @@
 .sg-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;justify-content:flex-end;padding:13px 17px;background:#fafbfd;border-top:1px solid var(--line)}
 .sg-btn,.sg-btn-o,.sg-btn-d{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;border-radius:9px;font-size:.8rem;padding:9px 14px;cursor:pointer;line-height:1.2;font-weight:650}
 .sg-btn-o{background:#fff;border:1px solid #dce4ef;color:#2459b3}.sg-btn-o:hover{background:#f5f8ff;color:#1746a2}.sg-btn-d{background:var(--blue);border:1px solid var(--blue);color:#fff}.sg-btn-d:hover{background:#1d4ed8;color:#fff}
+.sg-actions form{display:flex;align-items:center;margin:0!important}
+.sg-actions .btn.sg-btn-o,.sg-actions .btn.sg-btn-d,.sg-actions .btn.sg-btn-danger{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:40px!important;padding:9px 14px!important;border-radius:9px!important;font-family:inherit!important;font-size:.8rem!important;font-weight:700!important;line-height:1.2!important;text-decoration:none!important;white-space:nowrap!important;box-shadow:none!important;transition:background .15s ease,border-color .15s ease,transform .15s ease!important}
+.sg-actions .btn.sg-btn-o{background:#fff!important;border:1px solid #dce4ef!important;color:#2459b3!important}
+.sg-actions .btn.sg-btn-o:hover{background:#f3f7ff!important;border-color:#b9ccef!important;color:#1746a2!important}
+.sg-actions .btn.sg-btn-danger{background:#fff!important;border:1px solid #f1b8bd!important;color:#b42332!important}
+.sg-actions .btn.sg-btn-danger:hover{background:#fff1f2!important;border-color:#e99aa2!important;color:#8f1724!important}
+.sg-actions .btn.sg-btn-d{background:var(--blue)!important;border:1px solid var(--blue)!important;color:#fff!important;box-shadow:0 2px 5px rgba(37,99,235,.16)!important}
+.sg-actions .btn.sg-btn-d:hover{background:#1d4ed8!important;border-color:#1d4ed8!important;transform:translateY(-1px)!important}
+.sg-actions .btn svg{width:15px;height:15px;flex:0 0 auto}
 .sg-prod-table{min-width:900px}.sg-prod-table td:first-child{font-weight:750;color:#1756b7;font-family:ui-monospace,Consolas,monospace}
 @media(max-width:768px){.sg-bar{align-items:flex-start}.sg-bar .acts{width:100%}.sg-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sg-body{padding:12px}.sg-actions{justify-content:flex-start}.sg-prod-table{min-width:900px}}
 </style>
@@ -53,6 +62,7 @@
             'edit'      => '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
             'list'      => '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
             'info'      => '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+            'calendar'  => '<rect x="3" y="4" width="18" height="17" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
         ][$n] ?? '';
         return new \Illuminate\Support\HtmlString('<svg class="sg-i" width="'.$s.'" height="'.$s.'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'.$p.'</svg>');
     };
@@ -184,7 +194,7 @@
                 <form method="POST" action="{{ route('production-supply-guides.destroy', $guide) }}" class="m-0" onsubmit="return confirm('¿Eliminar este borrador? Se borrarán sus detalles, no se modificará el stock y podrás generar otra guía para esta OP.');">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="btn btn-outline-danger">{{ $ico('alert', 15) }} Eliminar borrador</button>
+                    <button type="submit" class="btn sg-btn-danger">{{ $ico('alert', 15) }} Eliminar borrador</button>
                 </form>
                 <form method="POST" action="{{ route('production-supply-guides.confirm', $guide) }}" class="m-0" onsubmit="return confirm('¿Confirmas la guía? Esta acción descontará stock y no podrá repetirse.');">@csrf<button class="btn sg-btn-d">{{ $ico('check', 15) }} Confirmar y descontar stock</button></form>
             </div>

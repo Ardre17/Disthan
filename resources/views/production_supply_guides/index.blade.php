@@ -8,6 +8,12 @@
     color:var(--psg-ink);padding:18px 20px 26px;
 }
 .psg-page *{box-sizing:border-box}
+.psg-glyph{display:inline-flex;align-items:center;justify-content:center;min-width:1em;font-family:Arial,"Segoe UI Symbol",sans-serif;font-style:normal;font-weight:800;line-height:1;color:currentColor}
+.psg-stat-icon .psg-glyph{font-size:22px}
+.psg-header-icon .psg-glyph{font-size:27px}
+.psg-icon-btn .psg-glyph{font-size:19px}
+.psg-empty .psg-glyph{font-size:30px}
+.psg-btn .psg-glyph{font-size:16px}
 .psg-header{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
 .psg-header-icon{width:48px;height:48px;flex:0 0 48px;border-radius:14px;background:#eaf1ff;color:var(--psg-blue);display:grid;place-items:center;font-size:22px}
 .psg-heading{min-width:220px;flex:1}
@@ -58,7 +64,7 @@
 .psg-icon-btn{width:35px;height:35px;display:inline-grid;place-items:center;border:1px solid #dce6f5;background:#fff;color:var(--psg-blue);border-radius:9px;text-decoration:none}
 .psg-icon-btn:hover{background:#eff5ff;border-color:#c8d9f5;color:#1746a2}
 .psg-empty{padding:42px 16px;text-align:center;color:#7b8798}
-.psg-empty i{font-size:27px;display:block;margin-bottom:8px;color:#aab5c4}
+.psg-empty i,.psg-empty .psg-glyph{font-size:27px;display:block;margin:0 auto 8px;color:#aab5c4}
 .psg-footer{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--psg-line)}
 .psg-footer small{color:var(--psg-muted);font-size:.73rem}
 .psg-footer nav .pagination{margin:0}
@@ -70,42 +76,42 @@
 <div class="container-fluid psg-page">
     @if(session('success'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="bi bi-check-circle me-1"></i> {{ session('success') }}
+            <span class="psg-glyph me-1" aria-hidden="true">✓</span> {{ session('success') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
     @endif
     @if($errors->any())
-        <div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle me-1"></i> {{ $errors->first() }}</div>
+        <div class="alert alert-danger" role="alert"><span class="psg-glyph me-1" aria-hidden="true">!</span> {{ $errors->first() }}</div>
     @endif
 
     <header class="psg-header">
-        <div class="psg-header-icon"><i class="bi bi-clipboard2-check"></i></div>
+        <div class="psg-header-icon"><span aria-hidden="true">▤</span></div>
         <div class="psg-heading">
             <h1>Guías de salida por OP</h1>
             <p>Producción <span class="mx-1">·</span> Control de consumo de suministros</p>
         </div>
         <div class="psg-actions">
             <a href="{{ route('production-supply-guides.index') }}" class="psg-btn psg-btn-outline">
-                <i class="bi bi-arrow-clockwise"></i> Actualizar
+                <span class="psg-glyph" aria-hidden="true">↻</span> Actualizar
             </a>
         </div>
     </header>
 
     <section class="psg-stats" aria-label="Resumen de órdenes de producción">
         <article class="psg-stat">
-            <div class="psg-stat-icon"><i class="bi bi-layers"></i></div>
+            <div class="psg-stat-icon"><span class="psg-glyph" aria-hidden="true">▥</span></div>
             <div><div class="psg-stat-label">OP listadas</div><div class="psg-stat-value">{{ number_format($totalOrders) }}</div></div>
         </article>
         <article class="psg-stat">
-            <div class="psg-stat-icon"><i class="bi bi-clipboard"></i></div>
+            <div class="psg-stat-icon"><span class="psg-glyph" aria-hidden="true">▣</span></div>
             <div><div class="psg-stat-label">Sin guía</div><div class="psg-stat-value">{{ number_format($pendingCount) }}</div></div>
         </article>
         <article class="psg-stat is-warn">
-            <div class="psg-stat-icon"><i class="bi bi-pencil-square"></i></div>
+            <div class="psg-stat-icon"><span class="psg-glyph" aria-hidden="true">✎</span></div>
             <div><div class="psg-stat-label">En borrador</div><div class="psg-stat-value">{{ number_format($draftCount) }}</div></div>
         </article>
         <article class="psg-stat is-ok">
-            <div class="psg-stat-icon"><i class="bi bi-check-circle"></i></div>
+            <div class="psg-stat-icon"><span class="psg-glyph" aria-hidden="true">✓</span></div>
             <div><div class="psg-stat-label">Confirmadas</div><div class="psg-stat-value">{{ number_format($confirmedCount) }}</div></div>
         </article>
     </section>
@@ -126,11 +132,11 @@
         <form method="GET" action="{{ route('production-supply-guides.index') }}" class="psg-filter">
             <input type="hidden" name="estado" value="{{ $status }}">
             <div class="psg-search">
-                <i class="bi bi-search"></i>
+                <span class="psg-glyph" aria-hidden="true">⌕</span>
                 <input type="text" name="buscar" value="{{ $search }}" placeholder="Buscar por OP o producto..." aria-label="Buscar por OP o producto">
             </div>
-            <button class="psg-btn psg-btn-outline" type="submit"><i class="bi bi-search"></i> Buscar</button>
-            <a href="{{ route('production-supply-guides.index') }}" class="psg-btn psg-btn-outline"><i class="bi bi-x-circle"></i> Limpiar</a>
+            <button class="psg-btn psg-btn-outline" type="submit"><span class="psg-glyph" aria-hidden="true">⌕</span> Buscar</button>
+            <a href="{{ route('production-supply-guides.index') }}" class="psg-btn psg-btn-outline"><span class="psg-glyph" aria-hidden="true">×</span> Limpiar</a>
         </form>
 
         <div class="psg-table-wrap">
@@ -162,17 +168,17 @@
                         <td><span class="psg-date">{{ $guide?->confirmed_at ? $guide->confirmed_at->format('d/m/Y H:i') : ($guide?->created_at ? $guide->created_at->format('d/m/Y H:i') : '—') }}</span></td>
                         <td class="text-end">
                             @if($guide)
-                                <a class="psg-icon-btn" href="{{ route('production-supply-guides.show',$guide) }}" title="Ver detalle" aria-label="Ver detalle"><i class="bi bi-eye"></i></a>
+                                <a class="psg-icon-btn" href="{{ route('production-supply-guides.show',$guide) }}" title="Ver detalle" aria-label="Ver detalle"><span class="psg-glyph" aria-hidden="true">◉</span></a>
                             @else
                                 <form method="POST" action="{{ route('production-supply-guides.create',$order) }}" class="d-inline">
                                     @csrf
-                                    <button class="psg-btn psg-btn-primary" type="submit"><i class="bi bi-plus-circle"></i> Generar guía</button>
+                                    <button class="psg-btn psg-btn-primary" type="submit"><span class="psg-glyph" aria-hidden="true">＋</span> Generar guía</button>
                                 </form>
                             @endif
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="psg-empty"><i class="bi bi-inbox"></i>No se encontraron órdenes con los filtros seleccionados.</div></td></tr>
+                    <tr><td colspan="7"><div class="psg-empty"><span class="psg-glyph" aria-hidden="true">▱</span>No se encontraron órdenes con los filtros seleccionados.</div></td></tr>
                 @endforelse
                 </tbody>
             </table>
