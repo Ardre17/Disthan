@@ -196,7 +196,11 @@ foreach ($menu as $mk => $m) {
     }
 
     foreach ($items as $i => $it) {
-        $items[$i]['url'] = isset($it['route']) ? route($it['route']) : $it['href'];
+        $items[$i]['url'] = (
+    !empty($it['route']) && \Illuminate\Support\Facades\Route::has($it['route'])
+)
+    ? route($it['route'])
+    : ($it['href'] ?? '#');
     }
     $menu[$mk]['items'] = $items;
 }
