@@ -1,82 +1,187 @@
 @extends('layouts.app')
 @section('content')
 <style>
-.sg-index{--blue:#2563eb;--blue-dark:#1746a2;--line:#e5eaf1;--muted:#718096;color:#172033}
-.sg-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
-.sg-mark{width:54px;height:54px;border-radius:14px;background:#e8f0ff;color:var(--blue);display:grid;place-items:center;font-size:25px}
-.sg-heading{min-width:230px;flex:1}.sg-heading h2{font-size:1.35rem;font-weight:750;margin:0;color:#172033}.sg-heading p{margin:3px 0 0;color:#7b8798;font-size:.82rem}
-.sg-stat{background:#fff;border:1px solid var(--line);border-radius:13px;padding:12px 15px;display:flex;align-items:center;gap:12px;min-height:76px;height:100%}
-.sg-stat .ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#eaf1ff;color:#2563eb;font-size:18px;flex:0 0 auto}
-.sg-stat.warn .ic{background:#fff3dc;color:#d28a13}.sg-stat.ok .ic{background:#e3f7eb;color:#159451}.sg-stat .label{font-size:.66rem;color:#7b8798;text-transform:uppercase;letter-spacing:.45px;font-weight:700}.sg-stat .value{font-size:1.35rem;line-height:1.2;font-weight:750;color:#172033}
-.sg-tabs{display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);margin:18px 0 14px;padding-bottom:7px;overflow-x:auto}
-.sg-tab{display:inline-flex;align-items:center;gap:8px;padding:9px 17px;border-radius:10px;text-decoration:none;color:#526174;font-size:.82rem;font-weight:650;white-space:nowrap}.sg-tab.active{background:var(--blue);color:#fff}.sg-tab .count{font-size:.72rem;opacity:.8}
-.sg-panel{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 2px 7px rgba(28,49,79,.035)}
-.sg-filter{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sg-filter .search{flex:1;min-width:220px;position:relative}.sg-filter .search input{padding-left:38px}.sg-filter .search i{position:absolute;left:13px;top:11px;color:#8793a4}
-.sg-index .form-control,.sg-index .form-select{border-color:#e1e6ee;border-radius:9px;min-height:40px;font-size:.82rem}.sg-index .form-control:focus,.sg-index .form-select:focus{border-color:#8bb2ff;box-shadow:0 0 0 .16rem rgba(37,99,235,.1)}
-.sg-btn{border-radius:9px;padding:9px 14px;font-size:.8rem;font-weight:650;display:inline-flex;align-items:center;gap:7px;text-decoration:none;white-space:nowrap}.sg-btn-primary{background:var(--blue);border:1px solid var(--blue);color:#fff}.sg-btn-primary:hover{background:#1d4ed8;color:#fff}.sg-btn-outline{background:#fff;border:1px solid #dce4ef;color:#2757a8}.sg-btn-outline:hover{background:#f5f8ff;color:#1746a2}
-.sg-table{margin:0;width:100%;min-width:950px}.sg-table thead th{background:#f7f9fc;color:#657286;border-top:0;border-bottom:1px solid var(--line);padding:12px 12px;font-size:.67rem;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap;font-weight:750}.sg-table tbody td{padding:12px;border-color:#edf0f5;vertical-align:middle;font-size:.82rem}.sg-table tbody tr:hover{background:#f9fbff}
-.sg-op{font-weight:750;color:#1756b7;text-decoration:none;font-family:ui-monospace,Consolas,monospace}.sg-product{font-weight:600;color:#293548}.sg-muted{color:#7b8798}.sg-state{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 10px;font-size:.67rem;font-weight:750;white-space:nowrap}.sg-state:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}.sg-state.pending{background:#edf3ff;color:#2861c9}.sg-state.draft{background:#fff4dc;color:#a36b00}.sg-state.confirmed{background:#e3f7eb;color:#16834b}
-.sg-icon-btn{width:34px;height:34px;display:inline-grid;place-items:center;border:1px solid #e0e6ef;background:#fff;color:#2563eb;border-radius:8px;text-decoration:none}.sg-icon-btn:hover{background:#eff5ff}.sg-empty{padding:44px 16px;text-align:center;color:#7b8798}.sg-footer{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.sg-footer small{color:#7b8798}
-@media(max-width:767px){.sg-stat{min-height:68px}.sg-heading h2{font-size:1.15rem}.sg-filter>*{width:100%}.sg-filter .search{min-width:100%}}
+/* DISTAN | Producción - Guías de salida por OP */
+.psg-page{
+    --psg-blue:#2563eb;--psg-blue-dark:#1d4ed8;--psg-ink:#172033;--psg-muted:#718096;
+    --psg-line:#e5eaf1;--psg-soft:#f5f7fb;--psg-green:#16834b;--psg-amber:#a36b00;
+    color:var(--psg-ink);padding:18px 20px 26px;
+}
+.psg-page *{box-sizing:border-box}
+.psg-header{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.psg-header-icon{width:48px;height:48px;flex:0 0 48px;border-radius:14px;background:#eaf1ff;color:var(--psg-blue);display:grid;place-items:center;font-size:22px}
+.psg-heading{min-width:220px;flex:1}
+.psg-heading h1{font-size:1.28rem;line-height:1.25;font-weight:750;margin:0;color:var(--psg-ink)}
+.psg-heading p{font-size:.8rem;color:var(--psg-muted);margin:4px 0 0}
+.psg-actions{display:flex;gap:8px;align-items:center}
+.psg-btn{min-height:38px;padding:8px 13px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:.78rem;font-weight:700;text-decoration:none;white-space:nowrap;transition:.15s ease;cursor:pointer}
+.psg-btn-outline{background:#fff;border:1px solid #dce4ef;color:#315b9f}
+.psg-btn-outline:hover{background:#f4f7ff;border-color:#c6d6f4;color:#1746a2}
+.psg-btn-primary{background:var(--psg-blue);border:1px solid var(--psg-blue);color:#fff}
+.psg-btn-primary:hover{background:var(--psg-blue-dark);border-color:var(--psg-blue-dark);color:#fff}
+.psg-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.psg-stat{min-height:88px;background:#fff;border:1px solid var(--psg-line);border-radius:13px;padding:14px 16px;display:flex;align-items:center;gap:13px;box-shadow:0 2px 8px rgba(28,49,79,.025)}
+.psg-stat-icon{width:42px;height:42px;flex:0 0 42px;border-radius:13px;background:#eaf1ff;color:var(--psg-blue);display:grid;place-items:center;font-size:18px}
+.psg-stat.is-warn .psg-stat-icon{background:#fff4df;color:#c18412}
+.psg-stat.is-ok .psg-stat-icon{background:#e5f6ed;color:var(--psg-green)}
+.psg-stat-label{font-size:.65rem;line-height:1.3;text-transform:uppercase;letter-spacing:.45px;font-weight:750;color:var(--psg-muted);margin-bottom:4px}
+.psg-stat-value{font-size:1.45rem;line-height:1.1;font-weight:800;color:var(--psg-ink);font-variant-numeric:tabular-nums}
+.psg-tabs-wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;flex-wrap:wrap}
+.psg-tabs{display:flex;gap:6px;align-items:center;overflow-x:auto;padding:3px 0 5px;max-width:100%}
+.psg-tab{display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:9px;text-decoration:none;color:#5c687a;font-size:.77rem;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.psg-tab:hover{background:#eef3fb;color:#244f96}
+.psg-tab.active{background:var(--psg-blue);color:#fff;box-shadow:0 3px 8px rgba(37,99,235,.18)}
+.psg-tab-count{font-size:.68rem;opacity:.82;font-variant-numeric:tabular-nums}
+.psg-panel{background:#fff;border:1px solid var(--psg-line);border-radius:14px;overflow:hidden;box-shadow:0 3px 12px rgba(28,49,79,.035)}
+.psg-filter{display:flex;align-items:center;gap:9px;padding:13px 15px;border-bottom:1px solid var(--psg-line);flex-wrap:wrap}
+.psg-search{position:relative;flex:1;min-width:240px;max-width:440px}
+.psg-search i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#8793a4;font-size:14px;pointer-events:none}
+.psg-search input{width:100%;height:39px;border:1px solid #dfe5ee;border-radius:9px;background:#fff;padding:8px 12px 8px 37px;font-size:.79rem;color:var(--psg-ink);outline:none}
+.psg-search input:focus{border-color:#8bb2ff;box-shadow:0 0 0 3px rgba(37,99,235,.09)}
+.psg-table-wrap{width:100%;overflow-x:auto}
+.psg-table{width:100%;min-width:940px;border-collapse:separate;border-spacing:0;margin:0}
+.psg-table thead th{background:#f7f9fc;color:#657286;border-bottom:1px solid var(--psg-line);padding:12px 13px;text-align:left;font-size:.64rem;letter-spacing:.45px;text-transform:uppercase;white-space:nowrap;font-weight:800}
+.psg-table thead th:first-child{padding-left:17px}
+.psg-table tbody td{padding:13px;border-bottom:1px solid #edf0f5;vertical-align:middle;font-size:.78rem;color:#3c485b}
+.psg-table tbody tr:last-child td{border-bottom:0}
+.psg-table tbody tr:hover{background:#f9fbff}
+.psg-table .text-end{text-align:right}
+.psg-op{font-weight:800;color:#1756b7;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap}
+.psg-product{font-weight:700;color:#293548;min-width:190px}
+.psg-number{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums;font-weight:700;color:#34445a}
+.psg-date{white-space:nowrap;color:#657286;font-size:.74rem}
+.psg-state{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:6px 10px;font-size:.67rem;font-weight:800;white-space:nowrap}
+.psg-state:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.psg-state.pending{background:#edf3ff;color:#2861c9}
+.psg-state.draft{background:#fff4dc;color:#a36b00}
+.psg-state.confirmed{background:#e3f7eb;color:#16834b}
+.psg-icon-btn{width:35px;height:35px;display:inline-grid;place-items:center;border:1px solid #dce6f5;background:#fff;color:var(--psg-blue);border-radius:9px;text-decoration:none}
+.psg-icon-btn:hover{background:#eff5ff;border-color:#c8d9f5;color:#1746a2}
+.psg-empty{padding:42px 16px;text-align:center;color:#7b8798}
+.psg-empty i{font-size:27px;display:block;margin-bottom:8px;color:#aab5c4}
+.psg-footer{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--psg-line)}
+.psg-footer small{color:var(--psg-muted);font-size:.73rem}
+.psg-footer nav .pagination{margin:0}
+.psg-page .alert{border-radius:10px;font-size:.82rem}
+@media(max-width:991px){.psg-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:575px){.psg-page{padding:13px 10px 20px}.psg-header{align-items:flex-start}.psg-heading h1{font-size:1.12rem}.psg-actions{width:100%}.psg-actions .psg-btn{flex:1}.psg-stats{gap:8px}.psg-stat{padding:11px;min-height:76px;gap:9px}.psg-stat-icon{width:36px;height:36px;flex-basis:36px;font-size:16px}.psg-stat-value{font-size:1.25rem}.psg-filter{padding:11px}.psg-search{min-width:100%;max-width:none}.psg-filter .psg-btn{flex:1}}
 </style>
-<div class="container-fluid py-3 sg-index">
-    @if(session('success'))<div class="alert alert-success alert-dismissible fade show">{{ session('success') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>@endif
-    @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 
-    <div class="sg-top">
-        <div class="sg-mark"><i class="bi bi-clipboard2-check"></i></div>
-        <div class="sg-heading"><h2>Guías de salida por OP</h2><p>Producción · Control de consumo de suministros</p></div>
-        <div class="d-flex gap-2 ms-auto"><a href="{{ route('production-supply-guides.index') }}" class="sg-btn sg-btn-outline"><i class="bi bi-arrow-clockwise"></i> Actualizar</a></div>
+<div class="container-fluid psg-page">
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle me-1"></i> {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    @endif
+    @if($errors->any())
+        <div class="alert alert-danger" role="alert"><i class="bi bi-exclamation-triangle me-1"></i> {{ $errors->first() }}</div>
+    @endif
+
+    <header class="psg-header">
+        <div class="psg-header-icon"><i class="bi bi-clipboard2-check"></i></div>
+        <div class="psg-heading">
+            <h1>Guías de salida por OP</h1>
+            <p>Producción <span class="mx-1">·</span> Control de consumo de suministros</p>
+        </div>
+        <div class="psg-actions">
+            <a href="{{ route('production-supply-guides.index') }}" class="psg-btn psg-btn-outline">
+                <i class="bi bi-arrow-clockwise"></i> Actualizar
+            </a>
+        </div>
+    </header>
+
+    <section class="psg-stats" aria-label="Resumen de órdenes de producción">
+        <article class="psg-stat">
+            <div class="psg-stat-icon"><i class="bi bi-layers"></i></div>
+            <div><div class="psg-stat-label">OP listadas</div><div class="psg-stat-value">{{ number_format($totalOrders) }}</div></div>
+        </article>
+        <article class="psg-stat">
+            <div class="psg-stat-icon"><i class="bi bi-clipboard"></i></div>
+            <div><div class="psg-stat-label">Sin guía</div><div class="psg-stat-value">{{ number_format($pendingCount) }}</div></div>
+        </article>
+        <article class="psg-stat is-warn">
+            <div class="psg-stat-icon"><i class="bi bi-pencil-square"></i></div>
+            <div><div class="psg-stat-label">En borrador</div><div class="psg-stat-value">{{ number_format($draftCount) }}</div></div>
+        </article>
+        <article class="psg-stat is-ok">
+            <div class="psg-stat-icon"><i class="bi bi-check-circle"></i></div>
+            <div><div class="psg-stat-label">Confirmadas</div><div class="psg-stat-value">{{ number_format($confirmedCount) }}</div></div>
+        </article>
+    </section>
+
+    <div class="psg-tabs-wrap">
+        <nav class="psg-tabs" aria-label="Filtrar por estado">
+            @foreach(['TODAS'=>'Todas','PENDIENTES'=>'Sin guía','BORRADOR'=>'En borrador','CONFIRMADA'=>'Confirmadas'] as $key=>$label)
+                <a class="psg-tab {{ $status === $key ? 'active' : '' }}"
+                   href="{{ route('production-supply-guides.index', array_filter(['estado'=>$key,'buscar'=>$search])) }}">
+                    {{ $label }}
+                    <span class="psg-tab-count">{{ number_format($key==='TODAS'?$totalOrders:($key==='PENDIENTES'?$pendingCount:($key==='BORRADOR'?$draftCount:$confirmedCount))) }}</span>
+                </a>
+            @endforeach
+        </nav>
     </div>
 
-    <div class="row g-2 mb-3">
-        <div class="col-6 col-xl-3"><div class="sg-stat"><div class="ic"><i class="bi bi-layers"></i></div><div><div class="label">OP listadas</div><div class="value">{{ number_format($totalOrders) }}</div></div></div></div>
-        <div class="col-6 col-xl-3"><div class="sg-stat"><div class="ic"><i class="bi bi-clipboard"></i></div><div><div class="label">Sin guía</div><div class="value">{{ number_format($pendingCount) }}</div></div></div></div>
-        <div class="col-6 col-xl-3"><div class="sg-stat warn"><div class="ic"><i class="bi bi-pencil-square"></i></div><div><div class="label">En borrador</div><div class="value">{{ number_format($draftCount) }}</div></div></div></div>
-        <div class="col-6 col-xl-3"><div class="sg-stat ok"><div class="ic"><i class="bi bi-check-circle"></i></div><div><div class="label">Confirmadas</div><div class="value">{{ number_format($confirmedCount) }}</div></div></div></div>
-    </div>
-
-    <nav class="sg-tabs">
-        @foreach(['TODAS'=>'Todas','PENDIENTES'=>'Sin guía','BORRADOR'=>'En borrador','CONFIRMADA'=>'Confirmadas'] as $key=>$label)
-            <a class="sg-tab {{ $status === $key ? 'active' : '' }}" href="{{ route('production-supply-guides.index', array_filter(['estado'=>$key,'buscar'=>$search])) }}">{{ $label }} <span class="count">{{ number_format($key==='TODAS'?$totalOrders:($key==='PENDIENTES'?$pendingCount:($key==='BORRADOR'?$draftCount:$confirmedCount))) }}</span></a>
-        @endforeach
-    </nav>
-
-    <div class="sg-panel">
-        <form method="GET" action="{{ route('production-supply-guides.index') }}" class="sg-filter">
+    <section class="psg-panel">
+        <form method="GET" action="{{ route('production-supply-guides.index') }}" class="psg-filter">
             <input type="hidden" name="estado" value="{{ $status }}">
-            <div class="search"><i class="bi bi-search"></i><input type="text" name="buscar" value="{{ $search }}" class="form-control" placeholder="Buscar por OP o producto..."></div>
-            <button class="sg-btn sg-btn-outline" type="submit"><i class="bi bi-search"></i> Buscar</button>
-            <a href="{{ route('production-supply-guides.index') }}" class="sg-btn sg-btn-outline"><i class="bi bi-x-circle"></i> Limpiar</a>
+            <div class="psg-search">
+                <i class="bi bi-search"></i>
+                <input type="text" name="buscar" value="{{ $search }}" placeholder="Buscar por OP o producto..." aria-label="Buscar por OP o producto">
+            </div>
+            <button class="psg-btn psg-btn-outline" type="submit"><i class="bi bi-search"></i> Buscar</button>
+            <a href="{{ route('production-supply-guides.index') }}" class="psg-btn psg-btn-outline"><i class="bi bi-x-circle"></i> Limpiar</a>
         </form>
-        <div class="table-responsive">
-            <table class="table sg-table align-middle">
-                <thead><tr><th>OP</th><th>Producto</th><th class="text-end">Producción real</th><th>Finalizada</th><th>Estado guía</th><th>Fecha guía</th><th class="text-end">Acciones</th></tr></thead>
+
+        <div class="psg-table-wrap">
+            <table class="psg-table">
+                <thead>
+                    <tr>
+                        <th>OP</th>
+                        <th>Producto</th>
+                        <th class="text-end">Producción real</th>
+                        <th>Finalizada</th>
+                        <th>Estado guía</th>
+                        <th>Fecha guía</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
                 <tbody>
                 @forelse($orders as $order)
-                    @php $guide=$order->supplyGuide; $state=$guide?->estado==='CONFIRMADA'?'confirmed':($guide?->estado==='BORRADOR'?'draft':'pending'); $label=$guide?->estado==='CONFIRMADA'?'Confirmada':($guide?->estado==='BORRADOR'?'Borrador':'Sin guía'); @endphp
+                    @php
+                        $guide = $order->supplyGuide;
+                        $state = $guide?->estado === 'CONFIRMADA' ? 'confirmed' : ($guide?->estado === 'BORRADOR' ? 'draft' : 'pending');
+                        $label = $guide?->estado === 'CONFIRMADA' ? 'Confirmada' : ($guide?->estado === 'BORRADOR' ? 'Borrador' : 'Sin guía');
+                    @endphp
                     <tr>
-                        <td><span class="sg-op">{{ $order->number }}</span></td>
-                        <td><span class="sg-product">{{ $order->product?->nombre ?? 'Producto no disponible' }}</span></td>
-                        <td class="text-end font-monospace">{{ number_format((float)$order->produced_quantity,2) }}</td>
-                        <td>{{ $order->supplies_eligible_at ? \Carbon\Carbon::parse($order->supplies_eligible_at)->format('d/m/Y H:i') : '—' }}</td>
-                        <td><span class="sg-state {{ $state }}">{{ $label }}</span></td>
-                        <td>{{ $guide?->confirmed_at ? $guide->confirmed_at->format('d/m/Y H:i') : ($guide?->created_at ? $guide->created_at->format('d/m/Y H:i') : '—') }}</td>
+                        <td><span class="psg-op">{{ $order->number }}</span></td>
+                        <td><span class="psg-product">{{ $order->product?->nombre ?? 'Producto no disponible' }}</span></td>
+                        <td class="text-end"><span class="psg-number">{{ number_format((float)$order->produced_quantity,2) }}</span></td>
+                        <td><span class="psg-date">{{ $order->supplies_eligible_at ? \Carbon\Carbon::parse($order->supplies_eligible_at)->format('d/m/Y H:i') : '—' }}</span></td>
+                        <td><span class="psg-state {{ $state }}">{{ $label }}</span></td>
+                        <td><span class="psg-date">{{ $guide?->confirmed_at ? $guide->confirmed_at->format('d/m/Y H:i') : ($guide?->created_at ? $guide->created_at->format('d/m/Y H:i') : '—') }}</span></td>
                         <td class="text-end">
                             @if($guide)
-                                <a class="sg-icon-btn" href="{{ route('production-supply-guides.show',$guide) }}" title="Ver detalle"><i class="bi bi-eye"></i></a>
+                                <a class="psg-icon-btn" href="{{ route('production-supply-guides.show',$guide) }}" title="Ver detalle" aria-label="Ver detalle"><i class="bi bi-eye"></i></a>
                             @else
-                                <form method="POST" action="{{ route('production-supply-guides.create',$order) }}" class="d-inline">@csrf<button class="sg-btn sg-btn-primary" type="submit"><i class="bi bi-plus-circle"></i> Generar guía</button></form>
+                                <form method="POST" action="{{ route('production-supply-guides.create',$order) }}" class="d-inline">
+                                    @csrf
+                                    <button class="psg-btn psg-btn-primary" type="submit"><i class="bi bi-plus-circle"></i> Generar guía</button>
+                                </form>
                             @endif
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7"><div class="sg-empty"><i class="bi bi-inbox fs-2 d-block mb-2"></i>No se encontraron órdenes con los filtros seleccionados.</div></td></tr>
+                    <tr><td colspan="7"><div class="psg-empty"><i class="bi bi-inbox"></i>No se encontraron órdenes con los filtros seleccionados.</div></td></tr>
                 @endforelse
                 </tbody>
             </table>
         </div>
-        <div class="sg-footer"><small>Mostrando {{ $orders->firstItem() ?? 0 }}–{{ $orders->lastItem() ?? 0 }} de {{ $orders->total() }} registros</small>{{ $orders->links() }}</div>
-    </div>
+
+        <footer class="psg-footer">
+            <small>Mostrando {{ $orders->firstItem() ?? 0 }}–{{ $orders->lastItem() ?? 0 }} de {{ $orders->total() }} registros</small>
+            {{ $orders->links() }}
+        </footer>
+    </section>
 </div>
 @endsection
