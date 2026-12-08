@@ -1,5 +1,5 @@
 @php
-$role = auth()->user()->role;
+$role = strtolower(trim((string) auth()->user()->role));
 $url  = request()->path();
 
 // Cantidad de notificaciones (campana). 0 = sin globo rojo.
@@ -69,6 +69,9 @@ $menu = [
 
             ['label' => 'Dalsa',         'icon' => 'factory',  'route' => 'dalsa.index',
              'roles' => ['admin','gerencia'], 'paths' => ['dalsa']],
+
+            ['label' => 'Guías y Kardex Dalsa', 'icon' => 'clipboard', 'route' => 'dalsa.guides.index',
+             'roles' => ['admin','gerencia'], 'routes' => ['dalsa.guides.*'], 'paths' => ['dalsa/guias']],
         ],
     ],
 
@@ -178,6 +181,12 @@ $can = function ($it) use ($role) {
 };
 
 foreach ($menu as $mk => $m) {
+    // Respetar también los roles definidos en las secciones principales.
+    if (!empty($m['roles']) && !in_array($role, $m['roles'], true)) {
+        unset($menu[$mk]);
+        continue;
+    }
+
     if (empty($m['group'])) continue;
 
     $items = array_values(array_filter($m['items'], $can));
@@ -270,8 +279,9 @@ $userName = Auth::user()->name;
     font-family:var(--font);
     font-size:13px;
     padding:10px 14px 0;
-    position:relative;   /* cambia a sticky + top:0 + z-index:1000 si lo quieres fijo */
-    z-index:900;
+    position:sticky;
+    top:0;
+    z-index:1050;
 }
 .nv-card{
     background:var(--nv-bg);
