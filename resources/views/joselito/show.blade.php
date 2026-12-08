@@ -56,6 +56,7 @@
 </style>
 
 
+<style>
 :root{--j-bg:#f3f6fb;--j-card:#fff;--j-line:#dfe7f1;--j-ink:#17243a;--j-muted:#687991;--j-blue:#2563eb;--j-green:#16834d;--j-green-bg:#e9f7ef;--j-amber:#b96b0e;--j-amber-bg:#fff5e6;--j-red:#c93636;--j-shadow:0 4px 16px rgba(26,48,78,.055)}
 .j-page{background:var(--j-bg);color:var(--j-ink);font:13px 'Segoe UI',Arial,sans-serif;min-height:calc(100vh - 55px);padding:24px 22px 34px;margin:-20px -20px 0}
 .j-wrap{max-width:1500px;margin:0 auto}
@@ -115,7 +116,7 @@
 .j-actions{display:flex;gap:9px;flex-wrap:wrap;padding:0 17px 17px}
 @media(max-width:900px){.j-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.j-layout{grid-template-columns:1fr}}
 @media(max-width:620px){.j-page{padding:21px 12px 28px;margin:-20px -12px 0}.j-title{font-size:20px}.j-principles{grid-template-columns:1fr}.j-fields{grid-template-columns:1fr}.j-kpis{gap:8px}.j-kpi{padding:12px}.j-kpi-value{font-size:23px}}
-
+</style>
 
 <div class="j-page"><div class="j-wrap">
 <div class="j-body">
