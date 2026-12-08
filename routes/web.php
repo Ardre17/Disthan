@@ -400,7 +400,8 @@ Route::prefix('pallets')->group(function () {
 });
 
 Route::resource('dalsa', DalsaController::class)
-     ->only(['index','create','store','show']);
+     ->only(['index','create','store','show'])
+     ->whereNumber('dalsa'); // Evita que /dalsa/guias se interprete como un ID antiguo.
 
 Route::post('dalsa/{dalsa}/movimiento', [DalsaController::class, 'movimiento'])
      ->name('dalsa.movimiento');
@@ -707,11 +708,6 @@ Route::get(
 |--------------------------------------------------------------------------
 */
 
-/*
-|--------------------------------------------------------------------------
-| PREPARACIÓN DE PEDIDOS
-|--------------------------------------------------------------------------
-*/
 
 Route::prefix('preparation')
     ->name('preparation.')
