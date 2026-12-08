@@ -747,7 +747,7 @@ Route::prefix('preparation')
         Route::post('/{order}/finish', 'finish')
             ->name('finish');
     });
-
+ 
 });
 
 require __DIR__.'/auth.php';
