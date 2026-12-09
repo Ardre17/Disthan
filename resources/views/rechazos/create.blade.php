@@ -132,7 +132,11 @@
 <div class="body">
 <div class="brand-header">
   <div class="brand-left">
-    <img class="brand-logo" src="{ asset('icons/valle-fertil-logo-transparente.png') }" alt="Valle Fértil">
+   <img
+    src="{{ asset('icons/valle-fertil-logo-transparente.png') }}"
+    alt="Valle Fértil"
+    class="brand-logo"
+>
     <span class="brand-divider"></span>
     <span class="brand-module">Ventas · Registrar rechazo</span>
   </div>
