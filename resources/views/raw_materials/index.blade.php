@@ -61,7 +61,6 @@
                 <div class="raw-subtitle">Inventario, niveles de stock y trazabilidad</div>
             </div>
             <div class="raw-actions">
-                <a href="{{ route('raw-material-entries.create') }}" class="raw-btn">📥 Entrada de stock</a>
                 <a href="{{ route('product-entries.index') }}" class="raw-btn">📦 Entrada Tienda</a>
                 <a href="{{ route('raw-materials.create') }}" class="raw-btn primary">＋ Nueva materia prima</a>
             </div>
