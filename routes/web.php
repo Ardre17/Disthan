@@ -80,6 +80,13 @@ Route::put(
   ->name('supply-orders.update');
 
 Route::middleware(['auth'])->group(function () {
+    // Dentro del grupo middleware('auth') y prefijo/name reconciliacion existentes:
+Route::get('/plantilla-csv', [ReconciliacionController::class, 'downloadTemplate'])->name('template');
+Route::post('/guardar', [ReconciliacionController::class, 'save'])->name('save');
+Route::get('/{id}', [ReconciliacionController::class, 'show'])->whereNumber('id')->name('show');
+Route::post('/{id}/comparar', [ReconciliacionController::class, 'compare'])->whereNumber('id')->name('compare');
+Route::delete('/{id}', [ReconciliacionController::class, 'destroy'])->whereNumber('id')->name('destroy');
+
     Route::prefix('centro-suministros')->name('supply-receipts.')->group(function () {
         Route::get('/', [LabelController::class, 'index'])->name('index');
         Route::get('/crear', [SupplyReceiptController::class, 'create'])->name('create');

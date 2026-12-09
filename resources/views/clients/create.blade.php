@@ -53,8 +53,8 @@
 .breadcrumb{font-size:11px;color:#94a3b8;display:flex;align-items:center;gap:5px;}
 
 /* Layout */
-.grid-main{display:grid;grid-template-columns:1fr 260px;gap:14px;max-width:960px;}
-@media(max-width:800px){.grid-main{grid-template-columns:1fr;}}
+.grid-main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;width:100%;max-width:none;}
+@media(max-width:900px){.grid-main{grid-template-columns:minmax(0,1fr) 280px;}}@media(max-width:760px){.grid-main{grid-template-columns:1fr;}}
 
 /* Cards */
 .sec-card{background:var(--erp-surface);border:1px solid var(--erp-border);border-radius:4px;margin-bottom:10px;}
@@ -186,7 +186,6 @@
         <div class="page-title">Registrar nuevo cliente</div>
         <div class="page-sub">Completa los datos del cliente para agregarlo al sistema</div>
     </div>
-    <div class="breadcrumb">🏠 Clientes › Nuevo cliente</div>
 </div>
 
 {{-- ── Form ── --}}

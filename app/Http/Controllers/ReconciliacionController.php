@@ -18,9 +18,12 @@ class ReconciliacionController extends Controller
 {
     public function index()
     {
+        foreach (Storage::disk('local')->files('reconciliacion-temp') as $file) {
+            if (Storage::disk('local')->lastModified($file) < now()->subDay()->timestamp) Storage::disk('local')->delete($file);
+        }
         return view('reconciliacion.index', [
             'productos' => Product::query()->orderBy('nombre')->get(['id', 'nombre', 'sku']),
-            'historial' => DB::table('reconciliaciones')->orderByDesc('id')->limit(30)->get(),
+            'historial' => collect(),
         ]);
     }
 
@@ -117,7 +120,7 @@ class ReconciliacionController extends Controller
             'archivoNombre' => $request->file('archivo_csv')->getClientOriginalName(),
             'previewCount' => count($rows),
             'previewToken' => $token,
-            'historial' => DB::table('reconciliaciones')->orderByDesc('id')->limit(30)->get(),
+            'historial' => collect(),
         ]);
     }
 
@@ -177,9 +180,38 @@ class ReconciliacionController extends Controller
         });
 
         Storage::disk('local')->delete($path);
-        return redirect()->route('reconciliacion.index')->with('success', "Se guardó la conciliación #{$id} con {$count} movimientos. El stock de DISTAN no fue modificado.");
+        return redirect()->route('reconciliacion.show', $id)->with('success', "Análisis #{$id} preparado con {$count} movimientos. Ejecuta la comparación con el Kardex. El stock no fue modificado.");
     }
 
+
+    /** Descarga una plantilla CSV compatible con el importador. */
+    public function downloadTemplate()
+    {
+        $headers = ['Razón social', 'Emisión', 'Ingresos', 'Salidas', 'Documento', 'Tipo', 'Observaciones'];
+        $sample = ['CLIENTE DE EJEMPLO', '01/12/2026', '150.000', '0.000', 'FAC-000001', 'Ingreso', 'Fila de ejemplo: reemplazar por datos reales'];
+        $callback = function () use ($headers, $sample) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\\xEF\\xBB\\xBF");
+            fputcsv($out, $headers, ';');
+            fputcsv($out, $sample, ';');
+            fclose($out);
+        };
+        return response()->streamDownload($callback, 'plantilla_conciliacion_distan.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /** Elimina el análisis y sus movimientos asociados. */
+    public function destroy($id)
+    {
+        $exists = DB::table('reconciliaciones')->where('id', $id)->exists();
+        abort_unless($exists, 404);
+        DB::transaction(function () use ($id) {
+            DB::table('reconciliacion_movimientos')->where('reconciliacion_id', $id)->delete();
+            DB::table('reconciliaciones')->where('id', $id)->delete();
+        });
+        return redirect()->route('reconciliacion.index')->with('success', 'El análisis y sus movimientos fueron eliminados definitivamente.');
+    }
 
     /** Muestra el detalle comparativo guardado de una conciliación. */
     public function show(Request $request, $id)
