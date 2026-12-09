@@ -6,31 +6,10 @@
 
 
         <div class="vf-brand"><div class="vf-brand-left"><img class="vf-logo" src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil"><span class="vf-brand-sep"></span><span class="vf-brand-name">Operaciones · Registrar salida</span></div><span class="vf-brand-crumb">Operaciones / Abastecimiento / Salidas</span></div>
-<div style="display:flex; align-items:center; justify-content:space-between; gap:20px;">
-            <div>
-                <h2 style="margin:0; font-size:1.5rem; font-weight:800; color:#1e3a5f;">
-                    🚚 Registrar salida
-                </h2>
-
-                <p style="margin:5px 0 0; color:#64748b; font-size:0.85rem;">
-                    Registra los suministros que serán enviados a la planta.
-                </p>
-            </div>
-
-            <a href="{{ route('supply-orders.show', $supplyOrder) }}"
-               style="
-                    text-decoration:none;
-                    color:#475569;
-                    background:#f1f5f9;
-                    border:1px solid #cbd5e1;
-                    padding:10px 16px;
-                    border-radius:3px;
-                    font-size:0.85rem;
-                    font-weight:700;
-               ">
-                ← Volver al detalle
-            </a>
-        </div>
+<div class="dispatch-top-actions"><a href="{{ route('supply-orders.show', $supplyOrder) }}"
+               class="btn-back-detail">
+                <span aria-hidden="true">←</span> Volver al detalle
+            </a></div>
 
 
 
@@ -199,7 +178,7 @@
                 font-size:0.8rem;
             ">
                 Pendiente:
-                <strong style="color:#fbbf24;">
+                <strong class="pending-number">
                     {{ number_format($totalPendiente, 2) }}
                 </strong>
             </div>
@@ -355,11 +334,13 @@
                                         <span style="
                                             display:inline-block;
                                             padding:5px 9px;
-                                            border-radius:7px;
-                                            background:#3b2b0b;
-                                            color:#fbbf24;
+                                            border-radius:0;
+                                            background:transparent;
+                                            color:#c58a13;
                                             font-weight:800;
                                             font-size:0.8rem;
+                                            padding:0;
+                                            box-shadow:none;
                                         ">
                                             {{ number_format($pendiente, 2) }}
                                         </span>
@@ -512,12 +493,12 @@
                     align-items:center;
                     gap:15px;
                     padding:18px 22px;
-                    background:#071522;
-                    border-top:1px solid #c9d4e0;
+                    background:#f1f5f9;
+                    border-top:1px solid #dbe3ec;
                 ">
 
                     <div style="
-                        color:#64748b;
+                        color:#334155;
                         font-size:0.8rem;
                     ">
                         Los stocks se descontarán solamente al confirmar la salida.
@@ -529,10 +510,10 @@
                            style="
                                 text-decoration:none;
                                 padding:11px 18px;
-                                border-radius:3px;
-                                background:#172738;
-                                color:#334155;
-                                border:1px solid #294154;
+                                border-radius:999px;
+                                background:#dc4545;
+                                color:#ffffff;
+                                border:1px solid #dc4545;
                                 font-weight:700;
                                 font-size:0.85rem;
                            ">
@@ -658,6 +639,42 @@ button:hover,a.btn-primary:hover,a.btn-filter:hover,a.btn-view:hover{filter:brig
 .status{border-radius:999px!important;padding:4px 10px!important}
 .pagination a,.pagination span{border-radius:999px!important}
 @media(max-width:700px){.pg,.supply-page,.dispatch-page{padding:10px!important}.vf-brand{padding:10px 12px}.vf-logo{height:35px;max-width:125px}.vf-brand-crumb{display:none}}
+
+        .dispatch-top-actions{
+            display:flex;
+            justify-content:flex-end;
+            align-items:center;
+            margin:0 0 12px;
+        }
+        .btn-back-detail{
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            gap:8px;
+            text-decoration:none;
+            color:#fff!important;
+            background:#2563eb;
+            border:1px solid #2563eb;
+            padding:10px 17px;
+            border-radius:999px;
+            font-size:.85rem;
+            font-weight:700;
+            box-shadow:0 3px 8px rgba(37,99,235,.16);
+            transition:background .16s ease,transform .16s ease;
+        }
+        .btn-back-detail:hover{background:#1d4ed8;transform:translateY(-1px);}
+        .pending-number{
+            display:inline;
+            padding:0;
+            margin:0;
+            color:#c58a13!important;
+            background:transparent!important;
+            border:0!important;
+            border-radius:0!important;
+            box-shadow:none!important;
+            font-weight:800;
+        }
+        @media(max-width:640px){.dispatch-top-actions{justify-content:stretch}.btn-back-detail{width:100%;}}
 </style>
 
 
