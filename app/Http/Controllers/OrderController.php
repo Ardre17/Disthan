@@ -396,10 +396,11 @@ public function historial(Request $request)
     $subtotalGeneral = (float) (clone $statsQuery)->sum('subtotal');
     $igvGeneral = (float) (clone $statsQuery)->sum('igv');
     $porTipo = (clone $statsQuery)
-        ->selectRaw('tipo_orden, COUNT(*) as cantidad, SUM(total) as monto')
-        ->groupBy('tipo_orden')
-        ->orderBy('tipo_orden')
-        ->get();
+    ->reorder()
+    ->selectRaw('tipo_orden, COUNT(*) as cantidad, SUM(total) as monto')
+    ->groupBy('tipo_orden')
+    ->orderBy('tipo_orden')
+    ->get();
 
     $orders = $query->paginate(20)->withQueryString();
     $tiposOrden = Order::where('estado', 'COMPLETO')
