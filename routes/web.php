@@ -80,13 +80,6 @@ Route::put(
   ->name('supply-orders.update');
 
 Route::middleware(['auth'])->group(function () {
-    // Dentro del grupo middleware('auth') y prefijo/name reconciliacion existentes:
-Route::get('/plantilla-csv', [ReconciliacionController::class, 'downloadTemplate'])->name('template');
-Route::post('/guardar', [ReconciliacionController::class, 'save'])->name('save');
-Route::get('/{id}', [ReconciliacionController::class, 'show'])->whereNumber('id')->name('show');
-Route::post('/{id}/comparar', [ReconciliacionController::class, 'compare'])->whereNumber('id')->name('compare');
-Route::delete('/{id}', [ReconciliacionController::class, 'destroy'])->whereNumber('id')->name('destroy');
-
     Route::prefix('centro-suministros')->name('supply-receipts.')->group(function () {
         Route::get('/', [LabelController::class, 'index'])->name('index');
         Route::get('/crear', [SupplyReceiptController::class, 'create'])->name('create');
@@ -142,22 +135,6 @@ Route::prefix('mobile')->name('mobile.')->middleware('auth')->group(function () 
     Route::get('/orders/{order}', [MobileOrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/prepare/{detail}', [MobileOrderController::class, 'savePreparation'])->name('orders.prepare');
 });
-
-// Dentro del grupo protegido por auth en routes/web.php:
-Route::get('/conciliacion/{id}', [ReconciliacionController::class, 'show'])
-    ->whereNumber('id')
-    ->name('reconciliacion.show');
-
-// Conserva las rutas existentes para index, preview, save y compare.
-
-// Dentro del grupo de rutas protegido por auth, conserva las rutas existentes y agrega:
-Route::post('/conciliacion/{id}/comparar', [ReconciliacionController::class, 'compare'])
-    ->whereNumber('id')
-    ->name('reconciliacion.compare');
-
-
-Route::post('/reconciliacion/guardar', [ReconciliacionController::class, 'save'])
-    ->name('reconciliacion.save');
 
 Route::get(
     '/supply-orders',
@@ -483,9 +460,16 @@ Route::resource('labels', LabelController::class);
 Route::post('labels/{label}/movimiento', [LabelController::class, 'movimiento'])
      ->name('labels.movimiento');
 
+// Conciliación de inventario: todas las rutas usan el mismo prefijo y nombres.
+// Las rutas estáticas se declaran antes de /{id} para evitar conflictos.
 Route::middleware(['auth'])->prefix('conciliacion')->name('reconciliacion.')->group(function () {
     Route::get('/', [ReconciliacionController::class, 'index'])->name('index');
+    Route::get('/plantilla-csv', [ReconciliacionController::class, 'downloadTemplate'])->name('template');
     Route::post('/previsualizar', [ReconciliacionController::class, 'preview'])->name('preview');
+    Route::post('/guardar', [ReconciliacionController::class, 'save'])->name('save');
+    Route::get('/{id}', [ReconciliacionController::class, 'show'])->whereNumber('id')->name('show');
+    Route::post('/{id}/comparar', [ReconciliacionController::class, 'compare'])->whereNumber('id')->name('compare');
+    Route::delete('/{id}', [ReconciliacionController::class, 'destroy'])->whereNumber('id')->name('destroy');
 });
 
 Route::get('/kardex', [KardexController::class, 'index'])->name('kardex.index');

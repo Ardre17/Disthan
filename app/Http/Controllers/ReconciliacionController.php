@@ -191,7 +191,7 @@ class ReconciliacionController extends Controller
         $sample = ['CLIENTE DE EJEMPLO', '01/12/2026', '150.000', '0.000', 'FAC-000001', 'Ingreso', 'Fila de ejemplo: reemplazar por datos reales'];
         $callback = function () use ($headers, $sample) {
             $out = fopen('php://output', 'w');
-            fwrite($out, "\\xEF\\xBB\\xBF");
+            fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, $headers, ';');
             fputcsv($out, $sample, ';');
             fclose($out);
