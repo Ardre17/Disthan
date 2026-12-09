@@ -2,22 +2,20 @@
 @section('content')
 
 <style>
-:root{
-    --erp-bg:#eef1f5;--erp-surface:#fff;--erp-border:#dde2ea;
-    --erp-ink:#1c2733;--erp-ink-muted:#5b6b7d;
-    --erp-accent:#0b5ed7;--erp-accent-dark:#0a4eb3;
-    --erp-danger:#c0312b;--erp-danger-bg:#fbe9e8;
-    --erp-warn:#b9690e;--erp-warn-bg:#fdf1e2;
-    --erp-ok:#1c7c4d;--erp-ok-bg:#e8f5ee;
-    --font-ui:'Segoe UI',sans-serif;--font-mono:'Consolas',monospace;
+ :root{
+--erp-bg:#f3f6fa;--erp-surface:#fff;--erp-border:#e2e8f0;
+--erp-ink:#172334;--erp-ink-muted:#64748b;--erp-accent:#2563eb;
+--erp-accent-dark:#1d4ed8;--erp-danger:#dc4545;--erp-danger-bg:#fff0f0;
+--erp-warn:#b9690e;--erp-warn-bg:#fff7e8;--erp-ok:#168653;--erp-ok-bg:#eaf8f0;
+--font-ui:'Segoe UI',sans-serif;--font-mono:'Consolas',monospace;
 }
 *{box-sizing:border-box;}
 .page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);padding:0;min-height:100vh;font-size:13px;}
-.erp-bar{background:#1e3a5f;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 1.25rem;margin:-20px -20px 0;}
-.erp-bar-left{display:flex;align-items:center;gap:10px;}
-.erp-logo{color:#fff;font-size:13px;font-weight:700;}
-.erp-sep{width:1px;height:18px;background:#334155;}
-.erp-module{color:#7eb8f7;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;}
+
+
+
+
+
 .body{padding:1.1rem;}
 .page-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem;flex-wrap:wrap;gap:8px;}
 .page-title{font-size:17px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:8px;}
@@ -109,26 +107,44 @@
 .warn-item{display:flex;align-items:flex-start;gap:7px;padding:6px 0;border-bottom:1px solid #fef9c3;font-size:11px;color:#7c4b00;line-height:1.5;}
 .warn-item:last-child{border:none;}
 .alert-err{background:var(--erp-danger-bg);color:var(--erp-danger);border:1px solid #f3c7c4;border-radius:4px;padding:9px 14px;font-size:12px;margin-bottom:.85rem;}
+
+.page{background:var(--erp-bg);color:var(--erp-ink);min-height:100vh;font-family:var(--font-ui);font-size:13px}
+.body{padding:1.25rem;max-width:1800px;margin:0 auto}
+.brand-header{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid var(--erp-border);border-radius:14px;padding:12px 18px;margin-bottom:18px;box-shadow:0 2px 8px rgba(15,23,42,.035)}
+.brand-left{display:flex;align-items:center;gap:14px;min-width:0}
+.brand-logo{display:block;width:auto;max-width:156px;height:42px;object-fit:contain}
+.brand-divider{width:1px;height:30px;background:#e2e8f0}
+.brand-module{font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.09em}
+.brand-crumb{font-size:11px;color:#94a3b8;white-space:nowrap}
+.page-title{font-size:20px;font-weight:750;letter-spacing:-.02em}
+.sec-card,.side-card,.table-wrap,.kpi,.filter-bar{border-radius:13px!important}
+.finput,.fselect,.ftarea{border-radius:9px!important}
+.btn-new,.btn-save,.btn-cancel,.btn-search{border-radius:999px!important;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:700}
+.btn-new,.btn-save{box-shadow:0 3px 8px rgba(220,69,69,.16)}
+.btn-new{padding:9px 17px}
+.btn-save{padding:10px 19px}
+.btn-cancel{padding:9px 16px}
+.btn-row{align-items:center;flex-wrap:wrap}
+@media(max-width:700px){.body{padding:.75rem}.brand-header{padding:10px 12px}.brand-logo{max-width:126px;height:36px}.brand-crumb{display:none}}
 </style>
 
 <div class="page">
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-logo">JOYBER PERÚ</div>
-        <div class="erp-sep"></div>
-        <div class="erp-module">Registrar rechazo</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Ventas › Rechazos › Nuevo</span>
-</div>
-
 <div class="body">
+<div class="brand-header">
+  <div class="brand-left">
+    <img class="brand-logo" src="{ asset('icons/valle-fertil-logo-transparente.png') }" alt="Valle Fértil">
+    <span class="brand-divider"></span>
+    <span class="brand-module">Ventas · Registrar rechazo</span>
+  </div>
+  <span class="brand-crumb">Ventas / Rechazos / Nuevo</span>
+</div>
 
 <div class="page-hdr">
     <div>
         <div class="page-title">Registrar rechazo de cliente</div>
         <div class="page-sub">Busca la orden → selecciona el producto → ingresa la cantidad rechazada</div>
     </div>
-    <a href="{{ route('rechazos.index') }}" class="btn-cancel">← Volver</a>
+    <a href="{{ route('rechazos.index') }}" class="btn-cancel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/><path d="M20 12H9"/></svg> Volver</a>
 </div>
 
 @if($errors->any())
@@ -279,9 +295,9 @@
     {{-- Botones --}}
     <div class="btn-row" id="btnRow" style="display:none;">
         <button type="submit" class="btn-save" id="btnGuardar">
-            ↩ Registrar rechazo
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg> Registrar rechazo
         </button>
-        <a href="{{ route('rechazos.index') }}" class="btn-cancel">✕ Cancelar</a>
+        <a href="{{ route('rechazos.index') }}" class="btn-cancel"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg> Cancelar</a>
     </div>
 
 </div>
