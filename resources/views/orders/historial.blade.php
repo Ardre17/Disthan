@@ -20,6 +20,7 @@
     $meses = $meses ?? [];
     $montos = $montos ?? [];
     $cantOrd = $cantOrd ?? [];
+    $esAdmin = strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin';
 @endphp
 
 <style>
@@ -29,7 +30,7 @@
 .hist-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}.hist-kpi{background:#fff;border:1px solid #e5e7eb;border-radius:9px;padding:13px 15px;min-width:0}.hist-kpi-label{font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;color:#738091}.hist-kpi-value{font-size:21px;font-weight:750;color:#183247;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hist-kpi-note{font-size:11px;color:#9aa4af;margin-top:3px}
 .hist-charts{display:grid;grid-template-columns:1.7fr 1fr;gap:12px;margin-bottom:14px}.hist-panel{background:#fff;border:1px solid #e5e7eb;border-radius:9px;padding:14px 16px;min-width:0}.hist-panel-title{font-size:12px;font-weight:750;color:#34495e;margin-bottom:10px;text-transform:uppercase;letter-spacing:.04em}.hist-chart-wrap{height:180px;position:relative}
 .hist-filter{background:#fff;border:1px solid #e5e7eb;border-radius:9px;padding:14px 16px;margin-bottom:14px}.hist-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end}.hist-field label{display:block;font-size:10px;font-weight:700;color:#657487;text-transform:uppercase;letter-spacing:.04em;margin-bottom:5px}.hist-input{width:100%;height:36px;border:1px solid #dce2e8;border-radius:6px;padding:7px 9px;font-size:12px;color:#263746;background:#fff}.hist-actions{display:flex;gap:7px}.hist-btn{height:36px;border:0;border-radius:6px;padding:0 14px;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}.hist-btn-primary{background:#197344;color:#fff}.hist-btn-light{background:#eef2f5;color:#475569}.hist-type-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:12px;padding-top:11px;border-top:1px solid #edf0f2}.hist-type-label{font-size:11px;font-weight:700;color:#64748b;margin-right:3px}.hist-chip{font-size:11px;text-decoration:none;padding:6px 11px;border:1px solid #dce3e8;border-radius:5px;color:#526170;background:#fff}.hist-chip.active{background:#e8f4ed;border-color:#9bc9ac;color:#17663b;font-weight:700}
-.hist-table-panel{background:#fff;border:1px solid #e5e7eb;border-radius:9px;overflow:hidden}.hist-table-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid #e8edf0}.hist-table-title{font-size:14px;font-weight:750;color:#243b4d}.hist-count{font-size:11px;color:#64748b;background:#f1f5f7;padding:5px 9px;border-radius:5px}.hist-table-scroll{overflow-x:auto}.hist-table{width:100%;min-width:1650px;border-collapse:separate;border-spacing:0;font-size:11px}.hist-table th{position:sticky;top:0;background:#f7f9fa;color:#5b6b79;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.035em;padding:10px 9px;border-bottom:1px solid #e3e8ec;white-space:nowrap}.hist-table th a{color:inherit;text-decoration:none}.hist-table th a:hover{color:#167143}.hist-table td{padding:10px 9px;border-bottom:1px solid #edf0f2;color:#3d4b57;vertical-align:top}.hist-table tbody tr:hover{background:#fbfdfc}.hist-main{font-weight:750;color:#183247}.hist-muted{font-size:10px;color:#8b98a4;margin-top:3px}.hist-badge{display:inline-block;padding:4px 7px;border-radius:4px;background:#e9f5ed;color:#17683d;font-size:10px;font-weight:750;white-space:nowrap}.hist-money{font-weight:750;color:#17683d;white-space:nowrap}.hist-observation{max-width:190px;white-space:normal;line-height:1.4}.hist-row-actions{display:flex;gap:5px;flex-wrap:wrap;min-width:190px}.hist-small-btn{border:1px solid #dce4e9;border-radius:5px;background:#fff;padding:5px 7px;font-size:10px;text-decoration:none;color:#435466;cursor:pointer;white-space:nowrap}.hist-small-btn:hover{background:#f1f7f3;border-color:#b9d5c2}.hist-empty{text-align:center;padding:38px 15px;color:#7b8792;font-size:13px}.hist-pagination{padding:12px 15px}.hist-modal{display:none;position:fixed;inset:0;background:rgba(15,23,42,.58);z-index:9999;align-items:center;justify-content:center;padding:18px}.hist-modal-card{background:#fff;width:100%;max-width:440px;border-radius:10px;padding:20px;box-shadow:0 20px 60px #0003}.hist-modal-title{font-size:16px;font-weight:750;color:#1f3547}.hist-modal-sub{font-size:11px;color:#718096;margin:4px 0 16px}.hist-modal-field{margin-bottom:13px}.hist-modal-field label{display:block;font-size:11px;font-weight:700;margin-bottom:5px;color:#4b5b68}
+.hist-table-panel{background:#fff;border:1px solid #e5e7eb;border-radius:9px;overflow:hidden}.hist-table-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid #e8edf0}.hist-table-title{font-size:14px;font-weight:750;color:#243b4d}.hist-count{font-size:11px;color:#64748b;background:#f1f5f7;padding:5px 9px;border-radius:5px}.hist-table-scroll{max-height:68vh;overflow:auto;position:relative;overscroll-behavior:contain}.hist-table{width:100%;min-width:1650px;border-collapse:separate;border-spacing:0;font-size:11px}.hist-table th{position:sticky;top:0;z-index:5;background:#eaf0f4;color:#5b6b79;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.035em;padding:10px 9px;border-bottom:1px solid #e3e8ec;white-space:nowrap}.hist-table th a{color:inherit;text-decoration:none}.hist-table th a:hover{color:#167143}.hist-table td{padding:10px 9px;border-bottom:1px solid #edf0f2;color:#3d4b57;vertical-align:top}.hist-table tbody tr:hover{background:#fbfdfc}.hist-main{font-weight:750;color:#183247}.hist-muted{font-size:10px;color:#8b98a4;margin-top:3px}.hist-badge{display:inline-block;padding:4px 7px;border-radius:4px;background:#e9f5ed;color:#17683d;font-size:10px;font-weight:750;white-space:nowrap}.hist-money{font-weight:750;color:#17683d;white-space:nowrap}.hist-observation{max-width:190px;white-space:normal;line-height:1.4}.hist-row-actions{display:flex;gap:6px;flex-wrap:wrap;min-width:210px}.hist-small-btn{display:inline-flex;align-items:center;gap:5px;border:1px solid transparent;border-radius:6px;padding:6px 9px;font-size:10px;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap;transition:filter .15s,transform .15s}.hist-small-btn:hover{filter:brightness(.95);transform:translateY(-1px)}.hist-small-btn .hist-ico{font-size:12px;line-height:1}.hist-btn-edit{background:#e8f1ff;border-color:#c8dcff;color:#245ca8}.hist-btn-operario{background:#e8f7ef;border-color:#c4e8d2;color:#187044}.hist-btn-pdf{background:#fff0ef;border-color:#ffd2ce;color:#b93830}.hist-btn-docs{background:#fff6df;border-color:#f3dfaa;color:#8b6410}.hist-empty{text-align:center;padding:38px 15px;color:#7b8792;font-size:13px}.hist-pagination{padding:12px 15px}.hist-modal{display:none;position:fixed;inset:0;background:rgba(15,23,42,.58);z-index:9999;align-items:center;justify-content:center;padding:18px}.hist-modal-card{background:#fff;width:100%;max-width:440px;border-radius:10px;padding:20px;box-shadow:0 20px 60px #0003}.hist-modal-title{font-size:16px;font-weight:750;color:#1f3547}.hist-modal-sub{font-size:11px;color:#718096;margin:4px 0 16px}.hist-modal-field{margin-bottom:13px}.hist-modal-field label{display:block;font-size:11px;font-weight:700;margin-bottom:5px;color:#4b5b68}
 @media(max-width:900px){.hist-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.hist-charts{grid-template-columns:1fr}.hist-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hist-head{align-items:flex-start}}
 @media(max-width:520px){.hist-page{padding:10px}.hist-head{padding:10px}.hist-brand img{width:44px}.hist-title{font-size:16px}.hist-kpis{gap:7px}.hist-kpi{padding:10px}.hist-kpi-value{font-size:17px}.hist-filter-grid{grid-template-columns:1fr 1fr}.hist-actions{grid-column:1/-1}.hist-actions .hist-btn{flex:1}}
 </style>
@@ -86,7 +87,7 @@
                     <th>Estado</th><th>Factura</th><th>Guía</th><th>Observaciones</th>
                     <th>Ítems</th><th><a href="{{ $sortLink('subtotal') }}">Subtotal{{ $sortMark('subtotal') }}</a></th>
                     <th><a href="{{ $sortLink('igv') }}">IGV{{ $sortMark('igv') }}</a></th><th><a href="{{ $sortLink('total') }}">Total{{ $sortMark('total') }}</a></th>
-                    <th><a href="{{ $sortLink('created_at') }}">Creación{{ $sortMark('created_at') }}</a></th><th>Última actualización</th><th>Acciones</th>
+                    <th><a href="{{ $sortLink('created_at') }}">Creación{{ $sortMark('created_at') }}</a></th><th>Última actualización</th>@if($esAdmin)<th>Acciones</th>@endif
                 </tr></thead>
                 <tbody>
                 @foreach($orders as $order)
@@ -105,12 +106,14 @@
                         <td>{{ $order->details->count() }}</td>
                         <td>S/ {{ number_format((float)$order->subtotal,2) }}</td><td>S/ {{ number_format((float)$order->igv,2) }}</td><td class="hist-money">S/ {{ number_format((float)$order->total,2) }}</td>
                         <td>{{ $order->created_at ? $order->created_at->format('d/m/Y H:i') : '—' }}</td><td>{{ $order->updated_at ? $order->updated_at->format('d/m/Y H:i') : '—' }}</td>
+                        @if($esAdmin)
                         <td><div class="hist-row-actions">
-                            <a class="hist-small-btn" href="{{ route('orders.edit', $order) }}">Editar</a>
-                            <a class="hist-small-btn" href="{{ route('orders.operario', $order) }}">Operario</a>
-                            <a class="hist-small-btn" href="{{ route('orders.pdf', $order) }}" target="_blank">PDF</a>
-                            <button type="button" class="hist-small-btn btn-asociar-documentos" data-id="{{ $order->id }}" data-numero="{{ $order->numero_orden }}" data-factura="{{ $order->factura_asociada }}" data-guia="{{ $order->guia_asociada }}">Factura / guía</button>
+                            <a class="hist-small-btn hist-btn-edit" href="{{ route('orders.edit', $order) }}"><span class="hist-ico">✎</span>Editar</a>
+                            <a class="hist-small-btn hist-btn-operario" href="{{ route('orders.operario', $order) }}"><span class="hist-ico">♙</span>Operario</a>
+                            <a class="hist-small-btn hist-btn-pdf" href="{{ route('orders.pdf', $order) }}" target="_blank" rel="noopener"><span class="hist-ico">▤</span>PDF</a>
+                            <button type="button" class="hist-small-btn hist-btn-docs btn-asociar-documentos" data-id="{{ $order->id }}" data-numero="{{ $order->numero_orden }}" data-factura="{{ $order->factura_asociada }}" data-guia="{{ $order->guia_asociada }}"><span class="hist-ico">▣</span>Factura / guía</button>
                         </div></td>
+                        @endif
                     </tr>
                 @endforeach
                 </tbody>
@@ -121,6 +124,7 @@
     </div>
 </div>
 
+@if($esAdmin)
 <div class="hist-modal" id="modalDocumentos">
     <div class="hist-modal-card">
         <div class="hist-modal-title">Asociar factura y guía</div><div class="hist-modal-sub" id="modalNumeroOrden"></div>
@@ -131,22 +135,25 @@
         </form>
     </div>
 </div>
+@endif
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script>
 (function(){
     const modal=document.getElementById('modalDocumentos');
     const form=document.getElementById('formDocumentos');
-    const factura=document.getElementById('inputFactura');
-    const guia=document.getElementById('inputGuia');
-    document.querySelectorAll('.btn-asociar-documentos').forEach(btn=>btn.addEventListener('click',function(){
-        factura.value=this.dataset.factura||''; guia.value=this.dataset.guia||'';
-        document.getElementById('modalNumeroOrden').textContent='Orden: '+(this.dataset.numero||'');
-        form.action='/orders/'+this.dataset.id+'/documentos'; modal.style.display='flex';
-    }));
-    function closeModal(){modal.style.display='none';}
-    document.getElementById('cerrarModalDocumentos').addEventListener('click',closeModal);
-    modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
+    if(modal && form){
+        const factura=document.getElementById('inputFactura');
+        const guia=document.getElementById('inputGuia');
+        document.querySelectorAll('.btn-asociar-documentos').forEach(btn=>btn.addEventListener('click',function(){
+            factura.value=this.dataset.factura||''; guia.value=this.dataset.guia||'';
+            document.getElementById('modalNumeroOrden').textContent='Orden: '+(this.dataset.numero||'');
+            form.action='/orders/'+this.dataset.id+'/documentos'; modal.style.display='flex';
+        }));
+        function closeModal(){modal.style.display='none';}
+        document.getElementById('cerrarModalDocumentos').addEventListener('click',closeModal);
+        modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
+    }
 })();
 const chartMeses=@json($meses); const chartMontos=@json($montos); const chartCantOrd=@json($cantOrd);
 const tipoLabels=@json($tipoLabels); const tipoData=@json($tipoData);
