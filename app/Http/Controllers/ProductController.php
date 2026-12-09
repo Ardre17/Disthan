@@ -163,23 +163,36 @@ $categories = Category::where('activo', true)
         ->orderBy('nombre')
         ->get();
 
+    // LABEL es una colección: un producto puede utilizar varias etiquetas.
+    // Los demás tipos continúan siendo una configuración individual.
     $supplyConfigurations = ProductSupplyConfiguration::where('product_id', $product->id)
-        ->get()
+        ->orderBy('id')
+        ->get();
+
+    $labelConfigurations = $supplyConfigurations->where('tipo', 'LABEL')->values();
+    $singleSupplyConfigurations = $supplyConfigurations
+        ->whereIn('tipo', ['STICKER', 'PRECINTO', 'CAJA'])
         ->keyBy('tipo');
 
-    $selectedSupplyMaterials = [];
-    foreach ($supplyConfigurations as $tipo => $configuration) {
+    $selectedSupplyMaterials = ['LABEL' => []];
+    foreach ($labelConfigurations as $configuration) {
+        try {
+            $selectedSupplyMaterials['LABEL'][$configuration->id] = $materialService->find('LABEL', (int) $configuration->material_id);
+        } catch (\Throwable $e) {
+            $selectedSupplyMaterials['LABEL'][$configuration->id] = null;
+        }
+    }
+    foreach ($singleSupplyConfigurations as $tipo => $configuration) {
         try {
             $selectedSupplyMaterials[$tipo] = $materialService->find($tipo, (int) $configuration->material_id);
         } catch (\Throwable $e) {
-            // Si un material fue eliminado o ya no existe, la pantalla permite reemplazarlo.
             $selectedSupplyMaterials[$tipo] = null;
         }
     }
 
     return view(
         'products.edit',
-        compact('product', 'categories', 'supplyConfigurations', 'selectedSupplyMaterials')
+        compact('product', 'categories', 'supplyConfigurations', 'selectedSupplyMaterials', 'labelConfigurations', 'singleSupplyConfigurations')
     );
 }
 
@@ -201,10 +214,15 @@ $categories = Category::where('activo', true)
         $supplyRules = [
             'usar_cajas' => 'nullable|boolean',
             'suministros' => 'nullable|array',
+            'suministros.LABEL' => 'nullable|array',
+            'suministros.LABEL.*.material_id' => [
+                'nullable', 'integer',
+                Rule::exists('labels', 'id')->where(fn ($query) => $query->where('activo', true)),
+            ],
+            'suministros.LABEL.*.consumo_por_unidad' => ['nullable', 'numeric', 'min:0.0001', 'required_with:suministros.LABEL.*.material_id'],
         ];
 
         $materialTables = [
-            'LABEL' => 'labels',
             'STICKER' => 'stickers',
             'PRECINTO' => 'precintos',
             'CAJA' => 'cajas',
@@ -212,17 +230,14 @@ $categories = Category::where('activo', true)
 
         foreach ($materialTables as $tipo => $table) {
             $supplyRules["suministros.{$tipo}.material_id"] = [
-                'nullable',
-                'integer',
+                'nullable', 'integer',
                 Rule::exists($table, 'id')->where(fn ($query) => $query->where('activo', true)),
             ];
             $supplyRules["suministros.{$tipo}.consumo_por_unidad"] = [
-                'nullable',
-                'numeric',
-                'min:0.0001',
-                "required_with:suministros.{$tipo}.material_id",
+                'nullable', 'numeric', 'min:0.0001', "required_with:suministros.{$tipo}.material_id",
             ];
         }
+
 
         $request->validate($supplyRules, [
             'suministros.*.material_id.exists' => 'El suministro seleccionado no existe o está inactivo.',
@@ -296,36 +311,52 @@ $categories = Category::where('activo', true)
      */
     private function syncProductSupplies(Product $product, Request $request): void
     {
-        $types = ['LABEL', 'STICKER', 'PRECINTO', 'CAJA'];
+        // Etiquetas: sincronización múltiple. Se conservan solo las filas enviadas.
+        $labels = collect($request->input('suministros.LABEL', []))
+            ->filter(fn ($row) => !empty($row['material_id']))
+            ->values();
 
-        foreach ($types as $tipo) {
+        $labelIds = [];
+        foreach ($labels as $row) {
+            $configuration = ProductSupplyConfiguration::updateOrCreate(
+                [
+                    'product_id' => $product->id,
+                    'tipo' => 'LABEL',
+                    'material_id' => (int) $row['material_id'],
+                ],
+                [
+                    'consumo_por_unidad' => $row['consumo_por_unidad'],
+                    'activo' => true,
+                ]
+            );
+            $labelIds[] = $configuration->id;
+        }
+
+        $deleteLabels = ProductSupplyConfiguration::where('product_id', $product->id)
+            ->where('tipo', 'LABEL');
+        if ($labelIds) {
+            $deleteLabels->whereNotIn('id', $labelIds)->delete();
+        } else {
+            $deleteLabels->delete();
+        }
+
+        // Sticker, precinto y caja mantienen una sola configuración por tipo.
+        foreach (['STICKER', 'PRECINTO', 'CAJA'] as $tipo) {
             if ($tipo === 'CAJA' && !$request->boolean('usar_cajas')) {
-                ProductSupplyConfiguration::where('product_id', $product->id)
-                    ->where('tipo', 'CAJA')
-                    ->delete();
+                ProductSupplyConfiguration::where('product_id', $product->id)->where('tipo', 'CAJA')->delete();
                 continue;
             }
 
             $materialId = $request->input("suministros.{$tipo}.material_id");
             $consumo = $request->input("suministros.{$tipo}.consumo_por_unidad");
-
             if (!$materialId) {
-                ProductSupplyConfiguration::where('product_id', $product->id)
-                    ->where('tipo', $tipo)
-                    ->delete();
+                ProductSupplyConfiguration::where('product_id', $product->id)->where('tipo', $tipo)->delete();
                 continue;
             }
 
             ProductSupplyConfiguration::updateOrCreate(
-                [
-                    'product_id' => $product->id,
-                    'tipo' => $tipo,
-                ],
-                [
-                    'material_id' => (int) $materialId,
-                    'consumo_por_unidad' => $consumo,
-                    'activo' => true,
-                ]
+                ['product_id' => $product->id, 'tipo' => $tipo],
+                ['material_id' => (int) $materialId, 'consumo_por_unidad' => $consumo, 'activo' => true]
             );
         }
     }
