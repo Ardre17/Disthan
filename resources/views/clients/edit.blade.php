@@ -1,57 +1,19 @@
 @extends('layouts.app')
-
 @section('content')
-
-<div style="padding:20px; max-width:600px; margin:auto;">
-
-    <h2>✏️ Editar Cliente</h2>
-
-    <form method="POST" action="{{ route('clients.update', $client) }}">
-        @csrf
-        @method('PUT')
-
-        <div style="margin-bottom:10px;">
-            <label>RUC</label>
-            <input type="text" name="ruc" value="{{ $client->ruc }}" class="finput" required>
-        </div>
-
-        <div style="margin-bottom:10px;">
-            <label>Razón Social</label>
-            <input type="text" name="razon_social" value="{{ $client->razon_social }}" class="finput" required>
-        </div>
-
-        <div style="margin-bottom:10px;">
-            <label>Nombre Comercial</label>
-            <input type="text" name="nombre_comercial" value="{{ $client->nombre_comercial }}" class="finput">
-        </div>
-
-        <div style="margin-bottom:10px;">
-            <label>Teléfono</label>
-            <input type="text" name="telefono" value="{{ $client->telefono }}" class="finput">
-        </div>
-
-        <div style="margin-bottom:10px;">
-            <label>Correo</label>
-            <input type="email" name="correo" value="{{ $client->correo }}" class="finput">
-        </div>
-
-        <div style="margin-bottom:10px;">
-            <label>Dirección</label>
-            <input type="text" name="direccion" value="{{ $client->direccion }}" class="finput">
-        </div>
-
-        <div style="margin-bottom:10px;">
-            <label>Activo</label>
-            <select name="activo" class="finput">
-                <option value="1" {{ $client->activo ? 'selected' : '' }}>Sí</option>
-                <option value="0" {{ !$client->activo ? 'selected' : '' }}>No</option>
-            </select>
-        </div>
-
-        <button type="submit" class="btn btn-blue">💾 Actualizar</button>
-
-    </form>
-
-</div>
-
+<style>
+:root{--erp-bg:#f3f6fa;--erp-border:#e2e8f0;--erp-ink:#172334;--erp-muted:#64748b;--erp-blue:#2563eb}
+.clients-page{min-height:100vh;background:var(--erp-bg);padding:1.1rem 1.25rem;color:var(--erp-ink);font:13px 'Segoe UI',Arial,sans-serif}.brand-header{display:flex;align-items:center;gap:13px;background:#fff;border:1px solid var(--erp-border);border-radius:14px;padding:11px 17px;margin-bottom:18px}.brand-logo{height:39px;max-width:150px;object-fit:contain}.brand-divider{height:28px;width:1px;background:var(--erp-border)}.brand-module{font-size:11px;font-weight:750;color:#64748b;letter-spacing:.08em;text-transform:uppercase}.edit-wrap{max-width:1000px;margin:0 auto}.page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:15px}.page-title{font-size:20px;font-weight:750;margin:0}.page-sub{color:#718096;font-size:12px;margin-top:4px}.form-card{background:#fff;border:1px solid var(--erp-border);border-radius:14px;overflow:hidden;box-shadow:0 2px 8px #0f172a08}.card-head{padding:14px 18px;border-bottom:1px solid var(--erp-border);background:#f8fafc;font-weight:750;color:#334155}.form-grid{padding:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:11px;font-weight:700;color:#475569}.field input,.field select{width:100%;padding:10px 12px;border:1px solid #dbe3ed;border-radius:9px;background:#fbfdff;color:#172334;font:13px 'Segoe UI',Arial,sans-serif}.field input:focus,.field select:focus{outline:0;border-color:#2563eb;box-shadow:0 0 0 3px #2563eb18}.form-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--erp-border);background:#f8fafc}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:999px;padding:9px 17px;font-weight:700;text-decoration:none;border:1px solid transparent;cursor:pointer}.btn-primary{background:#2563eb;color:white}.btn-primary:hover{background:#1d4ed8;color:white}.btn-secondary{background:white;color:#475569;border-color:#dbe3ed}.btn-secondary:hover{background:#f1f5f9;color:#172334}@media(max-width:640px){.clients-page{padding:.75rem}.form-grid{grid-template-columns:1fr;padding:13px}.field.full{grid-column:auto}.brand-logo{height:34px}}
+</style>
+<div class="clients-page"><div class="brand-header"><img class="brand-logo" src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil"><span class="brand-divider"></span><span class="brand-module">Ventas · Clientes</span></div>
+<div class="edit-wrap"><div class="page-head"><div><h1 class="page-title">Editar cliente</h1><div class="page-sub">Actualiza la información fiscal, comercial y de contacto.</div></div><a class="btn btn-secondary" href="{{ route('clients.index') }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6M20 12H9"/></svg> Volver</a></div>
+<div class="form-card"><div class="card-head">Información del cliente</div><form method="POST" action="{{ route('clients.update', $client) }}">@csrf @method('PUT')<div class="form-grid">
+<div class="field"><label>RUC *</label><input type="text" name="ruc" value="{{ old('ruc', $client->ruc) }}" maxlength="11" required></div>
+<div class="field"><label>Razón social *</label><input type="text" name="razon_social" value="{{ old('razon_social', $client->razon_social) }}" required></div>
+<div class="field"><label>Nombre comercial</label><input type="text" name="nombre_comercial" value="{{ old('nombre_comercial', $client->nombre_comercial) }}"></div>
+<div class="field"><label>Contacto</label><input type="text" name="contacto" value="{{ old('contacto', $client->contacto) }}"></div>
+<div class="field"><label>Teléfono</label><input type="text" name="telefono" value="{{ old('telefono', $client->telefono) }}"></div>
+<div class="field"><label>Correo</label><input type="email" name="correo" value="{{ old('correo', $client->correo) }}"></div>
+<div class="field full"><label>Dirección</label><input type="text" name="direccion" value="{{ old('direccion', $client->direccion) }}"></div>
+<div class="field"><label>Estado</label><select name="activo"><option value="1" {{ old('activo', $client->activo) ? 'selected' : '' }}>Activo</option><option value="0" {{ !old('activo', $client->activo) ? 'selected' : '' }}>Inactivo</option></select></div>
+</div><div class="form-actions"><a href="{{ route('clients.index') }}" class="btn btn-secondary"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg> Cancelar</a><button type="submit" class="btn btn-primary"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11Z"/><path d="M17 21v-8H7v8"/></svg> Actualizar cliente</button></div></form></div></div></div>
 @endsection

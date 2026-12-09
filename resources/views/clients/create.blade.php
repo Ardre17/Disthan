@@ -165,19 +165,20 @@
     border-radius:3px;background:#f1f5f9;color:#64748b;
     border:1px solid #dde2ea;margin-bottom:6px;
 }
+
+/* Identidad visual DISTAN / Valle Fértil */
+:root{--erp-bg:#f3f6fa;--erp-surface:#fff;--erp-border:#e2e8f0;--erp-ink:#172334;--erp-ink-muted:#64748b;--erp-accent:#2563eb;--erp-accent-dark:#1d4ed8;--erp-warn:#b9690e;--erp-warn-bg:#fff7e8;--erp-ok:#168653;--erp-ok-bg:#eaf8f0;--font-ui:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;--font-mono:'Consolas',monospace}
+.page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);min-height:100vh;font-size:13px}.body{padding:1.1rem 1.25rem;max-width:1800px;margin:auto}
+.brand-header{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid var(--erp-border);border-radius:14px;padding:11px 17px;margin-bottom:18px;box-shadow:0 2px 8px #0f172a08}.brand-left{display:flex;align-items:center;gap:13px}.brand-logo{width:auto;height:39px;max-width:150px;object-fit:contain}.brand-divider{height:28px;width:1px;background:#e2e8f0}.brand-module{font-size:11px;font-weight:750;color:#64748b;letter-spacing:.08em;text-transform:uppercase}.brand-crumb{font-size:11px;color:#94a3b8}
+.page-title{font-size:19px;font-weight:750;color:#172334;letter-spacing:-.02em}.page-title:before{background:#2563eb;border-radius:99px;width:5px;height:23px}.page-sub{font-size:12px;color:#718096}
+.sec-card,.side-card,.kpi,.warn-card,.filter-bar,.client-row,.empty-state{border-radius:13px!important;box-shadow:0 2px 8px rgba(15,23,42,.025)}.sec-card,.side-card,.kpi,.filter-bar,.client-row{border-color:var(--erp-border)}.sec-hdr,.side-hdr{border-radius:12px 12px 0 0}.finput,.finput-ruc,.fselect,.ftarea{border:1px solid #dbe3ed!important;border-radius:9px!important;background:#fbfdff!important}.finput:focus,.finput-ruc:focus,.fselect:focus,.ftarea:focus{border-color:#2563eb!important;box-shadow:0 0 0 3px #2563eb18!important}
+.btn-new,.btn-save,.btn-cancel,.btn-search,.btn-edit{border-radius:999px!important;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:700;transition:all .16s ease;text-decoration:none}.btn-new,.btn-save{background:#2563eb;color:#fff;border:1px solid #2563eb;box-shadow:0 3px 8px #2563eb20}.btn-new:hover,.btn-save:hover{background:#1d4ed8;color:#fff;transform:translateY(-1px)}.btn-cancel{background:#fff;color:#475569;border:1px solid #dbe3ed}.btn-cancel:hover{background:#f8fafc;color:#172334}.btn-search{background:#1e293b;color:#fff;border:0}.btn-search:hover{background:#334155}.btn-edit{background:#fff7e8;color:#a65c08;border:1px solid #f4d6a4}.btn-edit:hover{background:#ffedcf;color:#854d0e}.avatar{border-radius:12px;background:#eff6ff;border-color:#dbeafe;color:#1d4ed8}.warn-card{border-radius:13px!important}.warn-item{border-radius:9px!important}.btn-row{flex-wrap:wrap;gap:9px}
+@media(max-width:700px){.body{padding:.75rem}.brand-header{padding:9px 11px}.brand-logo{height:34px;max-width:120px}.brand-crumb{display:none}.client-row{align-items:flex-start;flex-direction:column}.client-right{width:100%;justify-content:flex-end}}
 </style>
 
 <div class="page">
 
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-sep"></div>
-        <div class="erp-module">Nuevo Cliente</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Ventas › Clientes › Nuevo</span>
-</div>
-
-<div class="body">
+<div class="brand-header"><div class="brand-left"><img class="brand-logo" src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil"><span class="brand-divider"></span><span class="brand-module">Ventas · Clientes</span></div><span class="brand-crumb">Ventas / Clientes / Nuevo</span></div>
 
 {{-- ── Header ── --}}
 <div class="page-hdr">
@@ -339,10 +340,10 @@
     {{-- Botones --}}
     <div class="btn-row">
         <button type="submit" class="btn-save">
-            💾 Guardar cliente
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> Guardar cliente
         </button>
         <a href="{{ route('clients.index') }}" class="btn-cancel">
-            ✕ Cancelar
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg> Cancelar
         </a>
     </div>
 

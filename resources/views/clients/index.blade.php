@@ -160,22 +160,20 @@
     border-radius:4px;padding:3rem;text-align:center;color:var(--erp-ink-muted);
 }
 .empty-state h3{color:var(--erp-ink);font-size:15px;margin-bottom:6px;}
+
+/* Identidad visual DISTAN / Valle Fértil */
+:root{--erp-bg:#f3f6fa;--erp-surface:#fff;--erp-border:#e2e8f0;--erp-ink:#172334;--erp-ink-muted:#64748b;--erp-accent:#2563eb;--erp-accent-dark:#1d4ed8;--erp-warn:#b9690e;--erp-warn-bg:#fff7e8;--erp-ok:#168653;--erp-ok-bg:#eaf8f0;--font-ui:'Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;--font-mono:'Consolas',monospace}
+.page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);min-height:100vh;font-size:13px}.body{padding:1.1rem 1.25rem;max-width:1800px;margin:auto}
+.brand-header{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid var(--erp-border);border-radius:14px;padding:11px 17px;margin-bottom:18px;box-shadow:0 2px 8px #0f172a08}.brand-left{display:flex;align-items:center;gap:13px}.brand-logo{width:auto;height:39px;max-width:150px;object-fit:contain}.brand-divider{height:28px;width:1px;background:#e2e8f0}.brand-module{font-size:11px;font-weight:750;color:#64748b;letter-spacing:.08em;text-transform:uppercase}.brand-crumb{font-size:11px;color:#94a3b8}
+.page-title{font-size:19px;font-weight:750;color:#172334;letter-spacing:-.02em}.page-title:before{background:#2563eb;border-radius:99px;width:5px;height:23px}.page-sub{font-size:12px;color:#718096}
+.sec-card,.side-card,.kpi,.warn-card,.filter-bar,.client-row,.empty-state{border-radius:13px!important;box-shadow:0 2px 8px rgba(15,23,42,.025)}.sec-card,.side-card,.kpi,.filter-bar,.client-row{border-color:var(--erp-border)}.sec-hdr,.side-hdr{border-radius:12px 12px 0 0}.finput,.finput-ruc,.fselect,.ftarea{border:1px solid #dbe3ed!important;border-radius:9px!important;background:#fbfdff!important}.finput:focus,.finput-ruc:focus,.fselect:focus,.ftarea:focus{border-color:#2563eb!important;box-shadow:0 0 0 3px #2563eb18!important}
+.btn-new,.btn-save,.btn-cancel,.btn-search,.btn-edit{border-radius:999px!important;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:700;transition:all .16s ease;text-decoration:none}.btn-new,.btn-save{background:#2563eb;color:#fff;border:1px solid #2563eb;box-shadow:0 3px 8px #2563eb20}.btn-new:hover,.btn-save:hover{background:#1d4ed8;color:#fff;transform:translateY(-1px)}.btn-cancel{background:#fff;color:#475569;border:1px solid #dbe3ed}.btn-cancel:hover{background:#f8fafc;color:#172334}.btn-search{background:#1e293b;color:#fff;border:0}.btn-search:hover{background:#334155}.btn-edit{background:#fff7e8;color:#a65c08;border:1px solid #f4d6a4}.btn-edit:hover{background:#ffedcf;color:#854d0e}.avatar{border-radius:12px;background:#eff6ff;border-color:#dbeafe;color:#1d4ed8}.warn-card{border-radius:13px!important}.warn-item{border-radius:9px!important}.btn-row{flex-wrap:wrap;gap:9px}
+@media(max-width:700px){.body{padding:.75rem}.brand-header{padding:9px 11px}.brand-logo{height:34px;max-width:120px}.brand-crumb{display:none}.client-row{align-items:flex-start;flex-direction:column}.client-right{width:100%;justify-content:flex-end}}
 </style>
 
 <div class="page">
 
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-logo">JOYBER PERÚ</div>
-        <div class="erp-sep"></div>
-        <div class="erp-module">Clientes</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">
-        Ventas › Clientes
-    </span>
-</div>
-
-<div class="body">
+<div class="brand-header"><div class="brand-left"><img class="brand-logo" src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil"><span class="brand-divider"></span><span class="brand-module">Ventas · Clientes</span></div><span class="brand-crumb">Ventas / Clientes</span></div>
 
 {{-- ── Header ── --}}
 <div class="page-hdr">
@@ -184,7 +182,7 @@
         <div class="page-sub">Directorio de clientes registrados en el sistema</div>
     </div>
     <a href="{{ route('clients.create') }}" class="btn-new">
-        ➕ Nuevo cliente
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg> Nuevo cliente
     </a>
 </div>
 
@@ -253,7 +251,7 @@
             class="finput"
             value="{{ request('search') }}"
             placeholder="Buscar por RUC o Razón Social...">
-        <button type="submit" class="btn-search">Buscar</button>
+        <button type="submit" class="btn-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg> Buscar</button>
         @if(request('search'))
             <a href="{{ request()->url() }}"
                style="font-size:11px;color:#94a3b8;text-decoration:none;display:flex;align-items:center;">
@@ -310,7 +308,7 @@
 
     <div class="client-right">
         <a href="{{ route('clients.edit', $client) }}" class="btn-edit">
-            ✏️ Editar
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 4 4 4L8 20H4v-4L16 4Z"/></svg> Editar
         </a>
     </div>
 
