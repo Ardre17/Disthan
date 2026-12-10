@@ -7,6 +7,10 @@ use App\Models\Client;
 use Illuminate\Http\Request;
 use App\Models\Product;
 use App\Models\OrderDetail;
+use App\Models\Caja;
+use App\Models\CajaMovement;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Services\Barcode\Code128Generator;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Services\Barcode\Ean13Generator;
@@ -329,115 +333,78 @@ public function agregarABulto(Request $request, \App\Models\Bulto $bulto)
 
 public function historial(Request $request)
 {
-    $sorts = [
-        'fecha_pedido' => 'fecha_pedido',
-        'fecha_entrega' => 'fecha_entrega',
-        'fecha_cierre' => 'fecha_cierre',
-        'numero_orden' => 'numero_orden',
-        'order_interna' => 'order_interna',
-        'tipo_orden' => 'tipo_orden',
-        'estado' => 'estado',
-        'total' => 'total',
-        'subtotal' => 'subtotal',
-        'igv' => 'igv',
-        'created_at' => 'created_at',
-        'updated_at' => 'updated_at',
-        'cliente' => 'client_id',
-        'creador' => 'created_by',
-    ];
-
-    $ordenSolicitado = (string) $request->get('orden', 'fecha_pedido_desc');
-    $direction = str_ends_with($ordenSolicitado, '_asc') ? 'asc' : 'desc';
-    $suffix = '_' . $direction;
-    $sortKey = str_ends_with($ordenSolicitado, $suffix)
-        ? substr($ordenSolicitado, 0, -strlen($suffix))
-        : 'fecha_pedido';
-    // Los nombres de columna se validan contra una lista cerrada.
-    if (!array_key_exists($sortKey, $sorts)) {
-        $sortKey = 'fecha_pedido';
-        $direction = 'desc';
-    }
-
-    $query = Order::with(['client', 'creator', 'details'])
+    $query = Order::with(['client', 'details'])
         ->where('estado', 'COMPLETO');
 
+    // ── Filtro por fecha ──────────────────────────────────────────────
     if ($request->filled('fecha_inicio')) {
         $query->whereDate('fecha_pedido', '>=', $request->fecha_inicio);
     }
     if ($request->filled('fecha_fin')) {
         $query->whereDate('fecha_pedido', '<=', $request->fecha_fin);
     }
+
+    // ── Filtro por cliente o número de orden ──────────────────────────
     if ($request->filled('cliente')) {
-        $busqueda = trim($request->cliente);
+        $busqueda = $request->cliente;
         $query->where(function ($q) use ($busqueda) {
-            $q->where('numero_orden', 'ilike', '%' . $busqueda . '%')
-                ->orWhere('order_interna', 'ilike', '%' . $busqueda . '%')
-                ->orWhereHas('client', fn ($c) => $c->where('razon_social', 'ilike', '%' . $busqueda . '%'))
-                ->orWhereHas('creator', fn ($u) => $u->where('name', 'ilike', '%' . $busqueda . '%'));
+            $q->where('numero_orden', 'like', '%' . $busqueda . '%')
+              ->orWhereHas('client', fn($c) =>
+                  $c->where('razon_social', 'like', '%' . $busqueda . '%')
+              );
         });
     }
+
+    // ── Filtro por tipo de orden ──────────────────────────────────────
     if ($request->filled('tipo_orden')) {
         $query->where('tipo_orden', $request->tipo_orden);
     }
 
-    if ($sortKey === 'cliente') {
-        $query->orderBy(Client::select('razon_social')->whereColumn('clients.id', 'orders.client_id'), $direction);
-    } elseif ($sortKey === 'creador') {
-        $query->orderBy(\App\Models\User::select('name')->whereColumn('users.id', 'orders.created_by'), $direction);
-    } else {
-        $query->orderBy($sorts[$sortKey], $direction);
-    }
-    $query->orderBy('id', 'desc');
-
-    // Indicadores calculados sobre todo el resultado filtrado, no solo la página visible.
-    $statsQuery = clone $query;
-    $totalCount = (clone $statsQuery)->count();
-    $facturado = (float) (clone $statsQuery)->sum('total');
-    $subtotalGeneral = (float) (clone $statsQuery)->sum('subtotal');
-    $igvGeneral = (float) (clone $statsQuery)->sum('igv');
-    $porTipo = (clone $statsQuery)
-    ->reorder()
-    ->selectRaw('tipo_orden, COUNT(*) as cantidad, SUM(total) as monto')
-    ->groupBy('tipo_orden')
-    ->orderBy('tipo_orden')
-    ->get();
+    // ── Ordenamiento ──────────────────────────────────────────────────
+    match ($request->get('orden', 'fecha_desc')) {
+        'fecha_asc'  => $query->orderBy('fecha_pedido', 'asc'),
+        'total_desc' => $query->orderBy('total', 'desc'),
+        'total_asc'  => $query->orderBy('total', 'asc'),
+        default      => $query->orderBy('fecha_pedido', 'desc'),
+    };
 
     $orders = $query->paginate(20)->withQueryString();
-    $tiposOrden = Order::where('estado', 'COMPLETO')
-        ->whereNotNull('tipo_orden')
-        ->distinct()->orderBy('tipo_orden')->pluck('tipo_orden');
 
-    // Facturación mensual real de los últimos seis meses.
+    // ── Datos para el gráfico de facturación mensual (últimos 6 meses) ─
     $chartQuery = Order::where('estado', 'COMPLETO');
+
     if ($request->filled('tipo_orden')) {
         $chartQuery->where('tipo_orden', $request->tipo_orden);
     }
-    if ($request->filled('fecha_inicio')) {
-        $chartQuery->whereDate('fecha_pedido', '>=', $request->fecha_inicio);
-    }
-    if ($request->filled('fecha_fin')) {
-        $chartQuery->whereDate('fecha_pedido', '<=', $request->fecha_fin);
-    }
-    $datosGrafico = $chartQuery
-        ->selectRaw("TO_CHAR(fecha_pedido, 'YYYY-MM') as mes, SUM(total) as monto, COUNT(*) as cant")
-        ->whereDate('fecha_pedido', '>=', now()->subMonths(5)->startOfMonth())
-        ->groupByRaw("TO_CHAR(fecha_pedido, 'YYYY-MM')")
-        ->orderBy('mes')->get();
 
-    $meses = $montos = $cantOrd = [];
+    $datosGrafico = $chartQuery
+    ->selectRaw("TO_CHAR(fecha_pedido, 'YYYY-MM') as mes, SUM(total) as monto, COUNT(*) as cant")
+    ->whereDate('fecha_pedido', '>=', now()->subMonths(5)->startOfMonth())
+    ->groupByRaw("TO_CHAR(fecha_pedido, 'YYYY-MM')")
+    ->orderBy('mes')
+    ->get();
+
+    // Rellenar los 6 meses aunque no tengan datos
+    $meses   = [];
+    $montos  = [];
+    $cantOrd = [];
+
     for ($i = 5; $i >= 0; $i--) {
         $fecha = now()->subMonths($i);
-        $key = $fecha->format('Y-m');
+        $key   = $fecha->format('Y-m');
+
         $fila = $datosGrafico->firstWhere('mes', $key);
-        $meses[] = ucfirst($fecha->locale('es')->isoFormat('MMM YY'));
-        $montos[] = $fila ? (float) $fila->monto : 0;
-        $cantOrd[] = $fila ? (int) $fila->cant : 0;
+
+        $meses[]   = ucfirst($fecha->locale('es')->isoFormat('MMM YY'));
+        $montos[]  = $fila ? (float) $fila->monto : 0;
+        $cantOrd[] = $fila ? (int)   $fila->cant  : 0;
     }
 
     return view('orders.historial', compact(
-        'orders', 'meses', 'montos', 'cantOrd', 'totalCount',
-        'facturado', 'subtotalGeneral', 'igvGeneral', 'porTipo',
-        'tiposOrden', 'sortKey', 'direction'
+        'orders',
+        'meses',
+        'montos',
+        'cantOrd'
     ));
 }
 
@@ -656,8 +623,6 @@ public function stockPedidos()
 
     'client_id' => $request->client_id,
 
-    'created_by' => auth()->id(),
-
     'tipo_orden' => $request->tipo_orden,
 
     'fecha_pedido' => $request->fecha_pedido,
@@ -703,7 +668,25 @@ public function stockPedidos()
     $tipo = strtoupper(trim($order->tipo_orden));
 
     if ($tipo == 'SUPERMERCADO') {
-        return view('orders.edit', compact('order','products'));
+        $cajasInventario = Caja::where('activo', true)
+            ->whereRaw('LOWER(nombre) NOT LIKE ?', ['separador%'])
+            ->orderBy('nombre')
+            ->get();
+
+        $separadoresInventario = Caja::where('activo', true)
+            ->whereRaw('LOWER(nombre) LIKE ?', ['separador%'])
+            ->orderBy('nombre')
+            ->get();
+
+        $suministrosDetalle = DB::table('order_detail_supplies')
+            ->whereIn('order_detail_id', $order->details->pluck('id'))
+            ->get()
+            ->groupBy('order_detail_id');
+
+        return view('orders.edit', compact(
+            'order', 'products', 'cajasInventario',
+            'separadoresInventario', 'suministrosDetalle'
+        ));
     }
 
     if ($tipo == 'LOCAL') {
@@ -729,52 +712,34 @@ public function stockPedidos()
 
 public function updateDetail(Request $request, OrderDetail $detail)
 {
-    $cantidadSolicitada = (float) $request->input('cantidad_solicitada');
-    $cantidadDespachada = (float) $request->input('cantidad_despachada');
-    $precio = (float) $request->input('precio_unitario');
+    // En supermercados, la edición queda reservada al perfil admin.
+    $esSupermercado = strtoupper(trim((string) $detail->order->tipo_orden)) === 'SUPERMERCADO';
+    abort_unless(!$esSupermercado || strtolower(trim((string) auth()->user()->role)) === 'admin', 403);
 
+    $validated = $request->validate([
+        'cantidad_solicitada' => 'required|numeric|min:0',
+        'cantidad_despachada' => 'required|numeric|min:0',
+        'precio_unitario' => 'required|numeric|min:0',
+        'caja_id' => 'nullable|integer|exists:cajas,id',
+        'caja_cantidad' => 'nullable|integer|min:1|required_with:caja_id',
+        'separadores' => 'nullable|array',
+        'separadores.*.caja_id' => 'required|integer|exists:cajas,id',
+        'separadores.*.cantidad' => 'required|integer|min:1',
+        'paleta' => 'nullable|string|max:100',
+        'lote' => 'nullable|string|max:100',
+        'fecha_produccion' => 'nullable|date',
+        'fecha_vencimiento' => 'nullable|date',
+        'nivel' => 'nullable|string|max:100',
+        'ubicacion' => 'nullable|string|max:100',
+    ]);
+
+    $cantidadSolicitada = (float) $validated['cantidad_solicitada'];
+    $cantidadDespachada = (float) $validated['cantidad_despachada'];
+    $precio = (float) $validated['precio_unitario'];
     $subtotal = $cantidadDespachada * $precio;
+    $estado = $cantidadDespachada <= 0 ? 'INCOMPLETO'
+        : ($cantidadDespachada < $cantidadSolicitada ? 'PARCIAL' : 'COMPLETO');
 
-    // 🔥 ESTADO DEL ITEM
-    if ($cantidadDespachada <= 0) {
-        $estado = 'INCOMPLETO';
-    } elseif ($cantidadDespachada < $cantidadSolicitada) {
-        $estado = 'PARCIAL';
-    } else {
-        $estado = 'COMPLETO';
-    }
-
-    // 🔥 CONTROL DE STOCK
-    $producto = $detail->product;
-
-    $cantidadAntes = $detail->cantidad_despachada ?? 0;
-    $cantidadNueva = $cantidadDespachada;
-
-    $diferencia = $cantidadNueva - $cantidadAntes;
-
-    if ($diferencia > 0) {
-
-        if ($producto->stock <= 0) {
-            return back()->with('error', '❌ Sin stock disponible. Crear orden de producción');
-        }
-
-        if ($producto->stock < $diferencia) {
-            return back()->with('error', 
-                '⚠️ Stock insuficiente. Disponible: ' . $producto->stock . 
-                ' | Faltante: ' . ($diferencia - $producto->stock)
-            );
-        }
-
-        $producto->stock -= $diferencia;
-        $producto->save();
-    }
-
-    // 🔥 SI DISMINUYE → DEVOLVER STOCK
-    if ($diferencia < 0) {
-        $producto->stock += abs($diferencia);
-        $producto->save();
-    }
-    // 🔥 ACTUALIZAR DETALLE
     $updateData = [
         'cantidad_solicitada' => $cantidadSolicitada,
         'cantidad_despachada' => $cantidadDespachada,
@@ -782,105 +747,183 @@ public function updateDetail(Request $request, OrderDetail $detail)
         'estado_item' => $estado,
         'subtotal' => $subtotal,
     ];
-    // Solo tocar estos campos si vienen en el request
-// (evita que el guardado rápido de cantidad/precio borre datos ya guardados)
-foreach (['paleta', 'lote', 'fecha_vencimiento', 'nivel', 'ubicacion'] as $campo) {
-    if ($request->has($campo)) {
-        $updateData[$campo] = $request->input($campo);
-    }
-}
-
-// 🔥 LÍMITE DE ÍTEMS POR PALETA (máx. 10)
-if (array_key_exists('paleta', $updateData)) {
-    $nuevaPaleta = strtoupper(trim((string) $updateData['paleta']));
-    $paletaActual = strtoupper(trim((string) $detail->paleta));
-
-    if ($nuevaPaleta !== '' && $nuevaPaleta !== $paletaActual) {
-        $countActual = $detail->order->details()
-            ->where('id', '!=', $detail->id)
-            ->whereRaw('UPPER(paleta) = ?', [$nuevaPaleta])
-            ->count();
-
-        if ($countActual >= 10) {
-            return back()->with(
-                'error',
-                "⚠️ La paleta {$nuevaPaleta} ya tiene {$countActual} ítems (máximo 10). No se pueden agregar más productos a esta paleta."
-            );
+    foreach (['paleta', 'lote', 'fecha_produccion', 'fecha_vencimiento', 'nivel', 'ubicacion'] as $campo) {
+        if (array_key_exists($campo, $validated)) {
+            $updateData[$campo] = $validated[$campo];
         }
     }
 
-    $updateData['paleta'] = $nuevaPaleta;
-}
-
-
-$detail->update($updateData);
-
-    // 🔄 ACTUALIZAR ORDEN
-    $order = $detail->order;
-
-    // 🔥 TOTALES CORRECTOS
-    $order->subtotal = $order->details()->sum('subtotal');
-    $order->igv = round($order->subtotal * 0.18, 2);
-    $order->total = $order->subtotal + $order->igv;
-
-    $items = $order->details;
-
-    // 🔥 ESTADO DINÁMICO REAL (CORREGIDO)
-    if ($order->tipo_orden != 'ENCOMIENDA') {
-
-        $totalSolicitado = $items->sum('cantidad_solicitada');
-        $totalDespachado = $items->sum('cantidad_despachada');
-
-        if ($totalDespachado <= 0) {
-            $order->estado = 'INCOMPLETO';
-        } elseif ($totalDespachado >= $totalSolicitado) {
-            $order->estado = 'COMPLETO';
-        } else {
-            $order->estado = 'PARCIAL';
+    if (array_key_exists('paleta', $updateData)) {
+        $nuevaPaleta = strtoupper(trim((string) $updateData['paleta']));
+        $paletaActual = strtoupper(trim((string) $detail->paleta));
+        if ($nuevaPaleta !== '' && $nuevaPaleta !== $paletaActual) {
+            $countActual = $detail->order->details()
+                ->where('id', '!=', $detail->id)
+                ->whereRaw('UPPER(paleta) = ?', [$nuevaPaleta])
+                ->count();
+            if ($countActual >= 10) {
+                return back()->with('error', "⚠️ La paleta {$nuevaPaleta} ya tiene {$countActual} ítems (máximo 10). No se pueden agregar más productos a esta paleta.");
+            }
         }
+        $updateData['paleta'] = $nuevaPaleta;
     }
 
-    $order->save();
+    // Preparar el consumo nuevo. Los separadores pueden repetirse en el formulario;
+    // se agrupan por registro para mantener una sola línea de inventario por item.
+    $nuevoConsumo = [];
+    if (!empty($validated['caja_id'])) {
+        $id = (int) $validated['caja_id'];
+        $nuevoConsumo['CAJA:' . $id] = [
+            'caja_id' => $id,
+            'tipo_material' => 'CAJA',
+            'cantidad' => (int) $validated['caja_cantidad'],
+        ];
+    }
+    foreach (($validated['separadores'] ?? []) as $fila) {
+        $id = (int) $fila['caja_id'];
+        $key = 'SEPARADOR:' . $id;
+        if (!isset($nuevoConsumo[$key])) {
+            $nuevoConsumo[$key] = [
+                'caja_id' => $id,
+                'tipo_material' => 'SEPARADOR',
+                'cantidad' => 0,
+            ];
+        }
+        $nuevoConsumo[$key]['cantidad'] += (int) $fila['cantidad'];
+    }
 
-    // 🔥 RESPUESTA
+    DB::transaction(function () use (
+        $detail, $updateData, $cantidadDespachada, $nuevoConsumo, $estado
+    ) {
+        // Control del stock del producto terminado con bloqueo para concurrencia.
+        $producto = \App\Models\Product::whereKey($detail->product_id)->lockForUpdate()->firstOrFail();
+        $diferenciaProducto = $cantidadDespachada - (float) $detail->cantidad_despachada;
+        if ($diferenciaProducto > 0) {
+            if ((float) $producto->stock < $diferenciaProducto) {
+                throw ValidationException::withMessages([
+                    'cantidad_despachada' => 'Stock insuficiente. Disponible: ' . $producto->stock . ' | Faltante: ' . ($diferenciaProducto - (float) $producto->stock),
+                ]);
+            }
+            $producto->stock -= $diferenciaProducto;
+            $producto->save();
+        } elseif ($diferenciaProducto < 0) {
+            $producto->stock += abs($diferenciaProducto);
+            $producto->save();
+        }
+
+        // Consumo previamente registrado para este producto de la orden.
+        $anteriores = DB::table('order_detail_supplies')
+            ->where('order_detail_id', $detail->id)
+            ->lockForUpdate()
+            ->get()
+            ->keyBy(fn ($row) => $row->tipo_material . ':' . $row->caja_id);
+
+        $keys = array_unique(array_merge($anteriores->keys()->all(), array_keys($nuevoConsumo)));
+        foreach ($keys as $key) {
+            $anterior = $anteriores->get($key);
+            $nuevo = $nuevoConsumo[$key] ?? null;
+            $cajaId = (int) ($nuevo['caja_id'] ?? $anterior->caja_id);
+            $tipoMaterial = $nuevo['tipo_material'] ?? $anterior->tipo_material;
+            $cantidadAntes = (int) ($anterior->cantidad ?? 0);
+            $cantidadNueva = (int) ($nuevo['cantidad'] ?? 0);
+            $diferencia = $cantidadNueva - $cantidadAntes;
+
+            if ($diferencia !== 0) {
+                $material = Caja::whereKey($cajaId)->lockForUpdate()->firstOrFail();
+                if (!$material->activo) {
+                    throw ValidationException::withMessages(['suministros' => "El material {$material->nombre} está inactivo."]);
+                }
+                if ($diferencia > 0 && (float) $material->stock_actual < $diferencia) {
+                    throw ValidationException::withMessages([
+                        'suministros' => "Stock insuficiente de {$material->nombre}. Disponible: {$material->stock_actual}; requerido adicional: {$diferencia}.",
+                    ]);
+                }
+
+                $nuevoSaldo = (float) $material->stock_actual - $diferencia;
+                CajaMovement::create([
+                    'caja_id' => $material->id,
+                    'tipo' => $diferencia > 0 ? 'SALIDA' : 'ENTRADA',
+                    'cantidad' => abs($diferencia),
+                    'motivo' => 'Despacho supermercado',
+                    'referencia' => 'Orden ' . $detail->order_id . ' / Detalle ' . $detail->id . ' / ' . $tipoMaterial,
+                    'saldo_post' => $nuevoSaldo,
+                ]);
+                $material->stock_actual = $nuevoSaldo;
+                $material->save();
+            }
+
+            if ($cantidadNueva > 0) {
+                DB::table('order_detail_supplies')->updateOrInsert(
+                    ['order_detail_id' => $detail->id, 'caja_id' => $cajaId, 'tipo_material' => $tipoMaterial],
+                    ['cantidad' => $cantidadNueva, 'updated_at' => now(), 'created_at' => $anterior->created_at ?? now()]
+                );
+            } elseif ($anterior) {
+                DB::table('order_detail_supplies')->where('id', $anterior->id)->delete();
+            }
+        }
+
+        $detail->update($updateData);
+
+        $order = $detail->order;
+        $order->subtotal = $order->details()->sum('subtotal');
+        $order->igv = round($order->subtotal * 0.18, 2);
+        $order->total = $order->subtotal + $order->igv;
+        $items = $order->details()->get();
+        if ($order->tipo_orden != 'ENCOMIENDA') {
+            $totalSolicitado = $items->sum('cantidad_solicitada');
+            $totalDespachado = $items->sum('cantidad_despachada');
+            if ($totalDespachado <= 0) $order->estado = 'INCOMPLETO';
+            elseif ($totalDespachado >= $totalSolicitado) $order->estado = 'COMPLETO';
+            else $order->estado = 'PARCIAL';
+        }
+        $order->save();
+    });
+
     if ($request->expectsJson()) {
-        return response()->json([
-            'success' => true,
-            'estado' => $estado
-        ]);
+        return response()->json(['success' => true, 'estado' => $estado]);
     }
-
-    return back()->with('success', 'Detalle actualizado correctamente');
+    return back()->with('success', 'Detalle y suministros actualizados correctamente.');
 }
 
     public function destroyDetail(OrderDetail $detail)
 {
     $order = $detail->order;
 
-    // eliminar item
-    $detail->delete();
+    DB::transaction(function () use ($detail, $order) {
+        $consumos = DB::table('order_detail_supplies')
+            ->where('order_detail_id', $detail->id)
+            ->lockForUpdate()
+            ->get();
 
-    // recalcular totales
-    $order->subtotal = $order->details()->sum('subtotal');
-    $order->igv = round($order->subtotal * 0.18, 2);
-    $order->total = $order->subtotal + $order->igv;
+        foreach ($consumos as $consumo) {
+            $material = Caja::whereKey($consumo->caja_id)->lockForUpdate()->first();
+            if (!$material) continue;
+            $nuevoSaldo = (float) $material->stock_actual + (float) $consumo->cantidad;
+            CajaMovement::create([
+                'caja_id' => $material->id,
+                'tipo' => 'ENTRADA',
+                'cantidad' => $consumo->cantidad,
+                'motivo' => 'Devolución por eliminación de detalle',
+                'referencia' => 'Orden ' . $order->id . ' / Detalle ' . $detail->id . ' / ' . $consumo->tipo_material,
+                'saldo_post' => $nuevoSaldo,
+            ]);
+            $material->stock_actual = $nuevoSaldo;
+            $material->save();
+        }
 
-    // recalcular estado de la orden
-    $items = $order->details;
+        $detail->delete();
+        $order->subtotal = $order->details()->sum('subtotal');
+        $order->igv = round($order->subtotal * 0.18, 2);
+        $order->total = $order->subtotal + $order->igv;
+        $items = $order->details()->get();
+        if ($items->isEmpty()) $order->estado = 'INCOMPLETO';
+        elseif ($items->every(fn ($i) => $i->estado_item === 'COMPLETO')) $order->estado = 'COMPLETO';
+        elseif ($items->contains(fn ($i) => $i->estado_item === 'PARCIAL')) $order->estado = 'PARCIAL';
+        else $order->estado = 'INCOMPLETO';
+        $order->save();
+    });
 
-    if ($items->isEmpty()) {
-        $order->estado = 'INCOMPLETO';
-    } elseif ($items->every(fn ($i) => $i->estado_item === 'COMPLETO')) {
-        $order->estado = 'COMPLETO';
-    } elseif ($items->contains(fn ($i) => $i->estado_item === 'PARCIAL')) {
-        $order->estado = 'PARCIAL';
-    } else {
-        $order->estado = 'INCOMPLETO';
-    }
-
-    $order->save();
-
-    return back()->with('success', 'Producto eliminado de la orden');
+    return back()->with('success', 'Producto eliminado y suministros devueltos al inventario.');
 }
 
     public function importCsv(

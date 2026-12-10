@@ -1396,6 +1396,9 @@ html, body {
     // ── Límite de ítems por paleta ──────────────────────────────────────
     $paletaMax = 10;
     $paletaCounts = $paletas->map->count();
+    $ocEsAdmin = strtolower(trim((string) auth()->user()->role)) === 'admin';
+    $suministrosPorDetalle = $suministrosDetalle ?? collect();
+    $ocResumenSuministros = collect($suministrosPorDetalle)->flatten(1)->groupBy('caja_id');
 @endphp
 
 {{-- ── Datos adicionales para el rediseño (solo lectura, no tocan lógica) ── --}}
@@ -1600,6 +1603,13 @@ html, body {
     background:hsl(var(--pal-h),65%,45%);
     color:#fff;
 }
+
+/* Suministros por producto - supermercado */
+.oc-supplies-summary{margin:14px 0 18px;padding:16px 18px;border:1px solid #dbe5f1;border-radius:15px;background:linear-gradient(135deg,#f8fbff,#fff);box-shadow:0 5px 18px rgba(15,23,42,.045)}
+.oc-supplies-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.oc-supplies-head strong{display:block;color:#172554;font-size:14px}.oc-supplies-head small{display:block;color:#64748b;font-size:11px;margin-top:3px}.oc-supplies-tag{background:#eaf2ff;color:#2458a6;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:800}.oc-supplies-list{display:flex;flex-wrap:wrap;gap:8px}.oc-supply-total{display:flex;align-items:center;gap:12px;padding:8px 11px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;font-size:11px;color:#475569}.oc-supply-total b{color:#15803d}.oc-supplies-empty{font-size:11px;color:#94a3b8;padding:7px 0}
+.oc-supplies-editor{grid-column:1/-1;border:1px solid #dbe5f1;background:#f8fafc;border-radius:12px;padding:14px;display:grid;grid-template-columns:minmax(220px,.8fr) minmax(300px,1.2fr);gap:14px}.oc-supplies-editor-title{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}.oc-supplies-editor-title span{font-weight:800;color:#1e293b;font-size:12px}.oc-supplies-editor-title small{font-size:10px;color:#64748b}.oc-supply-field{display:flex;flex-direction:column;gap:7px}.oc-supply-field .flabel{margin-top:2px}.oc-separators-list{display:flex;flex-direction:column;gap:7px}.oc-separator-row{display:grid;grid-template-columns:minmax(0,1fr) 90px 30px;gap:7px;align-items:center}.oc-separator-remove{height:36px;border:1px solid #fecaca;border-radius:8px;background:#fff1f2;color:#be123c;font-size:20px;cursor:pointer}.oc-add-separator{align-self:flex-start;border:1px dashed #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:8px;padding:8px 11px;font-size:11px;font-weight:800;cursor:pointer}.oc-detail.oc-readonly .oc-form input:not([type=hidden]),.oc-detail.oc-readonly .oc-form select,.oc-detail.oc-readonly .oc-form textarea{background:#f1f5f9!important;color:#475569!important;pointer-events:none}.oc-detail.oc-readonly .oc-form button[type=submit],.oc-detail.oc-readonly .oc-form .oc-add-separator,.oc-detail.oc-readonly .oc-form .oc-separator-remove,.oc-detail.oc-readonly .distan-confirm-box button{display:none!important}
+@media(max-width:760px){.oc-supplies-editor{grid-template-columns:1fr}.oc-supplies-editor-title{align-items:flex-start;flex-direction:column}.oc-separator-row{grid-template-columns:minmax(0,1fr) 76px 30px}}
+
 </style>
 
 {{-- ══════════ CABECERA ══════════ --}}
@@ -1915,6 +1925,22 @@ html, body {
 
     {{-- ─── PANE: PRODUCTOS ─── --}}
     <div class="oc-pane on" data-pane="productos">
+        @php
+            $ocTotalesSuministros = collect($suministrosDetalle ?? [])->flatten(1)->groupBy('caja_id');
+        @endphp
+        <section class="oc-supplies-summary" id="ocSuppliesSummary">
+            <div class="oc-supplies-head"><div><strong>📦 Suministros usados en esta orden</strong><small>Consumo acumulado de todos los productos guardados</small></div><span class="oc-supplies-tag">Por producto</span></div>
+            <div class="oc-supplies-list" id="ocSuppliesSummaryList">
+                @forelse($ocTotalesSuministros as $cajaId => $rows)
+                    @php $mat = $cajasInventario->firstWhere('id', $cajaId) ?? $separadoresInventario->firstWhere('id', $cajaId); @endphp
+                    @if($mat)
+                        <div class="oc-supply-total" data-supply-total="{{ $cajaId }}"><span>{{ $mat->nombre }}</span><b>{{ number_format($rows->sum('cantidad'), 0) }} uds.</b></div>
+                    @endif
+                @empty
+                    <div class="oc-supplies-empty">Todavía no se han registrado consumos de cajas o separadores.</div>
+                @endforelse
+            </div>
+        </section>
         <div class="oc-scroll">
             <table class="oc-tbl" id="ocTabla">
                 <thead>
@@ -2105,8 +2131,10 @@ html, body {
 
                         <td>
                             <div class="oc-acts">
-                                <button type="button" class="oc-ic" title="Ver detalle" onclick="ocToggle({{ $detail->id }})"><svg class="oc-i"><use href="#oc-eye"/></svg></button>
-                                <button type="button" class="oc-ic" title="Editar" onclick="ocEditar({{ $detail->id }})"><svg class="oc-i"><use href="#oc-edit"/></svg></button>
+                                <button type="button" class="oc-ic" title="Ver detalle" onclick="ocVer({{ $detail->id }})"><svg class="oc-i"><use href="#oc-eye"/></svg></button>
+                                @if($ocEsAdmin)
+                                    <button type="button" class="oc-ic" title="Editar" onclick="ocEditar({{ $detail->id }})"><svg class="oc-i"><use href="#oc-edit"/></svg></button>
+                                @endif
                                 <button type="button" class="oc-ic" title="Generar etiqueta"
                                     onclick="abrirEtiqueta({
                                         detailId: {{ $detail->id }},
@@ -2139,7 +2167,7 @@ html, body {
                     </tr>
 
                     {{-- Fila expandible: info del producto + formulario original de edición --}}
-                    <tr class="oc-detail" id="oc-det-{{ $detail->id }}" data-order-detail="{{ $detail->id }}">
+                    <tr class="oc-detail oc-readonly" id="oc-det-{{ $detail->id }}" data-order-detail="{{ $detail->id }}">
                         <td colspan="16">
                             <div class="oc-panel">
 
@@ -2187,7 +2215,8 @@ html, body {
                                     class="distan-loader-form oc-form"
                                     data-loader-title="Guardando cambios..."
                                     data-detail-form
-                                    data-original-paleta="{{ $detail->paleta }}">
+                                    data-original-paleta="{{ $detail->paleta }}"
+                                    @if(!$ocEsAdmin) aria-readonly="true" @endif>
                                     @csrf @method('PUT')
 
                                     <div class="fields-box oc-fields-grid">
@@ -2226,6 +2255,57 @@ html, body {
                                                 @if($detail->paleta) style="--pal-h:{{ $ocPalH }};" @endif
                                                 value="{{ $detail->paleta }}" placeholder="P01"
                                                 oninput="this.value=this.value.toUpperCase()">
+                                        </div>
+
+                                        @php
+                                            $consumosItem = collect(($suministrosDetalle ?? collect())->get($detail->id, collect()));
+                                            $consumoCaja = $consumosItem->firstWhere('tipo_material', 'CAJA');
+                                            $consumosSeparadores = $consumosItem->where('tipo_material', 'SEPARADOR')->values();
+                                        @endphp
+                                        <div class="oc-supplies-editor">
+                                            <div class="oc-supplies-editor-title"><span>📦 Suministros de este producto</span><small>Se descuentan al guardar este item</small></div>
+                                            <div class="oc-supply-field">
+                                                <label class="flabel">Caja utilizada (opcional)</label>
+                                                <select name="caja_id" class="finput oc-supply-select" onchange="ocToggleCajaCantidad(this)">
+                                                    <option value="">No utiliza caja</option>
+                                                    @foreach($cajasInventario as $cajaInv)
+                                                        <option value="{{ $cajaInv->id }}" @selected((int)($consumoCaja->caja_id ?? 0) === (int)$cajaInv->id)>{{ $cajaInv->nombre }} · Stock: {{ number_format($cajaInv->stock_actual,0) }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <label class="flabel">Cantidad de cajas usadas</label>
+                                                <input type="number" min="1" step="1" name="caja_cantidad" class="finput" value="{{ $consumoCaja->cantidad ?? 1 }}" placeholder="Cantidad" @disabled(!$consumoCaja)>
+                                            </div>
+                                            <div class="oc-supply-field oc-separators-field">
+                                                <label class="flabel">Separadores utilizados (puedes agregar varios)</label>
+                                                <div class="oc-separators-list" data-separators-list>
+                                                    @forelse($consumosSeparadores as $idx => $sep)
+                                                        <div class="oc-separator-row">
+                                                            <select name="separadores[{{ $idx }}][caja_id]" class="finput oc-supply-select" required>
+                                                                <option value="">Seleccionar separador</option>
+                                                                @foreach($separadoresInventario as $sepInv)
+                                                                    <option value="{{ $sepInv->id }}" @selected((int)$sep->caja_id === (int)$sepInv->id)>{{ $sepInv->nombre }} · Stock: {{ number_format($sepInv->stock_actual,0) }}</option>
+                                                                @endforeach
+                                                            </select>
+                                                            <input type="number" min="1" step="1" name="separadores[{{ $idx }}][cantidad]" class="finput" value="{{ $sep->cantidad }}" aria-label="Cantidad de separadores">
+                                                            <button type="button" class="oc-separator-remove" title="Quitar separador" onclick="ocQuitarSeparador(this)">×</button>
+                                                        </div>
+                                                    @empty
+                                                    @endforelse
+                                                </div>
+                                                <button type="button" class="oc-add-separator" onclick="ocAgregarSeparador(this)">＋ Agregar otro separador</button>
+                                                <template data-separator-template>
+                                                    <div class="oc-separator-row">
+                                                        <select name="separadores[__INDEX__][caja_id]" class="finput oc-supply-select" required>
+                                                            <option value="">Seleccionar separador</option>
+                                                            @foreach($separadoresInventario as $sepInv)
+                                                                <option value="{{ $sepInv->id }}">{{ $sepInv->nombre }} · Stock: {{ number_format($sepInv->stock_actual,0) }}</option>
+                                                            @endforeach
+                                                        </select>
+                                                        <input type="number" min="1" step="1" name="separadores[__INDEX__][cantidad]" class="finput" value="1" aria-label="Cantidad de separadores">
+                                                        <button type="button" class="oc-separator-remove" title="Quitar separador" onclick="ocQuitarSeparador(this)">×</button>
+                                                    </div>
+                                                </template>
+                                            </div>
                                         </div>
 
                                         <div class="oc-form-subtotal">
@@ -4940,13 +5020,44 @@ function ocTab(name,btn){
     document.querySelector('.oc-pane[data-pane="'+name+'"]')?.classList.add('on');
 }
 
-function ocToggle(id){ document.getElementById('oc-det-'+id)?.classList.toggle('open'); }
+function ocSetReadOnly(id, readOnly){
+    const row=document.getElementById('oc-det-'+id); if(!row)return;
+    row.classList.toggle('oc-readonly', !!readOnly);
+    row.querySelectorAll('.oc-form input:not([type=hidden]),.oc-form select,.oc-form textarea').forEach(el=>{el.disabled=!!readOnly;});
+    row.querySelectorAll('.oc-form button[type=submit],.oc-form .oc-add-separator,.oc-form .oc-separator-remove').forEach(el=>{el.disabled=!!readOnly;});
+    const cajaSelect=row.querySelector('[name="caja_id"]'); if(cajaSelect)ocToggleCajaCantidad(cajaSelect);
+}
+function ocVer(id){
+    const row=document.getElementById('oc-det-'+id); if(!row)return;
+    row.classList.add('open'); ocSetReadOnly(id,true);
+    row.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function ocToggle(id){
+    const row=document.getElementById('oc-det-'+id); if(!row)return;
+    if(!row.classList.contains('open')) ocVer(id); else row.classList.remove('open');
+}
 function ocEditar(id){
     const row=document.getElementById('oc-det-'+id); if(!row)return;
-    row.classList.add('open');
+    row.classList.add('open'); ocSetReadOnly(id,false);
     row.scrollIntoView({behavior:'smooth',block:'center'});
     const input=row.querySelector('[name="cantidad_despachada"]');
     if(input)setTimeout(()=>{input.focus();input.select();},250);
+}
+let ocSeparatorIndex=0;
+function ocAgregarSeparador(button){
+    const field=button.closest('.oc-separators-field'); if(!field)return;
+    const template=field.querySelector('template[data-separator-template]');
+    const list=field.querySelector('[data-separators-list]'); if(!template||!list)return;
+    const index=Date.now().toString()+String(ocSeparatorIndex++);
+    const html=template.innerHTML.replaceAll('__INDEX__',index);
+    const wrap=document.createElement('div'); wrap.innerHTML=html.trim();
+    const row=wrap.firstElementChild; if(row)list.appendChild(row);
+}
+function ocQuitarSeparador(button){ button.closest('.oc-separator-row')?.remove(); }
+function ocToggleCajaCantidad(select){
+    const form=select.closest('form');
+    const input=form?.querySelector('[name="caja_cantidad"]');
+    if(input){ input.disabled=!select.value || select.disabled; }
 }
 function ocFiltrar(){
     const q=(document.getElementById('ocBuscar')?.value||'').trim().toLowerCase();
