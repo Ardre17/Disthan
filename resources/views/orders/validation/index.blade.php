@@ -2119,90 +2119,227 @@
         .vp-right { grid-column: 1; }
         .validation-page.vp { padding-left: 12px; padding-right: 12px; }
     }
+
+    /* =========================================================
+       VISTA ESTILO MAQUETA "VALLE FÉRTIL"
+       Aditivo: sobrescribe estilos, no toca IDs ni lógica.
+    ========================================================= */
+    .vp{
+        --vp-blue:#1d5fd8; --vp-navy:#16325c; --vp-line:#e3e9f2;
+        --vp-green:#16a34a; --vp-orange:#f59e0b;
+        padding:18px 22px 44px;
+    }
+    .vp-crumb{display:none;}
+
+    /* ---- Cabecera: logo · título · buscador ---- */
+    .vp .vp-topbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:#fff;border:1px solid var(--vp-line);border-radius:16px;padding:12px 20px;margin-bottom:14px;box-shadow:0 2px 10px rgba(15,23,42,.05);}
+    .vp-brand{display:flex;align-items:center;align-self:stretch;padding-right:18px;border-right:1px solid var(--vp-line);}
+    .vp-logo{display:block;height:52px;width:auto;max-width:180px;object-fit:contain;}
+    .vp .vp-topbar .validation-title{flex:1;min-width:260px;gap:14px;}
+    .vp .vp-topbar .validation-title-icon{width:48px;height:48px;border-radius:12px;background:#e8f0ff;border:1px solid #cfe0ff;color:var(--vp-blue);font-size:23px;}
+    .vp .vp-topbar .validation-title h1{font-size:22px;font-weight:800;color:var(--vp-navy);}
+    .vp .vp-topbar .validation-title p{font-size:13px;margin-top:2px;}
+    .vp-topsearch{flex:0 1 470px;min-width:260px;}
+    .vp .vp-topsearch .search-row{display:flex;gap:10px;margin:0 !important;}
+    .vp .vp-topsearch .search-input-wrapper{height:42px;border:1px solid #cfd8e6;border-radius:10px;background:#fff;}
+    .vp .vp-topsearch .search-input-wrapper > i{margin-left:13px;font-size:15px;color:#475569;}
+    .vp .vp-topsearch .search-input-wrapper input{font-size:13.5px;font-weight:500;padding:0 12px;}
+    .vp .vp-topsearch .btn-search{min-width:0;height:42px;padding:0 26px;border-radius:10px;background:var(--vp-blue);font-size:13.5px;}
+    .vp .vp-topsearch .btn-search:hover{background:#174bb0;}
+    .vp .vp-topsearch .btn-search i.bi-search{display:none;}
+
+    /* ---- Grid ---- */
+    .vp-grid{grid-template-columns:310px minmax(0,1fr) 300px;gap:14px;}
+    @media (max-width:1550px){ .vp-grid{grid-template-columns:minmax(260px,310px) minmax(0,1fr);} .vp-right{grid-column:2;} }
+    @media (max-width:950px){ .vp-grid{grid-template-columns:minmax(0,1fr);} .vp-right{grid-column:1;} }
+
+    /* ---- Izquierda: pedidos ---- */
+    .vp-left,.vp-right{padding:16px;border-radius:16px;box-shadow:0 2px 10px rgba(15,23,42,.05);}
+    .vp-ltitle{display:flex;align-items:center;gap:9px;margin:0 0 12px;font-size:16px;font-weight:800;color:var(--vp-navy);}
+    .vp-ltitle i{font-size:18px;}
+    .vp .vp-ltabs{gap:0;border:1px solid var(--vp-line);border-radius:10px;padding:3px;background:#fff;margin-bottom:10px;}
+    .vp .vp-ltab{background:transparent;border-radius:8px;padding:8px 6px;color:#1e293b;font-size:13px;}
+    .vp .vp-ltab em{background:#dcfce7;color:#15803d;font-weight:700;}
+    .vp .vp-ltab.on{background:var(--vp-blue);color:#fff;}
+    .vp .vp-ltab.on em{background:#fff;color:var(--vp-blue);}
+    .vp .vp-lsearch input{border-radius:9px;padding:9px 12px 9px 34px;font-size:12.5px;}
+    .vp .vp-list{max-height:calc(100vh - 330px);}
+    .vp .vp-oc{align-items:flex-start;gap:10px;padding:10px 11px;border-radius:11px;}
+    .vp .vp-oc-ic{width:38px;height:38px;border-radius:9px;background:#eef2f7;color:#475569;font-size:18px;}
+    .vp .vp-oc.sel{border-color:var(--vp-blue);background:#f3f8ff;box-shadow:0 0 0 1px var(--vp-blue);}
+    .vp .vp-oc.sel .vp-oc-ic{background:#e0ebff;color:var(--vp-blue);}
+    .vp .vp-oc > .bi-chevron-right{display:none;}
+    .vp .vp-oc-b .r1{justify-content:space-between;flex-wrap:nowrap;}
+    .vp .vp-oc-b .r1 b{font-size:13px;}
+    .vp .vp-oc-b .meta-docs .sep{color:#cbd5e1;}
+    .vp-chip{border:1px solid transparent;font-size:10.5px;padding:2px 9px;white-space:nowrap;}
+    .vp-chip.pend{background:#fff3e2;color:#e07b08;border-color:#f9d9ae;}
+    .vp-chip.rev{background:#fff0d6;color:#d97706;border-color:#f6c98b;}
+    .vp-chip-lg{font-size:12.5px;padding:6px 14px;}
+
+    /* ---- Centro: una sola tarjeta ---- */
+    .vp-center{background:#fff;border:1px solid var(--vp-line);border-radius:16px;padding:18px;gap:14px;box-shadow:0 2px 10px rgba(15,23,42,.05);}
+    .vp-center > .vp-empty{border:0;box-shadow:none;}
+    .vp .vp-oh{display:block;border:0;padding:0;background:transparent;}
+    .vp-oh-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+    .vp .vp-oh-l{align-items:center;gap:12px;}
+    .vp .vp-oh-ic{width:46px;height:46px;border-radius:11px;background:#fff;border:1px solid #d6e2f7;color:var(--vp-blue);font-size:22px;}
+    .vp-oh-num{display:block;font-size:21px;font-weight:800;color:var(--vp-navy);font-family:var(--vp-mono);letter-spacing:-.3px;}
+    .vp-oh-cli{font-size:13px;color:#334155;margin-top:2px;}
+    .vp-oh-cli b{color:var(--vp-navy);}
+    .vp .vp-oh-r{display:flex;align-items:center;gap:8px;}
+    .vp .vp-btn-ico{padding:8px 10px;}
+    .vp-oh-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px;}
+    @media (max-width:900px){ .vp-oh-cards{grid-template-columns:repeat(2,minmax(0,1fr));} }
+    .vp-ocard{display:flex;align-items:center;gap:10px;border:1px solid var(--vp-line);border-radius:10px;padding:9px 12px;background:#fff;min-width:0;}
+    .vp-ocard > i{width:34px;height:34px;border-radius:8px;background:#eef4ff;color:var(--vp-blue);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+    .vp-ocard small{display:block;font-size:11px;color:var(--vp-muted);}
+    .vp-ocard b{display:block;font-size:13.5px;color:var(--vp-navy);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+    /* ---- Modo de validación ---- */
+    .vp .vp-modes{display:flex;align-items:center;gap:12px;flex-wrap:wrap;grid-template-columns:none;}
+    .vp-modes-label{font-size:13px;font-weight:600;color:#334155;}
+    .vp-seg{display:inline-flex;border:1px solid #cfd8e6;border-radius:10px;overflow:hidden;background:#fff;}
+    .vp .vp-seg .vp-mode{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:0;background:#fff;box-shadow:none;padding:9px 18px;text-align:left;}
+    .vp .vp-seg .vp-mode + .vp-mode{border-left:1px solid #cfd8e6;}
+    .vp .vp-seg .vp-mode i{display:inline-block;margin:0;font-size:15px;color:#475569;}
+    .vp .vp-seg .vp-mode b{display:inline;font-size:13px;font-weight:600;color:#1e293b;}
+    .vp .vp-seg .vp-mode .vp-r1{display:none;}
+    .vp .vp-seg .vp-mode.active{background:var(--vp-blue);border-width:0;padding:9px 18px;box-shadow:none;}
+    .vp .vp-seg .vp-mode.active + .vp-mode,.vp .vp-seg .vp-mode + .vp-mode.active{border-left:1px solid #cfd8e6;}
+    .vp .vp-seg .vp-mode.active i,.vp .vp-seg .vp-mode.active b{color:#fff;}
+    .vp .vp-seg .vp-mode.active .vp-r0{display:none;}
+    .vp .vp-seg .vp-mode.active .vp-r1{display:inline-block;}
+
+    /* ---- Progreso ---- */
+    .vp-center > #vpProgress{border:1px solid var(--vp-line);border-radius:12px;padding:14px 16px;box-shadow:none;}
+    .vp-prog-wrap{display:flex;gap:14px;align-items:flex-start;}
+    .vp-prog-ic{width:46px;height:46px;border-radius:50%;background:#e6f7ec;color:var(--vp-green);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;}
+    .vp-prog-main{flex:1;min-width:0;}
+    .vp .vp-prog-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px;}
+    .vp-prog-top > div > b{display:block;font-size:14px;color:var(--vp-navy);}
+    .vp-prog-top > div > span{display:block;font-size:12.5px;color:#475569;margin-top:2px;}
+    .vp-prog-top span b{font-size:12.5px;font-weight:700;color:#0f172a;}
+    .vp-center > #vpProgress .vp-legend{display:none;}
+
+    /* ---- Tabla (pedido completo) ---- */
+    .vp #panelCompleto{background:transparent;border:0 !important;box-shadow:none !important;border-radius:0 !important;overflow:visible;}
+    .vp #panelCompleto > .panel-header{display:none !important;}
+    .vp #panelCompleto > .panel-body{padding:0 !important;}
+    .vp #panelCompleto .table-wrapper{border:1px solid var(--vp-line);border-radius:10px;max-height:440px;overflow:auto;}
+    .vp .validation-table{min-width:660px;}
+    .vp .validation-table th{position:sticky;top:0;z-index:1;background:#f1f5fb;color:var(--vp-navy);font-size:11.5px;font-weight:700;letter-spacing:0;text-transform:none;padding:10px 12px;text-align:left;}
+    .vp .validation-table th.text-center,.vp .validation-table td.text-center{text-align:center;}
+    .vp .validation-table td{padding:7px 12px;font-size:12.5px;color:#1e293b;border-bottom:1px solid #eef2f7;}
+    .vp .validation-table td.vp-rownum{width:42px;font-family:var(--vp-mono);color:#475569;}
+    .vp .vp-th-n{width:42px;}
+    .vp .table-product-name{font-size:12.5px;font-weight:500;color:#0f172a;}
+    .vp .table-product-brand{display:none;}
+    .vp .table-code{font-family:var(--vp-mono);font-size:12px;color:#334155;}
+    .vp .table-quantity{font-family:var(--vp-mono);font-size:13px;font-weight:600;color:#0f172a;}
+    .vp .validation-table input.cantidad-validada{width:78px;height:30px;border:1px solid #b8c4d6;border-radius:6px;font-family:var(--vp-mono);font-size:13px;font-weight:600;color:#0f172a;}
+    .vp .validation-table select.estado-validacion{
+        -webkit-appearance:none;appearance:none;height:26px;min-width:112px;border-radius:99px;
+        padding:0 24px 0 28px;font-size:11.5px;font-weight:700;cursor:pointer;
+        background-repeat:no-repeat;background-position:8px center,right 8px center;background-size:14px 14px,10px 10px;
+        background-color:#fff3e0;color:#d97706;border:1px solid #f8dcb5;
+        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6.8' fill='none' stroke='%23f59e0b' stroke-width='1.5'/%3E%3Cpath d='M8 4.5V8l2.3 1.4' stroke='%23f59e0b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%2364748b' fill='none' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    }
+    .vp .validation-table select.estado-validacion[data-estado="COMPLETO"]{
+        background-color:#e3f6e9;color:#15803d;border-color:#bfe8cb;
+        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8' fill='%2316a34a'/%3E%3Cpath d='M4.5 8.2l2.3 2.3 4.7-4.9' stroke='white' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%2364748b' fill='none' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    }
+    .vp .validation-table select.estado-validacion[data-estado="PARCIAL"]{
+        background-color:#fff7d6;color:#a16207;border-color:#f3e08a;
+        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8' fill='%23d97706'/%3E%3Cpath d='M8 4.2v4.6' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='11.4' r='.95' fill='white'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%2364748b' fill='none' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    }
+    .vp .validation-table select.estado-validacion[data-estado="NO_ENVIADO"]{
+        background-color:#fee2e2;color:#b91c1c;border-color:#fbc4c4;
+        background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8' fill='%23ef4444'/%3E%3Cpath d='M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4' stroke='white' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%2364748b' fill='none' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+    }
+
+    /* ---- Footer de la tabla ---- */
+    .vp .vp-obsrow{margin-top:12px;}
+    .vp .vp-obsrow textarea{min-height:44px;}
+    .vp-tfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;}
+    .vp-tcount{font-size:12px;color:var(--vp-muted);}
+    .vp-tcount b{color:#0f172a;}
+    .vp-tbtns{display:flex;gap:10px;flex-wrap:wrap;}
+    .vp .vp-btn.soft{background:#eef4ff;color:var(--vp-blue);border-color:#c9dbff;}
+    .vp .vp-btn.soft:hover{background:#e0ebff;}
+    .vp .save-validation-button{height:auto;padding:10px 18px;border-radius:9px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:7px;width:auto;}
+
+    /* ---- Derecha: productos del pedido ---- */
+    .vp-right h4{font-size:15px;color:var(--vp-navy);margin-bottom:12px;}
+    .vp-kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+    .vp-kpi{display:flex;align-items:center;gap:10px;border:1px solid;border-radius:10px;padding:9px 12px;}
+    .vp-kpi.ok{background:#effaf2;border-color:#c9ebd3;color:#15803d;}
+    .vp-kpi.pen{background:#fff6ea;border-color:#f8dcb5;color:#d97706;}
+    .vp-kpi > i{font-size:22px;}
+    .vp-kpi small{display:block;font-size:11.5px;font-weight:600;}
+    .vp-kpi b{display:block;font-size:20px;font-weight:800;line-height:1.1;}
+    .vp .vp-items{gap:0;max-height:calc(100vh - 330px);}
+    .vp .vp-it{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px;border-radius:8px;}
+    .vp .vp-it-st{font-size:16px;text-align:center;}
+    .vp .vp-it-n{font-size:12.5px;font-weight:500;}
+    .vp-it-i{font-family:var(--vp-mono);color:#475569;margin-right:4px;}
+    .vp-it-q{font-size:12.5px;font-weight:600;color:#334155;}
+    .vp .vp-st-pen{color:#f59e0b;}
+    .vp .vp-st-par{color:#d97706;}
+
 </style>
 <div class="validation-page vp">
 
     <div class="vp-crumb">Operaciones &nbsp;/&nbsp; Órdenes &nbsp;/&nbsp; <b>Validación de pedidos</b></div>
 
-<div class="validation-header">
+    {{-- =========================================================
+         CABECERA: LOGO · TÍTULO · BUSCADOR
+    ========================================================== --}}
+    <header class="validation-header vp-topbar">
+
+        <div class="vp-brand">
+            <img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}"
+                 alt="Valle Fértil"
+                 class="vp-logo"
+                 onerror="this.style.display='none'">
+        </div>
 
         <div class="validation-title">
-
             <div class="validation-title-icon">
                 <i class="bi bi-clipboard2-check"></i>
             </div>
-
             <div>
                 <h1>Validación de pedidos</h1>
-
-                <p>
-                    Revisa y confirma los productos del pedido.
-                </p>
+                <p>Control de recepción y conformidad de pedidos</p>
             </div>
-
         </div>
 
-        <div class="validation-status-badge">
-            <span class="status-dot"></span>
-            Módulo de validación
+        <div class="vp-topsearch">
+            <div class="search-row">
+                <div class="search-input-wrapper">
+                    <i class="bi bi-search"></i>
+                    <input
+                        type="text"
+                        id="codigoPedido"
+                        placeholder="Buscar pedido, factura o guía..."
+                        autocomplete="off"
+                        autofocus
+                    >
+                </div>
+                <button
+                    type="button"
+                    id="btnBuscarPedido"
+                    class="btn-search"
+                >
+                    <i class="bi bi-search"></i>
+                    <span>Buscar</span>
+                </button>
+            </div>
         </div>
 
-    </div>
+    </header>
 
 {{-- =========================================================
-         BUSCADOR
-    ========================================================== --}}
-    <div class="validation-search-card">
-
-        <div class="search-card-label">
-            <i class="bi bi-search"></i>
-
-            <div>
-                <strong>Buscar pedido</strong>
-
-                <span>
-                    Ingresa el número de factura o guía asociada.
-                </span>
-            </div>
-        </div>
-
-
-        <div class="search-row">
-
-            <div class="search-input-wrapper">
-
-                <i class="bi bi-upc-scan"></i>
-
-                <input
-                    type="text"
-                    id="codigoPedido"
-                    placeholder="Factura o guía..."
-                    autocomplete="off"
-                    autofocus
-                >
-
-            </div>
-
-
-            <button
-                type="button"
-                id="btnBuscarPedido"
-                class="btn-search"
-            >
-                <i class="bi bi-search"></i>
-                <span>BUSCAR PEDIDO</span>
-            </button>
-
-        </div>
-
-        <div class="search-help">
-            <i class="bi bi-info-circle"></i>
-            También puedes presionar <strong>Enter</strong> después de ingresar el código.
-        </div>
-
-    </div>
-
-    {{-- =========================================================
          GRID: LISTA DE PEDIDOS · VALIDACIÓN · PRODUCTOS
     ========================================================== --}}
     <div class="vp-grid">
@@ -2210,18 +2347,20 @@
         {{-- ───────────── IZQUIERDA: pedidos ───────────── --}}
         <aside class="vp-left vp-card">
 
+            <h3 class="vp-ltitle"><i class="bi bi-layers"></i> Pedidos</h3>
+
             <div class="vp-ltabs">
                 <button type="button" class="vp-ltab on" data-pane="pend" onclick="vpLTab('pend', this)">
-                    Pendientes <em>{{ $pendientes->count() }}</em>
+                    Pendientes <em>{{ str_pad($pendientes->count(), 2, '0', STR_PAD_LEFT) }}</em>
                 </button>
                 <button type="button" class="vp-ltab" data-pane="val" onclick="vpLTab('val', this)">
-                    Validados <em>{{ $historial->total() }}</em>
+                    Validados <em>{{ str_pad($historial->total(), 2, '0', STR_PAD_LEFT) }}</em>
                 </button>
             </div>
 
             <div class="vp-lsearch">
                 <i class="bi bi-search"></i>
-                <input type="text" id="vpLSearch" placeholder="Buscar por pedido, factura, guía, cliente..." autocomplete="off" oninput="vpLFiltrar()">
+                <input type="text" id="vpLSearch" placeholder="Buscar en la lista..." autocomplete="off" oninput="vpLFiltrar()">
             </div>
 
             {{-- Pendientes (mismos datos y misma acción que la tabla original) --}}
@@ -2240,9 +2379,10 @@
                         <div class="vp-oc-b">
                             <div class="r1"><b>{{ $pedido->numero_orden ?? '-' }}</b><span class="vp-chip pend">Pendiente</span></div>
                             <div class="cli">{{ $vpCli }}</div>
-                            <div class="meta">
-                                <span><i class="bi bi-file-earmark-text"></i>{{ $pedido->factura_asociada ?? '-' }}</span>
-                                <span><i class="bi bi-receipt"></i>{{ $pedido->guia_asociada ?? '-' }}</span>
+                            <div class="meta meta-docs">
+                                <span>Fact: {{ $pedido->factura_asociada ?? '-' }}</span>
+                                <span class="sep">|</span>
+                                <span>Guía: {{ $pedido->guia_asociada ?? '-' }}</span>
                             </div>
                             <div class="meta">
                                 <span><i class="bi bi-calendar3"></i>{{ $vpFecha }}</span>
@@ -2307,65 +2447,75 @@
 
             {{-- Información del pedido (mismos IDs) --}}
             <div id="pedidoInfo" class="vp-oh d-none">
-                <div class="vp-oh-l">
-                    <div class="vp-oh-ic"><i class="bi bi-shop"></i></div>
-                    <div>
-                        <div class="vp-oh-t">
-                            <strong id="pedidoNumero">-</strong>
-                            <span class="vp-chip rev" id="vpEstado">En revisión</span>
+                <div class="vp-oh-top">
+                    <div class="vp-oh-l">
+                        <div class="vp-oh-ic"><i class="bi bi-box-seam"></i></div>
+                        <div>
+                            <strong class="vp-oh-num" id="pedidoNumero">-</strong>
+                            <div class="vp-oh-cli">Cliente: <b id="pedidoCliente">-</b></div>
                         </div>
-                        <div class="vp-oh-cli" id="pedidoCliente">-</div>
-                        <div class="vp-oh-meta">
-                            <span><i class="bi bi-calendar3"></i><b id="pedidoFecha" class="vp-num">-</b></span>
-                            <span><i class="bi bi-box-seam"></i><b id="pedidoProductos">-</b></span>
-                            <span><i class="bi bi-file-earmark-text"></i><small>Factura</small><b id="pedidoFactura" class="vp-num">-</b></span>
-                            <span><i class="bi bi-receipt"></i><small>Guía</small><b id="pedidoGuia" class="vp-num">-</b></span>
+                    </div>
+                    <div class="vp-oh-r">
+                        <span class="vp-chip rev vp-chip-lg"><i class="bi bi-clock"></i><span id="vpEstado">En revisión</span></span>
+                        <div class="vp-dd" id="vpDdMas">
+                            <button type="button" class="vp-btn white vp-btn-ico" title="Más acciones" onclick="vpDD(event)"><i class="bi bi-three-dots"></i></button>
+                            <div class="vp-dd-menu" onclick="event.stopPropagation()">
+                                <button type="button" onclick="vpAccion('historial')"><i class="bi bi-clock-history"></i> Historial del pedido</button>
+                                <button type="button" onclick="vpAccion('recargar')"><i class="bi bi-arrow-repeat"></i> Recargar pedido (reinicia el avance)</button>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="vp-oh-r">
-                    <button type="button" class="vp-btn green" onclick="vpFinalizar()"><i class="bi bi-check2"></i> Finalizar validación</button>
-                    <div class="vp-dd" id="vpDdMas">
-                        <button type="button" class="vp-btn white" onclick="vpDD(event)"><i class="bi bi-three-dots"></i> Más acciones <i class="bi bi-chevron-down"></i></button>
-                        <div class="vp-dd-menu" onclick="event.stopPropagation()">
-                            <button type="button" onclick="vpAccion('historial')"><i class="bi bi-clock-history"></i> Historial del pedido</button>
-                            <button type="button" onclick="vpAccion('recargar')"><i class="bi bi-arrow-repeat"></i> Recargar pedido (reinicia el avance)</button>
-                        </div>
+
+                <div class="vp-oh-cards">
+                    <div class="vp-ocard"><i class="bi bi-calendar3"></i><div><small>Fecha del pedido</small><b id="pedidoFecha" class="vp-num">-</b></div></div>
+                    <div class="vp-ocard"><i class="bi bi-file-earmark-text"></i><div><small>Factura</small><b id="pedidoFactura" class="vp-num">-</b></div></div>
+                    <div class="vp-ocard"><i class="bi bi-truck"></i><div><small>Guía</small><b id="pedidoGuia" class="vp-num">-</b></div></div>
+                    <div class="vp-ocard"><i class="bi bi-box-seam"></i><div><small>Total de productos</small><b id="pedidoProductos" class="vp-num">-</b></div></div>
+                </div>
+            </div>
+
+            {{-- Modos de validación (la opción de escáner/código se quitó de la vista) --}}
+            <div id="modalidades" class="vp-modes d-none">
+                <span class="vp-modes-label">Modo de validación:</span>
+                <div class="vp-seg">
+                    <div class="vp-mode" role="button" tabindex="0" data-vp-btn="btnModoItem" data-vp-panel="panelItem">
+                        <i class="bi bi-circle vp-r0"></i><i class="bi bi-record-circle vp-r1"></i>
+                        <i class="bi bi-list-check"></i><b>Validación individual</b>
+                        <button type="button" id="btnModoItem" class="vp-hide" tabindex="-1">INICIAR VALIDACIÓN</button>
                     </div>
+                    <div class="vp-mode" role="button" tabindex="0" data-vp-btn="btnModoCompleto" data-vp-panel="panelCompleto">
+                        <i class="bi bi-circle vp-r0"></i><i class="bi bi-record-circle vp-r1"></i>
+                        <i class="bi bi-grid"></i><b>Validación por pedido completo</b>
+                        <button type="button" id="btnModoCompleto" class="vp-hide" tabindex="-1">VALIDAR PEDIDO</button>
+                    </div>
+                </div>
+                {{-- Botón del modo escáner: se mantiene oculto para no romper la lógica original; no hay forma de activarlo desde la vista. --}}
+                <div class="vp-hide" aria-hidden="true">
+                    <button type="button" id="btnModoScanner" tabindex="-1">INICIAR ESCÁNER</button>
                 </div>
             </div>
 
             {{-- Progreso de validación --}}
             <div class="vp-card d-none" id="vpProgress">
-                <div class="vp-prog-top">
-                    <b>Progreso de validación</b>
-                    <span><b id="vpProgTxt" class="vp-num">0 / 0</b> productos</span>
-                </div>
-                <div class="vp-prog-row">
-                    <div class="vp-bar"><div id="vpProgBar" style="width:0%;"></div></div>
-                    <div class="vp-prog-pct" id="vpProgPct">0%</div>
+                <div class="vp-prog-wrap">
+                    <div class="vp-prog-ic"><i class="bi bi-bullseye"></i></div>
+                    <div class="vp-prog-main">
+                        <div class="vp-prog-top">
+                            <div>
+                                <b>Progreso de validación</b>
+                                <span>Productos validados: <b id="vpProgTxt" class="vp-num">0 de 0</b></span>
+                            </div>
+                            <div class="vp-prog-pct" id="vpProgPct">0%</div>
+                        </div>
+                        <div class="vp-bar"><div id="vpProgBar" style="width:0%;"></div></div>
+                    </div>
                 </div>
                 <div class="vp-legend">
                     <span><i style="background:#16a34a;"></i>Completos <b id="vpLgOk">0</b></span>
                     <span><i style="background:#f59e0b;"></i>Parciales <b id="vpLgPar">0</b></span>
                     <span><i style="background:#ef4444;"></i>No enviados <b id="vpLgNo">0</b></span>
                     <span><i style="background:#94a3b8;"></i>Sin validar <b id="vpLgPen">0</b></span>
-                </div>
-            </div>
-
-            {{-- Modos de validación (mismos botones ocultos; la tarjeta los activa) --}}
-            <div id="modalidades" class="vp-modes d-none">
-                <div class="vp-mode" role="button" tabindex="0" data-vp-btn="btnModoItem" data-vp-panel="panelItem">
-                    <i class="bi bi-list-check"></i><b>Ítem por ítem</b><small>Valida uno por uno</small>
-                    <button type="button" id="btnModoItem" class="vp-hide" tabindex="-1">INICIAR VALIDACIÓN</button>
-                </div>
-                <div class="vp-mode" role="button" tabindex="0" data-vp-btn="btnModoScanner" data-vp-panel="panelScanner">
-                    <i class="bi bi-upc-scan"></i><b>Escáner</b><small>Código de producto o caja</small>
-                    <button type="button" id="btnModoScanner" class="vp-hide" tabindex="-1">INICIAR ESCÁNER</button>
-                </div>
-                <div class="vp-mode" role="button" tabindex="0" data-vp-btn="btnModoCompleto" data-vp-panel="panelCompleto">
-                    <i class="bi bi-grid"></i><b>Pedido completo</b><small>Vista de todos</small>
-                    <button type="button" id="btnModoCompleto" class="vp-hide" tabindex="-1">VALIDAR PEDIDO</button>
                 </div>
             </div>
 
@@ -2828,24 +2978,28 @@
 
                         <tr>
 
-                            <th>
-                                PRODUCTO
+                            <th class="text-center vp-th-n">
+                                #
                             </th>
 
                             <th>
-                                CÓDIGO
+                                Producto
+                            </th>
+
+                            <th>
+                                Código
                             </th>
 
                             <th class="text-center">
-                                DESPACHADO
+                                Cant. despachada
                             </th>
 
                             <th class="text-center">
-                                VALIDADO
+                                Cant. recibida
                             </th>
 
                             <th class="text-center">
-                                ESTADO
+                                Estado
                             </th>
 
                         </tr>
@@ -2861,9 +3015,7 @@
             </div>
 
 
-            <div class="complete-footer">
-
-                <div class="observation-box">
+            <div class="observation-box vp-obsrow">
 
                     <label for="observacionesValidacion">
                         <i class="bi bi-chat-left-text"></i>
@@ -2872,26 +3024,44 @@
 
                     <textarea
                         id="observacionesValidacion"
-                        rows="3"
+                        rows="2"
                         placeholder="Agrega una observación si es necesario..."
                     ></textarea>
 
                 </div>
 
 
-                <button
-                    type="button"
-                    id="btnGuardarValidacion"
-                    class="save-validation-button"
-                >
-                    <i class="bi bi-check-circle"></i>
+                <div class="vp-tfoot">
 
-                    <span>
-                        GUARDAR VALIDACIÓN
-                    </span>
-                </button>
+                    <div class="vp-tcount">
+                        Mostrando <b id="vpMostrando" class="vp-num">0</b> de <b id="vpMostrandoTotal" class="vp-num">0</b> productos
+                    </div>
 
-            </div>
+                    <div class="vp-tbtns">
+
+                        <button type="button" class="vp-btn white" onclick="vpCancelar()">
+                            <i class="bi bi-x-lg"></i> Cancelar
+                        </button>
+
+                        <button type="button" class="vp-btn soft" onclick="vpGuardarAvance()">
+                            <i class="bi bi-save"></i> Guardar avance
+                        </button>
+
+                        <button
+                            type="button"
+                            id="btnGuardarValidacion"
+                            class="save-validation-button"
+                        >
+                            <i class="bi bi-check-circle"></i>
+
+                            <span>
+                                Validar pedido completo
+                            </span>
+                        </button>
+
+                    </div>
+
+                </div>
 
         </div>
 
@@ -2908,6 +3078,10 @@
         {{-- ───────────── DERECHA: productos del pedido ───────────── --}}
         <aside class="vp-right vp-card">
             <h4><span>Productos del pedido <span class="vp-num" id="vpItemsCount">(0)</span></span></h4>
+            <div class="vp-kpis">
+                <div class="vp-kpi ok"><i class="bi bi-check-circle"></i><div><small>Validados</small><b id="vpKpiOk" class="vp-num">0</b></div></div>
+                <div class="vp-kpi pen"><i class="bi bi-clock"></i><div><small>Pendientes</small><b id="vpKpiPen" class="vp-num">0</b></div></div>
+            </div>
             <div class="vp-items" id="vpItems">
                 <div class="vp-lempty">Carga un pedido para ver sus productos.</div>
             </div>
@@ -3047,2399 +3221,3 @@ document.addEventListener('DOMContentLoaded', function () {
         |--------------------------------------------------------------------------
         */
 
-        pedidoActual = data.order;
-
-        detalles =
-            pedidoActual.details || [];
-
-        validaciones = {};
-
-        indiceItem = 0;
-
-        itemScannerActual = null;
-
-        modoActual = null;
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | VERIFICAR PRODUCTOS
-        |--------------------------------------------------------------------------
-        */
-
-        if (!detalles.length) {
-
-            throw new Error(
-                'El pedido no tiene productos.'
-            );
-
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | MOSTRAR INFORMACIÓN
-        |--------------------------------------------------------------------------
-        */
-
-        mostrarInformacionPedido();
-
-        modalidades.classList.remove(
-            'd-none'
-        );
-
-        ocultarPaneles();
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | LIMPIAR BUSCADOR
-        |--------------------------------------------------------------------------
-        */
-
-        codigoPedido.value =
-            pedidoActual.factura_asociada ||
-            pedidoActual.guia_asociada ||
-            '';
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | IR AL PEDIDO
-        |--------------------------------------------------------------------------
-        */
-
-        document.getElementById(
-            'pedidoInfo'
-        ).scrollIntoView({
-            behavior: 'smooth',
-            block: 'start'
-        });
-
-
-    } catch (error) {
-
-        mostrarAlerta(
-            error.message,
-            'danger'
-        );
-
-    }
-
-};
-
-
-    window.cerrarHistorialPedido = function () {
-
-        const modal =
-            document.getElementById('validationHistoryModal');
-
-        if (modal) {
-            modal.classList.add('d-none');
-        }
-    };
-
-
-    window.verHistorialPedido = async function (orderId) {
-
-        const modal =
-            document.getElementById('validationHistoryModal');
-
-        const body =
-            document.getElementById('validationHistoryBody');
-
-        const title =
-            document.getElementById('validationHistoryTitle');
-
-        modal.classList.remove('d-none');
-
-        body.innerHTML = `
-            <div class="validation-empty">
-                <i class="bi bi-arrow-repeat"></i>
-                Cargando historial...
-            </div>
-        `;
-
-        try {
-
-            const response = await fetch(
-                `/validacion-pedidos/${orderId}/historial`,
-                {
-                    method: 'GET',
-                    headers: {
-                        'Accept': 'application/json'
-                    }
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message ||
-                    'No se pudo obtener el historial.'
-                );
-            }
-
-            const validaciones =
-                data.validations || [];
-
-            if (!validaciones.length) {
-
-                body.innerHTML = `
-                    <div class="validation-empty">
-                        <i class="bi bi-clock-history"></i>
-                        No existen validaciones para este pedido.
-                    </div>
-                `;
-
-                return;
-            }
-
-            const primera =
-                validaciones[0];
-
-            const order =
-                primera.order ||
-                primera.order_detail?.order ||
-                null;
-
-            title.textContent =
-                `Historial del pedido ${
-                    order?.numero_orden || ''
-                }`;
-
-            let html = '';
-
-            validaciones.forEach(function (validacion, index) {
-
-                const estado =
-                    validacion.estado || 'PENDIENTE';
-
-                const estadoClase =
-                    estado
-                        .toLowerCase()
-                        .replaceAll('_', '-');
-
-                const fecha =
-                    validacion.fecha_validacion
-                        ? new Date(
-                            validacion.fecha_validacion
-                          ).toLocaleString('es-PE')
-                        : '-';
-
-                const usuario =
-                    validacion.usuario?.name ||
-                    'Sistema';
-
-                html += `
-
-                    <div
-                        style="
-                            border:1px solid #e2e8f0;
-                            border-radius:12px;
-                            margin-bottom:16px;
-                            overflow:hidden;
-                        "
-                    >
-
-                        <div
-                            style="
-                                padding:14px 16px;
-                                background:#f8fafc;
-                                display:flex;
-                                align-items:center;
-                                justify-content:space-between;
-                                gap:10px;
-                            "
-                        >
-
-                            <div>
-
-                                <strong style="
-                                    display:block;
-                                    color:#0f172a;
-                                    font-size:14px;
-                                ">
-                                    Validación #${validaciones.length - index}
-                                </strong>
-
-                                <span style="
-                                    display:block;
-                                    margin-top:3px;
-                                    color:#64748b;
-                                    font-size:11px;
-                                ">
-                                    ${fecha} · ${usuario}
-                                </span>
-
-                            </div>
-
-                            <span class="
-                                validation-status
-                                ${estadoClase}
-                            ">
-                                ${estado}
-                            </span>
-
-                        </div>
-
-                        <div style="overflow-x:auto;">
-
-                            <table class="validation-list-table">
-
-                                <thead>
-
-                                    <tr>
-                                        <th>Producto</th>
-                                        <th>Solicitado</th>
-                                        <th>Validado</th>
-                                        <th>Estado</th>
-                                        <th>Código</th>
-                                    </tr>
-
-                                </thead>
-
-                                <tbody>
-                `;
-
-                const detallesValidacion =
-                    validacion.details || [];
-
-                detallesValidacion.forEach(function (detalle) {
-
-                    const producto =
-                        detalle.order_detail?.product;
-
-                    const nombreProducto =
-                        producto?.nombre ||
-                        'Producto';
-
-                    const estadoDetalle =
-                        detalle.estado ||
-                        'PENDIENTE';
-
-                    const claseDetalle =
-                        estadoDetalle
-                            .toLowerCase()
-                            .replaceAll('_', '-');
-
-                    html += `
-
-                        <tr>
-
-                            <td>
-                                <strong>
-                                    ${nombreProducto}
-                                </strong>
-                            </td>
-
-                            <td>
-                                ${detalle.cantidad_despachada ?? 0}
-                            </td>
-
-                            <td>
-                                ${detalle.cantidad_validada ?? 0}
-                            </td>
-
-                            <td>
-
-                                <span class="
-                                    validation-status
-                                    ${claseDetalle}
-                                ">
-                                    ${estadoDetalle}
-                                </span>
-
-                            </td>
-
-                            <td>
-                                ${detalle.codigo_escaneado || '-'}
-                            </td>
-
-                        </tr>
-
-                    `;
-
-                });
-
-                html += `
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    </div>
-
-                `;
-
-            });
-
-            body.innerHTML = html;
-
-        } catch (error) {
-
-            body.innerHTML = `
-
-                <div class="validation-empty">
-
-                    <i class="bi bi-exclamation-triangle"></i>
-
-                    ${error.message}
-
-                </div>
-
-            `;
-
-        }
-
-    };
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | CERRAR MODAL CON ESCAPE / CLICK EXTERIOR
-    |--------------------------------------------------------------------------
-    */
-
-    const historyModal =
-        document.getElementById(
-            'validationHistoryModal'
-        );
-
-    if (historyModal) {
-
-        historyModal.addEventListener(
-            'click',
-            function (event) {
-
-                if (event.target === historyModal) {
-                    cerrarHistorialPedido();
-                }
-
-            }
-        );
-
-    }
-
-    document.addEventListener(
-        'keydown',
-        function (event) {
-
-            if (
-                event.key === 'Escape' &&
-                historyModal &&
-                !historyModal.classList.contains('d-none')
-            ) {
-
-                cerrarHistorialPedido();
-
-            }
-
-        }
-    );
-
-    /*
-    |--------------------------------------------------------------------------
-    | ELEMENTOS
-    |--------------------------------------------------------------------------
-    */
-
-    const codigoPedido =
-        document.getElementById('codigoPedido');
-
-    const btnBuscarPedido =
-        document.getElementById('btnBuscarPedido');
-
-    const pedidoInfo =
-        document.getElementById('pedidoInfo');
-
-    const modalidades =
-        document.getElementById('modalidades');
-
-    const panelItem =
-        document.getElementById('panelItem');
-
-    const panelScanner =
-        document.getElementById('panelScanner');
-
-    const panelCompleto =
-        document.getElementById('panelCompleto');
-
-    const alerta =
-        document.getElementById('alertaValidacion');
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ALERTAS
-    |--------------------------------------------------------------------------
-    */
-
-    function mostrarAlerta(mensaje, tipo = 'danger') {
-
-        alerta.className =
-            `validation-alert alert-${tipo}`;
-
-        alerta.textContent =
-            mensaje;
-
-        alerta.classList.remove('d-none');
-
-        setTimeout(function () {
-
-            alerta.classList.add('d-none');
-
-        }, 4500);
-
-    }
-
-
-    function ocultarAlerta() {
-
-        alerta.classList.add('d-none');
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | OCULTAR PANELES
-    |--------------------------------------------------------------------------
-    */
-
-    function ocultarPaneles() {
-
-        panelItem.classList.add('d-none');
-
-        panelScanner.classList.add('d-none');
-
-        panelCompleto.classList.add('d-none');
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | BUSCAR PEDIDO
-    |--------------------------------------------------------------------------
-    */
-
-    async function buscarPedido() {
-
-        const codigo =
-            codigoPedido.value.trim();
-
-        if (!codigo) {
-
-            mostrarAlerta(
-                'Ingresa una factura o guía.',
-                'warning'
-            );
-
-            codigoPedido.focus();
-
-            return;
-        }
-
-        ocultarAlerta();
-
-        btnBuscarPedido.disabled = true;
-
-        btnBuscarPedido.innerHTML =
-            '<i class="bi bi-arrow-repeat"></i> BUSCANDO...';
-
-        try {
-
-            const response =
-                await fetch(
-                    '{{ route("orders.validation.buscar") }}',
-                    {
-                        method: 'POST',
-
-                        headers: {
-                            'Content-Type':
-                                'application/json',
-
-                            'Accept':
-                                'application/json',
-
-                            'X-CSRF-TOKEN':
-                                '{{ csrf_token() }}'
-                        },
-
-                        body: JSON.stringify({
-                            codigo: codigo
-                        })
-                    }
-                );
-
-
-            const data =
-                await response.json();
-
-
-            if (!response.ok || !data.success) {
-
-                throw new Error(
-                    data.message ||
-                    'No se encontró el pedido.'
-                );
-
-            }
-
-
-            pedidoActual =
-                data.order;
-
-            detalles =
-                pedidoActual.details || [];
-
-            validaciones = {};
-
-            indiceItem = 0;
-
-            itemScannerActual = null;
-
-
-            if (!detalles.length) {
-
-                throw new Error(
-                    'El pedido no tiene productos.'
-                );
-
-            }
-
-
-            mostrarInformacionPedido();
-
-            modalidades.classList.remove('d-none');
-
-            ocultarPaneles();
-
-            document.getElementById(
-                'modalidades'
-            ).scrollIntoView({
-                behavior: 'smooth',
-                block: 'start'
-            });
-
-        } catch (error) {
-
-            mostrarAlerta(
-                error.message,
-                'danger'
-            );
-
-        } finally {
-
-            btnBuscarPedido.disabled = false;
-
-            btnBuscarPedido.innerHTML =
-                '<i class="bi bi-search"></i><span>BUSCAR PEDIDO</span>';
-
-        }
-
-    }
-
-
-    btnBuscarPedido.addEventListener(
-        'click',
-        buscarPedido
-    );
-
-
-    codigoPedido.addEventListener(
-        'keydown',
-        function (event) {
-
-            if (event.key === 'Enter') {
-
-                event.preventDefault();
-
-                buscarPedido();
-
-            }
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | INFORMACIÓN PEDIDO
-    |--------------------------------------------------------------------------
-    */
-
-    function mostrarInformacionPedido() {
-
-        document.getElementById(
-            'pedidoNumero'
-        ).textContent =
-            pedidoActual.numero_orden || '-';
-
-
-        document.getElementById(
-            'pedidoCliente'
-        ).textContent =
-            pedidoActual.client?.razon_social ||
-            pedidoActual.client?.nombre_comercial ||
-            '-';
-
-
-        document.getElementById(
-            'pedidoFactura'
-        ).textContent =
-            pedidoActual.factura_asociada || '-';
-
-
-        document.getElementById(
-            'pedidoGuia'
-        ).textContent =
-            pedidoActual.guia_asociada || '-';
-
-
-        pedidoInfo.classList.remove(
-            'd-none'
-        );
-
-        const fechaPedido = document.getElementById('pedidoFecha');
-        if (fechaPedido) {
-            const fechaRaw = pedidoActual.fecha_pedido || pedidoActual.created_at || '';
-            if (fechaRaw) {
-                const fecha = new Date(String(fechaRaw).slice(0, 10) + 'T00:00:00');
-                fechaPedido.textContent = Number.isNaN(fecha.getTime())
-                    ? String(fechaRaw).slice(0, 10)
-                    : fecha.toLocaleDateString('es-PE');
-            } else {
-                fechaPedido.textContent = '-';
-            }
-        }
-
-        const pedidoProductos = document.getElementById('pedidoProductos');
-        if (pedidoProductos) pedidoProductos.textContent = `${detalles.length} productos`;
-
-        const vpEstado = document.getElementById('vpEstado');
-        if (vpEstado) vpEstado.textContent = 'En revisión';
-
-        const vpEmpty = document.getElementById('vpEmpty');
-        if (vpEmpty) vpEmpty.classList.add('d-none');
-
-        if (typeof actualizarVpResumen === 'function') actualizarVpResumen();
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | MODO ITEM POR ITEM
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnModoItem'
-    ).addEventListener(
-        'click',
-        function () {
-
-            modoActual = 'item';
-
-            indiceItem = 0;
-
-            validaciones = {};
-
-            ocultarPaneles();
-
-            panelItem.classList.remove(
-                'd-none'
-            );
-
-            mostrarItemActual();
-
-            panelItem.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start'
-            });
-
-        }
-    );
-
-
-    function mostrarItemActual() {
-
-        if (indiceItem >= detalles.length) {
-
-            finalizarValidacionItem();
-
-            return;
-        }
-
-
-        const detail =
-            detalles[indiceItem];
-
-        const product =
-            detail.product || {};
-
-
-        document.getElementById(
-            'contadorItem'
-        ).textContent =
-            `${indiceItem + 1} / ${detalles.length}`;
-
-
-        /*
-         * Barra de progreso.
-         */
-        const progress =
-            (
-                indiceItem /
-                detalles.length
-            ) * 100;
-
-
-        document.getElementById(
-            'itemProgressBar'
-        ).style.width =
-            `${progress}%`;
-
-
-        document.getElementById(
-            'itemNombre'
-        ).textContent =
-            product.nombre ||
-            'Producto sin nombre';
-
-
-        document.getElementById(
-            'itemMarca'
-        ).textContent =
-            product.marca ||
-            '';
-
-
-        document.getElementById(
-            'itemCantidadSolicitada'
-        ).textContent =
-            detail.cantidad_despachada ??
-            0;
-
-
-        document.getElementById(
-            'itemCodigo'
-        ).textContent =
-            product.barcode ||
-            product.box_barcode ||
-            '-';
-
-
-        document.getElementById(
-            'itemCantidadParcial'
-        ).classList.add(
-            'd-none'
-        );
-
-
-        document.getElementById(
-            'cantidadItem'
-        ).value = '';
-
-
-        ocultarAlerta();
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | REGISTRAR ITEM
-    |--------------------------------------------------------------------------
-    */
-
-    function registrarItem(
-        estado,
-        cantidad = 0
-    ) {
-
-        const detail =
-            detalles[indiceItem];
-
-
-        validaciones[detail.id] = {
-
-            order_detail_id:
-                detail.id,
-
-            estado:
-                estado,
-
-            cantidad_validada:
-                cantidad,
-
-            codigo_escaneado:
-                null,
-
-            observaciones:
-                null
-
-        };
-
-
-        indiceItem++;
-
-        mostrarItemActual();
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ITEM - NO ENVIADO
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnItemIncompleto'
-    ).addEventListener(
-        'click',
-        function () {
-
-            registrarItem(
-                'NO_ENVIADO',
-                0
-            );
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ITEM - PARCIAL
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnItemParcial'
-    ).addEventListener(
-        'click',
-        function () {
-
-            const detail =
-                detalles[indiceItem];
-
-            const panelCantidad =
-                document.getElementById(
-                    'itemCantidadParcial'
-                );
-
-            const cantidadInput =
-                document.getElementById(
-                    'cantidadItem'
-                );
-
-
-            if (
-                panelCantidad.classList.contains(
-                    'd-none'
-                )
-            ) {
-
-                panelCantidad.classList.remove(
-                    'd-none'
-                );
-
-                cantidadInput.value = '';
-
-                cantidadInput.focus();
-
-                return;
-
-            }
-
-
-            const cantidad =
-                parseFloat(
-                    cantidadInput.value
-                );
-
-
-            if (
-                isNaN(cantidad) ||
-                cantidad <= 0
-            ) {
-
-                mostrarAlerta(
-                    'Ingresa una cantidad válida.',
-                    'warning'
-                );
-
-                cantidadInput.focus();
-
-                return;
-
-            }
-
-
-            if (
-                cantidad >=
-                parseFloat(
-                    detail.cantidad_despachada
-                )
-            ) {
-
-                mostrarAlerta(
-                    'La cantidad parcial debe ser menor que la cantidad despachada.',
-                    'warning'
-                );
-
-                cantidadInput.focus();
-
-                return;
-
-            }
-
-
-            ocultarAlerta();
-
-
-            registrarItem(
-                'PARCIAL',
-                cantidad
-            );
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ITEM - COMPLETO
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnItemCompleto'
-    ).addEventListener(
-        'click',
-        function () {
-
-            registrarItem(
-                'COMPLETO',
-                parseFloat(
-                    detalles[indiceItem]
-                        .cantidad_despachada
-                )
-            );
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | FINALIZAR ITEM
-    |--------------------------------------------------------------------------
-    */
-
-    function finalizarValidacionItem() {
-
-        document.getElementById(
-            'itemProgressBar'
-        ).style.width = '100%';
-
-
-        ocultarPaneles();
-
-        panelCompleto.classList.remove(
-            'd-none'
-        );
-
-        construirTablaCompleta();
-
-        mostrarAlerta(
-            'Todos los productos fueron revisados. Verifica la información antes de guardar.',
-            'success'
-        );
-
-        panelCompleto.scrollIntoView({
-            behavior: 'smooth',
-            block: 'start'
-        });
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | MODO ESCÁNER
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnModoScanner'
-    ).addEventListener(
-        'click',
-        function () {
-
-            modoActual = 'scanner';
-
-            validaciones = {};
-
-            itemScannerActual = null;
-
-            ocultarPaneles();
-
-            panelScanner.classList.remove(
-                'd-none'
-            );
-
-
-            document.getElementById(
-                'scannerProducto'
-            ).classList.add(
-                'd-none'
-            );
-
-
-            document.getElementById(
-                'codigoScanner'
-            ).value = '';
-
-
-            actualizarContadorScanner();
-
-
-            panelScanner.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start'
-            });
-
-
-            setTimeout(function () {
-
-                document.getElementById(
-                    'codigoScanner'
-                ).focus();
-
-            }, 350);
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ESCÁNER
-    |--------------------------------------------------------------------------
-    */
-
-    const codigoScanner =
-        document.getElementById(
-            'codigoScanner'
-        );
-
-
-    codigoScanner.addEventListener(
-        'keydown',
-        async function (event) {
-
-            if (
-                event.key !== 'Enter'
-            ) {
-
-                return;
-
-            }
-
-
-            event.preventDefault();
-
-
-            const codigo =
-                codigoScanner.value.trim();
-
-
-            if (!codigo) {
-
-                return;
-
-            }
-
-
-            await procesarScanner(
-                codigo
-            );
-
-        }
-    );
-
-
-    async function procesarScanner(
-        codigo
-    ) {
-
-        ocultarAlerta();
-
-
-        try {
-
-            const response =
-                await fetch(
-                    '{{ route("orders.validation.producto.buscar") }}',
-                    {
-                        method: 'POST',
-
-                        headers: {
-                            'Content-Type':
-                                'application/json',
-
-                            'Accept':
-                                'application/json',
-
-                            'X-CSRF-TOKEN':
-                                '{{ csrf_token() }}'
-                        },
-
-                        body: JSON.stringify({
-                            codigo: codigo
-                        })
-                    }
-                );
-
-
-            const data =
-                await response.json();
-
-
-            if (
-                !response.ok ||
-                !data.success
-            ) {
-
-                throw new Error(
-                    data.message ||
-                    'Producto no encontrado.'
-                );
-
-            }
-
-
-            const product =
-                data.product;
-
-
-            /*
-             * Verificar que el producto
-             * pertenece al pedido.
-             */
-            const encontrados =
-                detalles.filter(
-                    detail =>
-                        detail.product &&
-                        (
-                            String(
-                                detail.product.barcode
-                            ) === String(codigo)
-
-                            ||
-
-                            String(
-                                detail.product.box_barcode
-                            ) === String(codigo)
-                        )
-                );
-
-
-            if (
-                !encontrados.length
-            ) {
-
-                mostrarAlerta(
-                    '⚠️ Este producto no pertenece al pedido.',
-                    'warning'
-                );
-
-
-                codigoScanner.value = '';
-
-                codigoScanner.focus();
-
-                return;
-
-            }
-
-
-            /*
-             * Buscar un detalle que todavía
-             * no haya sido validado.
-             */
-            const detail =
-                encontrados.find(
-                    d =>
-                        !validaciones[d.id]
-                ) ||
-                encontrados[0];
-
-
-            itemScannerActual =
-                detail;
-
-
-            document.getElementById(
-                'scannerNombre'
-            ).textContent =
-                product.nombre ||
-                'Producto sin nombre';
-
-
-            document.getElementById(
-                'scannerMarca'
-            ).textContent =
-                product.marca ||
-                '';
-
-
-            document.getElementById(
-                'scannerSolicitado'
-            ).textContent =
-                detail.cantidad_despachada ??
-                0;
-
-
-            document.getElementById(
-                'scannerCodigo'
-            ).textContent =
-                codigo;
-
-
-            document.getElementById(
-                'scannerProducto'
-            ).classList.remove(
-                'd-none'
-            );
-
-
-            document.getElementById(
-                'scannerCantidadParcial'
-            ).classList.add(
-                'd-none'
-            );
-
-
-            document.getElementById(
-                'cantidadScanner'
-            ).value = '';
-
-
-            codigoScanner.value = '';
-
-
-        } catch (error) {
-
-            mostrarAlerta(
-                error.message,
-                'danger'
-            );
-
-
-            codigoScanner.select();
-
-        }
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | REGISTRAR ESCÁNER
-    |--------------------------------------------------------------------------
-    */
-
-    function registrarScanner(
-        estado,
-        cantidad = 0
-    ) {
-
-        if (!itemScannerActual) {
-
-            mostrarAlerta(
-                'Primero escanea un producto.',
-                'warning'
-            );
-
-            return;
-
-        }
-
-
-        validaciones[
-            itemScannerActual.id
-        ] = {
-
-            order_detail_id:
-                itemScannerActual.id,
-
-            estado:
-                estado,
-
-            cantidad_validada:
-                cantidad,
-
-            codigo_escaneado:
-                document.getElementById(
-                    'scannerCodigo'
-                ).textContent,
-
-            observaciones:
-                null
-
-        };
-
-
-        itemScannerActual =
-            null;
-
-
-        document.getElementById(
-            'scannerProducto'
-        ).classList.add(
-            'd-none'
-        );
-
-
-        actualizarContadorScanner();
-
-
-        codigoScanner.value = '';
-
-        codigoScanner.focus();
-
-
-        if (
-            Object.keys(validaciones).length >=
-            detalles.length
-        ) {
-
-            finalizarScanner();
-
-        }
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ESCÁNER - NO ENVIADO
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnScannerIncompleto'
-    ).addEventListener(
-        'click',
-        function () {
-
-            registrarScanner(
-                'NO_ENVIADO',
-                0
-            );
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ESCÁNER - PARCIAL
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnScannerParcial'
-    ).addEventListener(
-        'click',
-        function () {
-
-            if (
-                !itemScannerActual
-            ) {
-
-                return;
-
-            }
-
-
-            const panelCantidad =
-                document.getElementById(
-                    'scannerCantidadParcial'
-                );
-
-
-            if (
-                panelCantidad.classList.contains(
-                    'd-none'
-                )
-            ) {
-
-                panelCantidad.classList.remove(
-                    'd-none'
-                );
-
-
-                document.getElementById(
-                    'cantidadScanner'
-                ).focus();
-
-
-                return;
-
-            }
-
-
-            const cantidad =
-                parseFloat(
-                    document.getElementById(
-                        'cantidadScanner'
-                    ).value
-                );
-
-
-            const despachada =
-            parseFloat(
-                itemScannerActual
-                    .cantidad_despachada
-            );
-
-
-            if (
-                isNaN(cantidad) ||
-                cantidad <= 0 ||
-                cantidad >= despachada
-            ) {
-
-                mostrarAlerta(
-                    'La cantidad parcial debe ser mayor a 0 y menor a la cantidad despachada.',
-                    'warning'
-                );
-
-                return;
-
-            }
-
-
-            registrarScanner(
-                'PARCIAL',
-                cantidad
-            );
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ESCÁNER - COMPLETO
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnScannerCompleto'
-    ).addEventListener(
-        'click',
-        function () {
-
-            if (
-                !itemScannerActual
-            ) {
-
-                return;
-
-            }
-
-
-            registrarScanner(
-                'COMPLETO',
-                parseFloat(
-                    itemScannerActual
-                        .cantidad_despachada
-                )
-            );
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | CONTADOR ESCÁNER
-    |--------------------------------------------------------------------------
-    */
-
-    function actualizarContadorScanner() {
-
-        document.getElementById(
-            'contadorScanner'
-        ).textContent =
-            `${Object.keys(validaciones).length} / ${detalles.length}`;
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | FINALIZAR ESCÁNER
-    |--------------------------------------------------------------------------
-    */
-
-    function finalizarScanner() {
-
-        ocultarPaneles();
-
-        panelCompleto.classList.remove(
-            'd-none'
-        );
-
-        construirTablaCompleta();
-
-        mostrarAlerta(
-            'Todos los productos fueron procesados por escáner. Revisa y guarda la validación.',
-            'success'
-        );
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | MODO PEDIDO COMPLETO
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnModoCompleto'
-    ).addEventListener(
-        'click',
-        function () {
-
-            modoActual = 'completo';
-
-            validaciones = {};
-
-            ocultarPaneles();
-
-            panelCompleto.classList.remove(
-                'd-none'
-            );
-
-            construirTablaCompleta();
-
-
-            panelCompleto.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start'
-            });
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | TABLA COMPLETA
-    |--------------------------------------------------------------------------
-    */
-
-    function construirTablaCompleta() {
-
-        const tabla =
-            document.getElementById(
-                'tablaValidacion'
-            );
-
-
-        tabla.innerHTML = '';
-
-
-        detalles.forEach(
-            function (detail) {
-
-                const product =
-                    detail.product || {};
-
-
-                const validacion =
-                    validaciones[detail.id];
-
-
-                let estado =
-                    validacion?.estado ||
-                    'PENDIENTE';
-
-
-                let cantidad =
-                    validacion?.cantidad_validada ??
-                    0;
-
-
-                const tr =
-                    document.createElement(
-                        'tr'
-                    );
-
-
-                tr.dataset.detailId =
-                    detail.id;
-
-
-                tr.innerHTML = `
-
-                    <td>
-
-                        <div class="table-product-name">
-
-                            ${escapeHtml(
-                                product.nombre ||
-                                'Producto sin nombre'
-                            )}
-
-                        </div>
-
-                        <div class="table-product-brand">
-
-                            ${escapeHtml(
-                                product.marca ||
-                                ''
-                            )}
-
-                        </div>
-
-                    </td>
-
-
-                    <td>
-
-                        <span class="table-code">
-
-                            ${escapeHtml(
-                                product.barcode ||
-                                product.box_barcode ||
-                                '-'
-                            )}
-
-                        </span>
-
-                    </td>
-
-
-                    <td class="text-center">
-
-                        <span class="table-quantity">
-
-                            ${detail.cantidad_despachada}
-
-                        </span>
-
-                    </td>
-
-
-                    <td class="text-center">
-
-                        <input
-                            type="number"
-                            class="cantidad-validada"
-                            data-detail-id="${detail.id}"
-                            value="${cantidad}"
-                            min="0"
-                            step="0.01"
-                        >
-
-                    </td>
-
-
-                    <td class="text-center">
-
-                        <select
-                            class="estado-validacion"
-                            data-detail-id="${detail.id}"
-                        >
-
-                            <option
-                                value="PENDIENTE"
-                                ${estado === 'PENDIENTE' ? 'selected' : ''}
-                            >
-                                PENDIENTE
-                            </option>
-
-                            <option
-                                value="COMPLETO"
-                                ${estado === 'COMPLETO' ? 'selected' : ''}
-                            >
-                                COMPLETO
-                            </option>
-
-                            <option
-                                value="PARCIAL"
-                                ${estado === 'PARCIAL' ? 'selected' : ''}
-                            >
-                                PARCIAL
-                            </option>
-
-                            <option
-                                value="NO_ENVIADO"
-                                ${estado === 'NO_ENVIADO' ? 'selected' : ''}
-                            >
-                                NO ENVIADO
-                            </option>
-
-                        </select>
-
-                    </td>
-
-                `;
-
-
-                tabla.appendChild(
-                    tr
-                );
-
-            }
-        );
-
-
-        /*
-         * Eventos estado.
-         */
-        tabla
-            .querySelectorAll(
-                '.estado-validacion'
-            )
-            .forEach(
-                select => {
-
-                    select.addEventListener(
-                        'change',
-                        function () {
-
-                            actualizarValidacionTabla(
-                                this.dataset.detailId
-                            );
-
-                        }
-                    );
-
-                }
-            );
-
-
-        /*
-         * Eventos cantidad.
-         */
-        tabla
-            .querySelectorAll(
-                '.cantidad-validada'
-            )
-            .forEach(
-                input => {
-
-                    input.addEventListener(
-                        'change',
-                        function () {
-
-                            actualizarValidacionTabla(
-                                this.dataset.detailId
-                            );
-
-                        }
-                    );
-
-                }
-            );
-
-
-        actualizarContadorCompleto();
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ACTUALIZAR FILA
-    |--------------------------------------------------------------------------
-    */
-
-    function actualizarValidacionTabla(
-        detailId
-    ) {
-
-        const select =
-            document.querySelector(
-                `.estado-validacion[data-detail-id="${detailId}"]`
-            );
-
-
-        const input =
-            document.querySelector(
-                `.cantidad-validada[data-detail-id="${detailId}"]`
-            );
-
-
-        if (
-            !select ||
-            !input
-        ) {
-
-            return;
-
-        }
-
-
-        const detail =
-            detalles.find(
-                d =>
-                    String(d.id) ===
-                    String(detailId)
-            );
-
-
-        if (!detail) {
-
-            return;
-
-        }
-
-
-        const estado =
-            select.value;
-
-
-        if (
-            estado === 'COMPLETO'
-        ) {
-
-            input.value =
-                detail.cantidad_despachada;
-
-        }
-
-
-        if (
-            estado === 'NO_ENVIADO'
-        ) {
-
-            input.value = 0;
-
-        }
-
-
-        validaciones[detailId] = {
-
-            order_detail_id:
-                parseInt(detailId),
-
-            estado:
-                estado,
-
-            cantidad_validada:
-                parseFloat(
-                    input.value
-                ) || 0,
-
-            codigo_escaneado:
-                null,
-
-            observaciones:
-                null
-
-        };
-
-
-        actualizarContadorCompleto();
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | CONTADOR PEDIDO COMPLETO
-    |--------------------------------------------------------------------------
-    */
-
-    function actualizarContadorCompleto() {
-
-        document.getElementById(
-            'contadorCompleto'
-        ).textContent =
-            `${Object.keys(validaciones).length} / ${detalles.length}`;
-
-    }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | GUARDAR VALIDACIÓN
-    |--------------------------------------------------------------------------
-    */
-
-    document.getElementById(
-        'btnGuardarValidacion'
-    ).addEventListener(
-        'click',
-        async function () {
-
-            /*
-             * Actualizar todos los productos
-             * visibles en la tabla.
-             */
-            detalles.forEach(
-                detail => {
-
-                    actualizarValidacionTabla(
-                        detail.id
-                    );
-
-                }
-            );
-
-
-            /*
-             * Todos deben estar definidos.
-             */
-            if (
-                Object.keys(validaciones).length !==
-                detalles.length
-            ) {
-
-                mostrarAlerta(
-                    'Debes validar todos los productos antes de guardar.',
-                    'warning'
-                );
-
-                return;
-
-            }
-
-
-            /*
-             * Validar cantidades.
-             */
-            for (
-                const detail of detalles
-            ) {
-
-                const validation =
-                    validaciones[
-                        detail.id
-                    ];
-
-
-                if (!validation) {
-
-                    continue;
-
-                }
-
-
-                const despachada =
-                    parseFloat(
-                        detail.cantidad_despachada
-                    );
-
-
-                const cantidad =
-                    parseFloat(
-                        validation.cantidad_validada
-                    ) || 0;
-
-
-                /*
-                 * COMPLETO.
-                 */
-                if (
-                    validation.estado ===
-                    'COMPLETO' &&
-                    cantidad < despachada
-                ) {
-
-                    mostrarAlerta(
-                        `El producto "${detail.product?.nombre || ''}" está marcado como COMPLETO pero la cantidad validada es menor a la despachada.`,
-                        'warning'
-                    );
-
-                    return;
-
-                }
-
-
-                /*
-                 * PARCIAL.
-                 */
-                if (
-                    validation.estado ===
-                    'PARCIAL' &&
-                    (
-                        cantidad <= 0 ||
-                        cantidad >= despachada
-                    )
-                ) {
-
-                    mostrarAlerta(
-                        `La cantidad parcial de "${detail.product?.nombre || ''}" no es válida.`,
-                        'warning'
-                    );
-
-                    return;
-
-                }
-
-
-                /*
-                 * NO ENVIADO.
-                 */
-                if (
-                    validation.estado ===
-                    'NO_ENVIADO' &&
-                    cantidad !== 0
-                ) {
-
-                    mostrarAlerta(
-                        `El producto "${detail.product?.nombre || ''}" está marcado como NO ENVIADO y debe tener cantidad 0.`,
-                        'warning'
-                    );
-
-                    return;
-
-                }
-
-
-                /*
-                 * PENDIENTE.
-                 */
-                if (
-                    validation.estado ===
-                    'PENDIENTE'
-                ) {
-
-                    mostrarAlerta(
-                        `El producto "${detail.product?.nombre || ''}" todavía está pendiente de validar.`,
-                        'warning'
-                    );
-
-                    return;
-
-                }
-
-            }
-
-
-            const boton =
-                document.getElementById(
-                    'btnGuardarValidacion'
-                );
-
-
-            boton.disabled = true;
-
-
-            boton.innerHTML =
-                '<i class="bi bi-arrow-repeat"></i> GUARDANDO...';
-
-
-            try {
-
-                const response =
-                    await fetch(
-                        '{{ url("validacion-pedidos") }}/' +
-                        pedidoActual.id +
-                        '/guardar',
-                        {
-                            method: 'POST',
-
-                            headers: {
-                                'Content-Type':
-                                    'application/json',
-
-                                'Accept':
-                                    'application/json',
-
-                                'X-CSRF-TOKEN':
-                                    '{{ csrf_token() }}'
-                            },
-
-                            body: JSON.stringify({
-
-                                items:
-                                    Object.values(
-                                        validaciones
-                                    ),
-
-                                observaciones:
-                                    document.getElementById(
-                                        'observacionesValidacion'
-                                    ).value
-
-                            })
-
-                        }
-                    );
-
-
-                const data =
-                    await response.json();
-
-
-                if (
-                    !response.ok ||
-                    !data.success
-                ) {
-
-                    throw new Error(
-                        data.message ||
-                        'No se pudo guardar la validación.'
-                    );
-
-                }
-
-
-                mostrarAlerta(
-                    '✓ Validación guardada correctamente.',
-                    'success'
-                );
-                setTimeout(function () {
-                    window.location.reload();
-                }, 1000);
-
-                boton.disabled = false;
-
-
-                boton.innerHTML =
-                    '<i class="bi bi-check-circle"></i><span>GUARDAR VALIDACIÓN</span>';
-
-
-            } catch (error) {
-
-                mostrarAlerta(
-                    error.message,
-                    'danger'
-                );
-
-
-                boton.disabled = false;
-
-
-                boton.innerHTML =
-                    '<i class="bi bi-check-circle"></i><span>GUARDAR VALIDACIÓN</span>';
-
-            }
-
-        }
-    );
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | ESCAPE HTML
-    |--------------------------------------------------------------------------
-    */
-
-    function escapeHtml(value) {
-
-        const div =
-            document.createElement(
-                'div'
-            );
-
-
-        div.textContent =
-            value ?? '';
-
-
-        return div.innerHTML;
-
-    }
-
-
-    /* ================================================================
-       ADAPTADORES DEL REDISEÑO VISUAL
-       Conservan las acciones y endpoints del módulo original.
-    ================================================================ */
-
-    window.vpLTab = function (pane, button) {
-        document.querySelectorAll('.vp-ltab').forEach(el => el.classList.remove('on'));
-        if (button) button.classList.add('on');
-        const pend = document.getElementById('vpListPend');
-        const val = document.getElementById('vpListVal');
-        if (pend) pend.classList.toggle('on', pane === 'pend');
-        if (val) val.classList.toggle('on', pane === 'val');
-        window.vpLFiltrar();
-    };
-
-    window.vpLFiltrar = function () {
-        const input = document.getElementById('vpLSearch');
-        const query = (input?.value || '').trim().toLocaleLowerCase('es');
-        document.querySelectorAll('.vp-oc').forEach(card => {
-            const haystack = (card.dataset.search || card.textContent || '').toLocaleLowerCase('es');
-            card.style.display = haystack.includes(query) ? '' : 'none';
-        });
-    };
-
-    window.vpIrHistorial = function () {
-        const destino = document.getElementById('vpHistorial');
-        if (destino) destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-
-    window.vpDD = function (event) {
-        if (event) event.stopPropagation();
-        const menu = document.getElementById('vpDdMas');
-        if (menu) menu.classList.toggle('open');
-    };
-
-    window.vpAccion = function (accion) {
-        const menu = document.getElementById('vpDdMas');
-        if (menu) menu.classList.remove('open');
-        const pedido = window.__valPedido?.pedido;
-        if (!pedido?.id) {
-            mostrarAlerta('Primero selecciona un pedido.', 'warning');
-            return;
-        }
-        if (accion === 'historial') {
-            if (typeof window.verHistorialPedido === 'function') window.verHistorialPedido(pedido.id);
-        } else if (accion === 'recargar') {
-            window.abrirPedidoDesdeLista(pedido.id);
-        }
-    };
-
-    window.vpFinalizar = function () {
-        const pedido = window.__valPedido?.pedido;
-        if (!pedido) {
-            mostrarAlerta('Primero selecciona un pedido.', 'warning');
-            return;
-        }
-        const panelCompleto = document.getElementById('panelCompleto');
-        if (panelCompleto && !panelCompleto.classList.contains('d-none')) {
-            document.getElementById('btnGuardarValidacion')?.click();
-        } else {
-            document.getElementById('btnModoCompleto')?.click();
-            panelCompleto?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-    };
-
-    function actualizarVpResumen() {
-        const state = window.__valPedido;
-        const pedido = state?.pedido;
-        const detallesActuales = state?.detalles || [];
-        const validacionesActuales = state?.validaciones || {};
-        const panel = document.getElementById('vpProgress');
-        const lista = document.getElementById('vpItems');
-        const vacio = document.getElementById('vpEmpty');
-        const contador = document.getElementById('vpItemsCount');
-        if (!pedido || !detallesActuales.length) {
-            if (panel) panel.classList.add('d-none');
-            if (contador) contador.textContent = '(0)';
-            if (lista) lista.innerHTML = '<div class="vp-lempty">Carga un pedido para ver sus productos.</div>';
-            if (vacio) vacio.classList.remove('d-none');
-            return;
-        }
-        if (panel) panel.classList.remove('d-none');
-        if (vacio) vacio.classList.add('d-none');
-        const entries = detallesActuales.map(detail => {
-            const product = detail.product || {};
-            const validation = validacionesActuales[detail.id] || null;
-            const status = validation?.estado || 'PENDIENTE';
-            const valid = !!validation;
-            return { detail, product, status, valid };
-        });
-        const ok = entries.filter(x => x.valid && !String(x.status).includes('PARCIAL') && !String(x.status).includes('NO_ENVIADO')).length;
-        const parcial = entries.filter(x => x.valid && String(x.status).includes('PARCIAL')).length;
-        const no = entries.filter(x => x.valid && String(x.status).includes('NO_ENVIADO')).length;
-        const hechas = entries.filter(x => x.valid).length;
-        const total = entries.length;
-        const pct = total ? Math.round((hechas / total) * 100) : 0;
-        const setText = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
-        setText('vpProgTxt', `${hechas} / ${total}`);
-        setText('vpProgPct', `${pct}%`);
-        setText('vpLgOk', ok);
-        setText('vpLgPar', parcial);
-        setText('vpLgNo', no);
-        setText('vpLgPen', total - hechas);
-        const bar = document.getElementById('vpProgBar');
-        if (bar) bar.style.width = `${pct}%`;
-        if (contador) contador.textContent = `(${total})`;
-        if (lista) {
-            lista.innerHTML = entries.map(({detail, product, status, valid}, index) => {
-                const name = product.nombre || product.name || 'Producto sin nombre';
-                const code = product.barcode || product.box_barcode || product.sku || 'Sin código';
-                const qty = detail.cantidad_despachada ?? detail.cantidad ?? 0;
-                const stateClass = !valid ? 'vp-st-pen' : String(status).includes('PARCIAL') ? 'vp-st-par' : String(status).includes('NO_ENVIADO') ? 'vp-st-no' : 'vp-st-ok';
-                const icon = !valid ? 'bi-circle' : String(status).includes('PARCIAL') ? 'bi-exclamation-circle-fill' : String(status).includes('NO_ENVIADO') ? 'bi-x-circle-fill' : 'bi-check-circle-fill';
-                return `<div class="vp-it ${index === (state?.indice ?? -1) ? 'cur' : ''}">
-                    <div class="vp-it-th"><i class="bi bi-box-seam"></i></div>
-                    <div><div class="vp-it-n" title="${escapeHtml(name)}">${escapeHtml(name)}</div>
-                    <div class="vp-it-s">${escapeHtml(String(code))}</div>
-                    <div class="vp-it-p"><div class="vp-bar"><div style="width:${valid ? 100 : 0}%"></div></div><b>${valid ? '100%' : '0%'}</b><span>${escapeHtml(String(qty))} u.</span></div></div>
-                    <div class="vp-it-st ${stateClass}"><i class="bi ${icon}"></i></div>
-                </div>`;
-            }).join('');
-        }
-    }
-
-    // Las tarjetas visuales activan los botones originales que ya contienen la lógica real.
-    document.querySelectorAll('.vp-mode').forEach(card => {
-        const activar = () => document.getElementById(card.dataset.vpBtn)?.click();
-        card.addEventListener('click', event => {
-            if (event.target.closest('button')) return;
-            activar();
-        });
-        card.addEventListener('keydown', event => {
-            if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                activar();
-            }
-        });
-    });
-
-    // Controles + / − para cantidades parciales del diseño nuevo.
-    document.addEventListener('click', event => {
-        const button = event.target.closest('.vp-step');
-        if (!button) return;
-        const input = document.getElementById(button.dataset.target);
-        if (!input) return;
-        event.preventDefault();
-        const step = Number.parseFloat(input.step) || 1;
-        const current = Number.parseFloat(input.value) || 0;
-        const min = Number.parseFloat(input.min);
-        let next = current + (Number(button.dataset.step) * step);
-        if (Number.isFinite(min)) next = Math.max(min, next);
-        input.value = String(Number(next.toFixed(2)));
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-
-    // Mantener las observaciones del diseño sincronizadas con el campo que se guarda.
-    const vpObs = document.getElementById('vpObs');
-    const originalObs = document.getElementById('observacionesValidacion');
-    if (vpObs && originalObs) {
-        vpObs.addEventListener('input', () => { originalObs.value = vpObs.value; });
-        originalObs.addEventListener('input', () => { if (vpObs.value !== originalObs.value) vpObs.value = originalObs.value; });
-    }
-
-    document.addEventListener('click', event => {
-        const menu = document.getElementById('vpDdMas');
-        if (menu && !menu.contains(event.target)) menu.classList.remove('open');
-    });
-
-    // Refrescar la lista lateral cuando la validación original cambia de producto o estado.
-    const observer = new MutationObserver(() => actualizarVpResumen());
-    ['pedidoInfo', 'panelItem', 'panelScanner', 'panelCompleto'].forEach(id => {
-        const target = document.getElementById(id);
-        if (target) observer.observe(target, { subtree: true, childList: true, characterData: true, attributes: true });
-    });
-    actualizarVpResumen();
-
-});
-
-</script>
-
-@endsection
