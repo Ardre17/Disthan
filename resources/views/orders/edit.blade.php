@@ -5225,6 +5225,8 @@ function ocSetReadOnly(id, readOnly){
 }
 function ocVer(id){
     const row=document.getElementById('oc-det-'+id); if(!row)return;
+    /* Si ya está abierto en modo "ver", un segundo clic en el ojo lo oculta */
+    if(row.classList.contains('open') && row.classList.contains('oc-readonly')){ row.classList.remove('open'); return; }
     row.classList.add('open'); ocSetReadOnly(id,true);
     row.scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -5234,6 +5236,8 @@ function ocToggle(id){
 }
 function ocEditar(id){
     const row=document.getElementById('oc-det-'+id); if(!row)return;
+    /* Si ya está abierto en modo "editar", un segundo clic en el lápiz lo oculta */
+    if(row.classList.contains('open') && !row.classList.contains('oc-readonly')){ row.classList.remove('open'); ocSetReadOnly(id,true); return; }
     row.classList.add('open'); ocSetReadOnly(id,false);
     row.scrollIntoView({behavior:'smooth',block:'center'});
     const input=row.querySelector('[name="cantidad_despachada"]');
