@@ -23,7 +23,9 @@ $sortLink = function ($key) use ($sortKey, $direction) {
     $meses = $meses ?? [];
     $montos = $montos ?? [];
     $cantOrd = $cantOrd ?? [];
-    $esAdmin = strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin';
+    $perfilUsuario = strtolower(trim((string) (auth()->user()->role ?? '')));
+    $esAdmin = $perfilUsuario === 'admin';
+    $puedeEditar = in_array($perfilUsuario, ['admin', 'operario'], true);
 @endphp
 
 <style>
@@ -90,7 +92,7 @@ $sortLink = function ($key) use ($sortKey, $direction) {
                     <th>Estado</th><th>Factura</th><th>Guía</th><th>Observaciones</th>
                     <th>Ítems</th><th><a href="{{ $sortLink('subtotal') }}">Subtotal{{ $sortMark('subtotal') }}</a></th>
                     <th><a href="{{ $sortLink('igv') }}">IGV{{ $sortMark('igv') }}</a></th><th><a href="{{ $sortLink('total') }}">Total{{ $sortMark('total') }}</a></th>
-                    <th><a href="{{ $sortLink('created_at') }}">Creación{{ $sortMark('created_at') }}</a></th><th>Última actualización</th>@if($esAdmin)<th>Acciones</th>@endif
+                    <th><a href="{{ $sortLink('created_at') }}">Creación{{ $sortMark('created_at') }}</a></th><th>Última actualización</th>@if($puedeEditar)<th>Acciones</th>@endif
                 </tr></thead>
                 <tbody>
                 @foreach($orders as $order)
@@ -109,12 +111,14 @@ $sortLink = function ($key) use ($sortKey, $direction) {
                         <td>{{ $order->details->count() }}</td>
                         <td>S/ {{ number_format((float)$order->subtotal,2) }}</td><td>S/ {{ number_format((float)$order->igv,2) }}</td><td class="hist-money">S/ {{ number_format((float)$order->total,2) }}</td>
                         <td>{{ $order->created_at ? $order->created_at->format('d/m/Y H:i') : '—' }}</td><td>{{ $order->updated_at ? $order->updated_at->format('d/m/Y H:i') : '—' }}</td>
-                        @if($esAdmin)
+                        @if($puedeEditar)
                         <td><div class="hist-row-actions">
                             <a class="hist-small-btn hist-btn-edit" href="{{ route('orders.edit', $order) }}"><span class="hist-ico">✎</span>Editar</a>
+                            @if($esAdmin)
                             <a class="hist-small-btn hist-btn-operario" href="{{ route('orders.operario', $order) }}"><span class="hist-ico">♙</span>Operario</a>
                             <a class="hist-small-btn hist-btn-pdf" href="{{ route('orders.pdf', $order) }}" target="_blank" rel="noopener"><span class="hist-ico">▤</span>PDF</a>
                             <button type="button" class="hist-small-btn hist-btn-docs btn-asociar-documentos" data-id="{{ $order->id }}" data-numero="{{ $order->numero_orden }}" data-factura="{{ $order->factura_asociada }}" data-guia="{{ $order->guia_asociada }}"><span class="hist-ico">▣</span>Factura / guía</button>
+                            @endif
                         </div></td>
                         @endif
                     </tr>
