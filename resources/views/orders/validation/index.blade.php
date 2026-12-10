@@ -2311,9 +2311,6 @@
     .vp .vp-hide{display:none !important;}
 
     /* ---- Sin pedido cargado: se mantienen las 3 columnas; el centro muestra solo un ícono tenue ---- */
-    .vp-ph{display:none;align-items:center;justify-content:center;min-height:320px;color:#cfe0fb;font-size:84px;}
-    .vp-grid:not(.vp-has) .vp-ph{display:flex;}
-    .vp-grid.vp-has .vp-ph{display:none;}
 
     /* ---- Ítem por ítem sin cabecera de color ---- */
     .vp #panelItem{border:1px solid var(--vp-line) !important;box-shadow:none !important;}
@@ -2476,8 +2473,6 @@
 
         {{-- ───────────── CENTRO: validación ───────────── --}}
         <main class="vp-center">
-
-            <div class="vp-ph" aria-hidden="true"><i class="bi bi-clipboard2-check"></i></div>
 
             {{-- Información del pedido (mismos IDs) --}}
             <div id="pedidoInfo" class="vp-oh d-none">
