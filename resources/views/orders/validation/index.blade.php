@@ -2292,11 +2292,10 @@
     .vp .d-none{display:none !important;}
     .vp .vp-hide{display:none !important;}
 
-    /* ---- Sin pedido cargado: solo la lista de pedidos ---- */
-    .vp-grid:not(.vp-has){grid-template-columns:minmax(0,1fr);}
-    .vp-grid:not(.vp-has) .vp-center,
-    .vp-grid:not(.vp-has) .vp-right{display:none;}
-    .vp-grid:not(.vp-has) .vp-list.on{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));max-height:none;}
+    /* ---- Sin pedido cargado: se mantienen las 3 columnas; el centro muestra solo un ícono tenue ---- */
+    .vp-ph{display:none;align-items:center;justify-content:center;min-height:320px;color:#cfe0fb;font-size:84px;}
+    .vp-grid:not(.vp-has) .vp-ph{display:flex;}
+    .vp-grid.vp-has .vp-ph{display:none;}
 
     /* ---- Ítem por ítem sin cabecera de color ---- */
     .vp #panelItem{border:1px solid var(--vp-line) !important;box-shadow:none !important;}
@@ -2453,6 +2452,8 @@
 
         {{-- ───────────── CENTRO: validación ───────────── --}}
         <main class="vp-center">
+
+            <div class="vp-ph" aria-hidden="true"><i class="bi bi-clipboard2-check"></i></div>
 
             {{-- Información del pedido (mismos IDs) --}}
             <div id="pedidoInfo" class="vp-oh d-none">
@@ -3078,8 +3079,7 @@
                 <div class="vp-kpi pen"><i class="bi bi-clock"></i><div><small>Pendientes</small><b id="vpKpiPen" class="vp-num">0</b></div></div>
             </div>
             <div class="vp-items" id="vpItems">
-                <div class="vp-lempty">Carga un pedido para ver sus productos.</div>
-            </div>
+                </div>
         </aside>
 
     </div>
@@ -3236,4 +3236,6 @@ document.addEventListener('DOMContentLoaded', function () {
         |--------------------------------------------------------------------------
         */
 
-        if (!detalles
+        if (!detalles.length) {
+
+       

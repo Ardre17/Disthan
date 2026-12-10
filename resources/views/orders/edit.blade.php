@@ -1610,6 +1610,202 @@ html, body {
 .oc-supplies-editor{grid-column:1/-1;border:1px solid #dbe5f1;background:#f8fafc;border-radius:12px;padding:14px;display:grid;grid-template-columns:minmax(220px,.8fr) minmax(300px,1.2fr);gap:14px}.oc-supplies-editor-title{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}.oc-supplies-editor-title span{font-weight:800;color:#1e293b;font-size:12px}.oc-supplies-editor-title small{font-size:10px;color:#64748b}.oc-supply-field{display:flex;flex-direction:column;gap:7px}.oc-supply-field .flabel{margin-top:2px}.oc-separators-list{display:flex;flex-direction:column;gap:7px}.oc-separator-row{display:grid;grid-template-columns:minmax(0,1fr) 90px 30px;gap:7px;align-items:center}.oc-separator-remove{height:36px;border:1px solid #fecaca;border-radius:8px;background:#fff1f2;color:#be123c;font-size:20px;cursor:pointer}.oc-add-separator{align-self:flex-start;border:1px dashed #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:8px;padding:8px 11px;font-size:11px;font-weight:800;cursor:pointer}.oc-detail.oc-readonly .oc-form input:not([type=hidden]),.oc-detail.oc-readonly .oc-form select,.oc-detail.oc-readonly .oc-form textarea{background:#f1f5f9!important;color:#475569!important;pointer-events:none}.oc-detail.oc-readonly .oc-form button[type=submit],.oc-detail.oc-readonly .oc-form .oc-add-separator,.oc-detail.oc-readonly .oc-form .oc-separator-remove,.oc-detail.oc-readonly .distan-confirm-box button{display:none!important}
 @media(max-width:760px){.oc-supplies-editor{grid-template-columns:1fr}.oc-supplies-editor-title{align-items:flex-start;flex-direction:column}.oc-separator-row{grid-template-columns:minmax(0,1fr) 76px 30px}}
 
+/* ══════════════════════════════════════════════════════════════════
+   MEJORA VISUAL · Panel de edición del producto + cabecera fija
+   (solo estilos: no cambia campos, nombres ni rutas)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── A) Tabla de productos: cabecera inmóvil ─────────────────────── */
+.oc-scroll.oc-scroll-sticky,
+#mainContent .oc-scroll.oc-scroll-sticky{
+    overflow:auto;
+    max-height:calc(100vh - 170px);
+    min-height:320px;
+    -webkit-overflow-scrolling:touch;
+}
+.oc-scroll-sticky .oc-tbl{font-size:13.5px;}
+.oc-scroll-sticky .oc-tbl thead th{
+    position:sticky;
+    top:0;
+    z-index:20;
+    background:#eaf0f7;
+    color:#1e3a5f;
+    font-size:12.5px;
+    letter-spacing:.02em;
+    padding:12px 10px;
+    border-bottom:2px solid #cbd5e1;
+    box-shadow:0 3px 8px -4px rgba(15,23,42,.25);
+}
+
+/* ── B) Panel expandido: distribución general ───────────────────── */
+.oc-tbl .oc-detail > td{padding:18px 20px !important;}
+.oc-panel{
+    grid-template-columns:340px minmax(0,1fr);
+    gap:16px 20px;
+    align-items:start;
+}
+
+/* ── C) Tarjetas de resumen (izquierda): más grandes y sin huecos ─ */
+.oc-panel > .info-strip.oc-info-grid{
+    align-self:start;
+    grid-auto-rows:auto;
+    gap:10px;
+    padding:14px;
+    border-radius:12px;
+    box-shadow:0 1px 3px rgba(15,23,42,.05);
+}
+.oc-panel > .info-strip.oc-info-grid .oc-info-card{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    justify-content:center;
+    gap:4px;
+    min-height:84px;
+    padding:12px 14px;
+    background:#f8fafc;
+    border:1px solid #e2e8f0;
+    border-radius:10px;
+    font-size:12.5px;
+    font-weight:600;
+    color:#64748b;
+}
+.oc-panel > .info-strip.oc-info-grid .oc-info-card .info-val{
+    justify-self:auto;
+    font-family:var(--oc-mono);
+    font-size:20px;
+    font-weight:800;
+    line-height:1.15;
+    color:#0f172a;
+}
+.oc-panel > .info-strip.oc-info-grid .oc-info-card small{
+    font-size:11.5px;
+    color:#64748b;
+    margin-top:0;
+}
+.oc-panel > .info-strip.oc-info-grid .oc-extra-units{color:#d97706 !important;font-weight:700;}
+.oc-panel > .info-strip.oc-info-grid .oc-info-progress{
+    grid-column:1 / -1;
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr) auto;
+    align-items:center;
+    gap:12px;
+    padding:12px 14px;
+    background:#f8fafc;
+    border:1px solid #e2e8f0;
+    border-radius:10px;
+    font-size:13px;
+    font-weight:700;
+    color:#334155;
+}
+.oc-panel > .info-strip.oc-info-grid .oc-info-progress .prog-mini{height:10px;}
+.oc-panel > .info-strip.oc-info-grid .oc-info-progress strong{
+    font-family:var(--oc-mono);
+    font-size:15px;
+}
+
+/* ── D) Formulario (derecha): etiquetas e inputs más legibles ───── */
+.oc-panel > .oc-form{align-self:start;}
+.oc-panel .oc-form .fields-box.oc-fields-grid{
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+    gap:16px 18px;
+    align-items:end;
+    align-content:start;
+    height:auto;
+    padding:18px 20px;
+    border-radius:12px;
+    box-shadow:0 1px 3px rgba(15,23,42,.05);
+}
+.oc-panel .oc-fields-grid .flabel{
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.04em;
+    color:#475569;
+    margin-bottom:6px;
+}
+.oc-panel .oc-fields-grid .finput{
+    height:44px;
+    font-size:14.5px;
+    padding:0 12px;
+    border-radius:9px;
+}
+.oc-panel .oc-fields-grid .paleta-input{font-size:16px;}
+
+/* ── E) Suministros del producto ────────────────────────────────── */
+.oc-panel .oc-supplies-editor{
+    grid-column:1 / -1;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:16px 24px;
+    padding:18px 20px;
+    border-radius:12px;
+    background:#f8fafc;
+}
+.oc-panel .oc-supplies-editor-title{
+    padding-bottom:10px;
+    border-bottom:1px solid #e2e8f0;
+}
+.oc-panel .oc-supplies-editor-title span{font-size:14.5px;color:#1e3a5f;}
+.oc-panel .oc-supplies-editor-title small{font-size:12px;color:#64748b;}
+.oc-panel .oc-supply-field{gap:8px;}
+.oc-panel .oc-supply-field .flabel{margin:0;}
+.oc-panel .oc-supply-field .finput{height:44px;font-size:14px;}
+
+/* Caja: selector + cantidad en la misma fila */
+.oc-panel .oc-supply-field:not(.oc-separators-field){
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 170px;
+    column-gap:12px;
+    row-gap:6px;
+    align-content:start;
+}
+.oc-panel .oc-supply-field:not(.oc-separators-field) > .flabel:nth-child(1){grid-area:1 / 1;}
+.oc-panel .oc-supply-field:not(.oc-separators-field) > select{grid-area:2 / 1;}
+.oc-panel .oc-supply-field:not(.oc-separators-field) > .flabel:nth-child(3){grid-area:1 / 2;}
+.oc-panel .oc-supply-field:not(.oc-separators-field) > input{grid-area:2 / 2;}
+
+/* Separadores */
+.oc-panel .oc-separators-list{gap:10px;}
+.oc-panel .oc-separator-row{
+    grid-template-columns:minmax(0,1fr) 110px 44px;
+    gap:10px;
+}
+.oc-panel .oc-separator-remove{height:44px;width:44px;border-radius:9px;}
+.oc-panel .oc-add-separator{
+    padding:10px 14px;
+    font-size:12.5px;
+    border-radius:9px;
+}
+
+/* ── F) Subtotal y guardar ──────────────────────────────────────── */
+.oc-panel .oc-form-subtotal{
+    grid-column:span 2;
+    height:44px;
+    min-height:44px;
+    padding:0 16px;
+    border-radius:9px;
+}
+.oc-panel .oc-form-subtotal span{font-size:13px;font-weight:600;}
+.oc-panel .oc-form-subtotal strong{font-size:17px;}
+.oc-panel .oc-form-save{grid-column:span 1;}
+.oc-panel .oc-form-save .btn{height:44px;min-height:44px;font-size:14px;font-weight:700;}
+
+/* ── G) Pantallas medianas y celulares ──────────────────────────── */
+@media(max-width:1100px){
+    .oc-panel{grid-template-columns:minmax(0,1fr);}
+    .oc-panel > .info-strip.oc-info-grid{grid-template-columns:repeat(4,minmax(0,1fr)) !important;}
+    .oc-panel > .info-strip.oc-info-grid .oc-info-progress{grid-column:1 / -1;}
+}
+@media(max-width:900px){
+    .oc-panel > .info-strip.oc-info-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+    .oc-panel .oc-supplies-editor{grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:700px){
+    .oc-panel .oc-form .fields-box.oc-fields-grid{grid-template-columns:1fr 1fr !important;padding:14px;}
+    .oc-panel .oc-form-subtotal{grid-column:1 / -1;}
+    .oc-panel .oc-form-save{grid-column:1 / -1;}
+    .oc-panel .oc-supply-field:not(.oc-separators-field){grid-template-columns:minmax(0,1fr) 120px;}
+    .oc-panel .oc-separator-row{grid-template-columns:minmax(0,1fr) 84px 44px;}
+}
+
 </style>
 
 {{-- ══════════ CABECERA ══════════ --}}
@@ -1941,7 +2137,7 @@ html, body {
                 @endforelse
             </div>
         </section>
-        <div class="oc-scroll">
+        <div class="oc-scroll oc-scroll-sticky">
             <table class="oc-tbl" id="ocTabla">
                 <thead>
                     <tr>
