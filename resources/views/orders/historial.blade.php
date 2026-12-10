@@ -6,9 +6,12 @@
     $promedioT = ($totalCount ?? 0) > 0 ? ($facturado ?? 0) / $totalCount : 0;
     $tipoLabels = $porTipo->pluck('tipo_orden')->map(fn($v) => $v ?: 'SIN TIPO')->values();
     $tipoData = $porTipo->pluck('monto')->map(fn($v) => (float) $v)->values();
-    $sortLink = function ($key) use ($sortKey, $direction) {
-        $currentKey = $sortKey ?? 'fecha_pedido';
-        $currentDirection = $direction ?? 'desc';
+    $sortKey = $sortKey ?? 'fecha_pedido';
+$direction = $direction ?? 'desc';
+
+$sortLink = function ($key) use ($sortKey, $direction) {
+    $currentKey = $sortKey;
+    $currentDirection = $direction;
         $nextDirection = ($currentKey === $key && $currentDirection === 'asc') ? 'desc' : 'asc';
         $params = request()->except(['page', 'orden']);
         $params['orden'] = $key . '_' . $nextDirection;
