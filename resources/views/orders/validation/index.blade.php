@@ -2287,7 +2287,22 @@
     .vp .vp-st-pen{color:#f59e0b;}
     .vp .vp-st-par{color:#d97706;}
 
+
+    /* ---- Correcciones: utilidades propias (no depender del layout) ---- */
+    .vp .d-none{display:none !important;}
+    .vp .vp-hide{display:none !important;}
+
+    /* ---- Sin pedido cargado: solo la lista de pedidos ---- */
+    .vp-grid:not(.vp-has){grid-template-columns:minmax(0,1fr);}
+    .vp-grid:not(.vp-has) .vp-center,
+    .vp-grid:not(.vp-has) .vp-right{display:none;}
+    .vp-grid:not(.vp-has) .vp-list.on{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));max-height:none;}
+
+    /* ---- Ítem por ítem sin cabecera de color ---- */
+    .vp #panelItem{border:1px solid var(--vp-line) !important;box-shadow:none !important;}
+    .vp #panelItem > .panel-header{display:none !important;}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <div class="validation-page vp">
 
     <div class="vp-crumb">Operaciones &nbsp;/&nbsp; Órdenes &nbsp;/&nbsp; <b>Validación de pedidos</b></div>
@@ -2295,7 +2310,7 @@
     {{-- =========================================================
          CABECERA: LOGO · TÍTULO · BUSCADOR
     ========================================================== --}}
-    <header class="validation-header vp-topbar">
+    <div class="validation-header vp-topbar">
 
         <div class="vp-brand">
             <img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}"
@@ -2337,7 +2352,7 @@
             </div>
         </div>
 
-    </header>
+    </div>
 
 {{-- =========================================================
          GRID: LISTA DE PEDIDOS · VALIDACIÓN · PRODUCTOS
@@ -2439,12 +2454,6 @@
         {{-- ───────────── CENTRO: validación ───────────── --}}
         <main class="vp-center">
 
-            <div class="vp-card vp-empty" id="vpEmpty">
-                <i class="bi bi-clipboard2-check"></i>
-                <b>Selecciona un pedido para validar</b>
-                Elige uno de la lista o búscalo por factura o guía.
-            </div>
-
             {{-- Información del pedido (mismos IDs) --}}
             <div id="pedidoInfo" class="vp-oh d-none">
                 <div class="vp-oh-top">
@@ -2475,25 +2484,11 @@
                 </div>
             </div>
 
-            {{-- Modos de validación (la opción de escáner/código se quitó de la vista) --}}
-            <div id="modalidades" class="vp-modes d-none">
-                <span class="vp-modes-label">Modo de validación:</span>
-                <div class="vp-seg">
-                    <div class="vp-mode" role="button" tabindex="0" data-vp-btn="btnModoItem" data-vp-panel="panelItem">
-                        <i class="bi bi-circle vp-r0"></i><i class="bi bi-record-circle vp-r1"></i>
-                        <i class="bi bi-list-check"></i><b>Validación individual</b>
-                        <button type="button" id="btnModoItem" class="vp-hide" tabindex="-1">INICIAR VALIDACIÓN</button>
-                    </div>
-                    <div class="vp-mode" role="button" tabindex="0" data-vp-btn="btnModoCompleto" data-vp-panel="panelCompleto">
-                        <i class="bi bi-circle vp-r0"></i><i class="bi bi-record-circle vp-r1"></i>
-                        <i class="bi bi-grid"></i><b>Validación por pedido completo</b>
-                        <button type="button" id="btnModoCompleto" class="vp-hide" tabindex="-1">VALIDAR PEDIDO</button>
-                    </div>
-                </div>
-                {{-- Botón del modo escáner: se mantiene oculto para no romper la lógica original; no hay forma de activarlo desde la vista. --}}
-                <div class="vp-hide" aria-hidden="true">
-                    <button type="button" id="btnModoScanner" tabindex="-1">INICIAR ESCÁNER</button>
-                </div>
+            {{-- Solo queda la validación ítem por ítem. Los botones se mantienen ocultos para no romper la lógica original. --}}
+            <div id="modalidades" class="vp-hide d-none" aria-hidden="true">
+                <button type="button" id="btnModoItem" tabindex="-1">INICIAR VALIDACIÓN</button>
+                <button type="button" id="btnModoScanner" tabindex="-1">INICIAR ESCÁNER</button>
+                <button type="button" id="btnModoCompleto" tabindex="-1">VALIDAR PEDIDO</button>
             </div>
 
             {{-- Progreso de validación --}}
@@ -2722,7 +2717,7 @@
     ========================================================== --}}
     <div
         id="panelScanner"
-        class="validation-panel d-none"
+        class="validation-panel vp-hide d-none"
     >
 
         <div class="panel-header panel-green">
@@ -3221,3 +3216,24 @@ document.addEventListener('DOMContentLoaded', function () {
         |--------------------------------------------------------------------------
         */
 
+        pedidoActual = data.order;
+
+        detalles =
+            pedidoActual.details || [];
+
+        validaciones = {};
+
+        indiceItem = 0;
+
+        itemScannerActual = null;
+
+        modoActual = null;
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | VERIFICAR PRODUCTOS
+        |--------------------------------------------------------------------------
+        */
+
+        if (!detalles
