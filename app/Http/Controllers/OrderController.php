@@ -1058,18 +1058,37 @@ public function previewPdf(Request $request)
         $datos['order_interna'] = trim($m[1]);
     }
 
-    // Formato de detalle: ítem, cantidad, unidad, código, descripción, precio unitario, total.
-    foreach ($lineas as $linea) {
-        $linea = trim(preg_replace('/\s+/', ' ', $linea));
-        if (!preg_match('/^\d{1,3}\s+(\d+(?:[\.,]\d{1,3})?)\s+([A-Z]{2,5})\s+(\S+)\s+(.+?)\s+(\d+(?:[\.,]\d{2,3})?)\s+(\d+(?:[\.,]\d{2})?)$/u', $linea, $m)) {
+    // Leer el detalle por líneas: cada producto del PDF debe analizarse
+    // independientemente para no depender de la separación global de columnas.
+    foreach (preg_split('/\R/u', $normalizado) as $linea) {
+        $linea = trim(preg_replace('/\s+/u', ' ', $linea));
+        if ($linea === '') {
             continue;
         }
-        $cantidad = $this->numeroImportacionLocal($m[1]);
-        $precio = $this->numeroImportacionLocal($m[5]);
-        $total = $this->numeroImportacionLocal($m[6]);
-        if ($cantidad <= 0 || $precio < 0) continue;
 
-        $codigo = trim($m[3]);
+        // Estructura del PDF LOCAL:
+        // IT | CANT. | UND. | CÓDIGO | DESCRIPCIÓN | VALOR VENTA | TOTAL S/
+        // Se admiten cantidades y precios con 2 o 3 decimales.
+        $patronDetalle = '/^\s*(\d{1,3})\s+'
+            . '(\d+(?:[.,]\d{1,3})?)\s+'
+            . '([\p{L}]{2,5})\s+'
+            . '([A-Z0-9][A-Z0-9._\/-]*)\s+'
+            . '(.+?)\s+'
+            . '(\d+(?:[.,]\d{2,3})?)\s+'
+            . '(\d+(?:[.,]\d{2})?)\s*$/iu';
+
+        if (!preg_match($patronDetalle, $linea, $m)) {
+            continue;
+        }
+
+        $cantidad = $this->numeroImportacionLocal($m[2]);
+        $precio = $this->numeroImportacionLocal($m[6]);
+        $total = $this->numeroImportacionLocal($m[7]);
+        if ($cantidad <= 0 || $precio < 0) {
+            continue;
+        }
+
+        $codigo = trim($m[4]);
         $producto = Product::query()
             ->where('sku', $codigo)
             ->orWhere('barcode', $codigo)
@@ -1078,9 +1097,9 @@ public function previewPdf(Request $request)
 
         $datos['productos'][] = [
             'codigo' => $codigo,
-            'descripcion' => trim($m[4]),
+            'descripcion' => trim($m[5]),
             'cantidad' => $cantidad,
-            'unidad' => strtoupper($m[2]),
+            'unidad' => strtoupper($m[3]),
             'precio_unitario' => $precio,
             'total_pdf' => $total,
             'product_id' => $producto?->id,
@@ -1090,7 +1109,6 @@ public function previewPdf(Request $request)
             'sku_distan' => $producto?->sku,
         ];
     }
-
     if (!$datos['fecha_pedido'] || !$datos['ruc_cliente'] || count($datos['productos']) === 0) {
         return back()->withErrors([
             'archivo' => 'No se pudo reconocer la estructura del pedido LOCAL. Verifica que sea el formato de Orden de Pedido de Valle Fértil.',
