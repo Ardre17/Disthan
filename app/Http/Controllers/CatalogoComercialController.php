@@ -182,7 +182,7 @@ class CatalogoComercialController extends Controller
 
         return view('catalogo-comercial.index', compact(
             'categories', 'products', 'totalActivos', 'conStock', 'stockBajo', 'agotados',
-            'categoryCounts', 'rawMaterials', 'materiasPrimasSinProducto'
+            'categoryCounts'
         ));
     }
 
