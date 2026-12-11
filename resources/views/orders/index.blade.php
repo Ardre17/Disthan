@@ -3,6 +3,10 @@
 
 @section('content')
 
+@php
+    $poEsAdmin = strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin';
+@endphp
+
 
 <style>
 *{box-sizing:border-box;}
@@ -659,12 +663,12 @@ body.po-modal-open{overflow:hidden;}
         @endforeach
         </aside>
         <div class="po-detail-actions">
-            @if(strtolower(trim(auth()->user()->role ?? '')) === 'admin')
+            @if($poEsAdmin)
             <button type="button" class="po-btn red" onclick="poEliminarSel()">🗑 Eliminar orden</button>
             @endif
             <button type="button" class="po-btn white" onclick="poPicking()"><svg class="po-i"><use href="#po-printer"/></svg> Imprimir picking</button>
             <a href="#" id="poLnkEdit" class="po-btn white"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
-            @if(strtolower(trim(auth()->user()->role ?? '')) === 'admin')
+            @if($poEsAdmin)
                 <a href="#" id="poLnkOp" class="po-btn green">
                     <svg class="po-i"><use href="#po-truck"/></svg>
                     Armado
@@ -692,13 +696,15 @@ body.po-modal-open{overflow:hidden;}
 <div class="po-rmenu" id="poRMenu" onclick="event.stopPropagation()">
     <button type="button" onclick="poRowAct('ver')"><svg class="po-i"><use href="#po-list"/></svg> Ver detalle</button>
     <a href="#" id="poRmEdit"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
-    @if(strtolower(trim(auth()->user()->role ?? '')) === 'admin')
+    @if($poEsAdmin)
         <a href="#" id="poRmOp">
             <svg class="po-i"><use href="#po-truck"/></svg>
             🚀 Armado
         </a>
     @endif
-    <button type="button" class="danger" onclick="poRowAct('del')">🗑 Eliminar orden</button>
+    @if($poEsAdmin)
+        <button type="button" class="danger" onclick="poRowAct('del')">🗑 Eliminar orden</button>
+    @endif
 </div>
 
 </div>
@@ -992,6 +998,7 @@ body.po-modal-open{overflow:hidden;}
 //  No toca el modal de stock de pedidos ni sus funciones.
 // ══════════════════════════════════════════════════════════
 var PO_SEL = null, PO_MROW = null;
+var PO_ES_ADMIN = @json($poEsAdmin);
 
 function poEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
 function poRows() { return Array.prototype.slice.call(document.querySelectorAll('#poTabla tbody tr.po-row')); }
@@ -1034,13 +1041,17 @@ function poSel(id, scroll) {
         if (on) found = p;
     });
     document.getElementById('poNoDet').style.display = found ? 'none' : '';
-    var e = document.getElementById('poLnkEdit'), o = document.getElementById('poLnkOp');
+    var e = document.getElementById('poLnkEdit');
+    var o = document.getElementById('poLnkOp');
+
+    // Los controles de Armado solo existen en el HTML para admin.
+    // Su ausencia nunca debe impedir que se abra el detalle emergente.
+    if (e) e.href = found ? found.dataset.edit : '#';
+    if (o) o.href = found ? found.dataset.operario : '#';
+
     if (found) {
-        e.href = found.dataset.edit;
-        o.href = found.dataset.operario;
         poAbrirDetalle();
     } else {
-        e.href = '#'; o.href = '#';
         poCerrarDetalle();
     }
 }
@@ -1080,8 +1091,10 @@ function poRowMenu(btn, id, ev) {
     if (m.classList.contains('open') && PO_MROW === id) { poCerrarMenu(); return; }
     PO_MROW = id;
     var p = poPanel(id);
-    document.getElementById('poRmEdit').href = p ? p.dataset.edit : '#';
-    document.getElementById('poRmOp').href = p ? p.dataset.operario : '#';
+    var editLink = document.getElementById('poRmEdit');
+    var operarioLink = document.getElementById('poRmOp');
+    if (editLink) editLink.href = p ? p.dataset.edit : '#';
+    if (operarioLink) operarioLink.href = p ? p.dataset.operario : '#';
     var r = btn.getBoundingClientRect();
     m.classList.add('open');
     var w = m.offsetWidth, h = m.offsetHeight;
@@ -1094,19 +1107,21 @@ function poRowAct(a) {
     poCerrarMenu();
     if (!id) return;
     if (a === 'ver') poSel(id, true);
-    if (a === 'del') poDel(id);
+    if (a === 'del' && PO_ES_ADMIN) poDel(id);
 }
 document.addEventListener('click', poCerrarMenu);
 window.addEventListener('scroll', poCerrarMenu, true);
 
 /* ── Eliminar: usa el formulario original (mantiene su confirmación) ── */
 function poDel(id) {
+    if (!PO_ES_ADMIN) return;
     var f = document.getElementById('del-' + id);
     if (!f) return;
     if (typeof f.requestSubmit === 'function') { f.requestSubmit(); }
     else if (!f.onsubmit || f.onsubmit() !== false) { f.submit(); }
 }
 function poEliminarSel() {
+    if (!PO_ES_ADMIN) return;
     if (!PO_SEL) { alert('Selecciona primero una orden.'); return; }
     poDel(PO_SEL);
 }
