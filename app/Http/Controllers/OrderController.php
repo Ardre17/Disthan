@@ -1058,26 +1058,35 @@ public function previewPdf(Request $request)
         $datos['order_interna'] = trim($m[1]);
     }
 
-    // Leer el detalle por líneas: cada producto del PDF debe analizarse
-    // independientemente para no depender de la separación global de columnas.
-    foreach (preg_split('/\R/u', $normalizado) as $linea) {
-        $linea = trim(preg_replace('/\s+/u', ' ', $linea));
-        if ($linea === '') {
-            continue;
-        }
+    // Extraer los productos por el inicio de cada ítem (1, 2, 3...).
+    // Smalot puede devolver el texto con saltos de línea distintos o incluso
+    // unir columnas/filas; por eso no dependemos de que cada producto ocupe
+    // exactamente una línea física.
+    $patronInicioItem = '/(?<!\S)(\d{1,3})\s+(\d+(?:[.,]\d{1,3})?)\s+([[:alpha:]]{2,5})\s+([A-Z0-9][A-Z0-9._\/-]*)\s+/iu';
+    preg_match_all($patronInicioItem, $normalizado, $inicios, PREG_OFFSET_CAPTURE);
 
-        // Estructura del PDF LOCAL:
-        // IT | CANT. | UND. | CÓDIGO | DESCRIPCIÓN | VALOR VENTA | TOTAL S/
-        // Se admiten cantidades y precios con 2 o 3 decimales.
-        $patronDetalle = '/^\s*(\d{1,3})\s+'
+    $filas = [];
+    $cantidadInicios = count($inicios[0]);
+    for ($i = 0; $i < $cantidadInicios; $i++) {
+        $inicio = $inicios[0][$i][1];
+        $fin = ($i + 1 < $cantidadInicios)
+            ? $inicios[0][$i + 1][1]
+            : strlen($normalizado);
+
+        $fragmento = trim(substr($normalizado, $inicio, $fin - $inicio));
+        // En la última fila, descartar observaciones y totales del documento.
+        $fragmento = preg_split('/\s+(?:Observaci[oó]n|SON:|Emitido por|P[aá]gina)\b/iu', $fragmento)[0] ?? $fragmento;
+        $fragmento = trim(preg_replace('/\s+/u', ' ', $fragmento));
+
+        $patronFila = '/^(\d{1,3})\s+'
             . '(\d+(?:[.,]\d{1,3})?)\s+'
-            . '([\p{L}]{2,5})\s+'
+            . '([[:alpha:]]{2,5})\s+'
             . '([A-Z0-9][A-Z0-9._\/-]*)\s+'
             . '(.+?)\s+'
             . '(\d+(?:[.,]\d{2,3})?)\s+'
-            . '(\d+(?:[.,]\d{2})?)\s*$/iu';
+            . '(\d+(?:[.,]\d{2})?)$/iu';
 
-        if (!preg_match($patronDetalle, $linea, $m)) {
+        if (!preg_match($patronFila, $fragmento, $m)) {
             continue;
         }
 
@@ -1109,6 +1118,7 @@ public function previewPdf(Request $request)
             'sku_distan' => $producto?->sku,
         ];
     }
+
     if (!$datos['fecha_pedido'] || !$datos['ruc_cliente'] || count($datos['productos']) === 0) {
         return back()->withErrors([
             'archivo' => 'No se pudo reconocer la estructura del pedido LOCAL. Verifica que sea el formato de Orden de Pedido de Valle Fértil.',
