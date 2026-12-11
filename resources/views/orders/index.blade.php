@@ -659,10 +659,17 @@ body.po-modal-open{overflow:hidden;}
         @endforeach
         </aside>
         <div class="po-detail-actions">
+            @if(strtolower(trim(auth()->user()->role ?? '')) === 'admin')
             <button type="button" class="po-btn red" onclick="poEliminarSel()">🗑 Eliminar orden</button>
+            @endif
             <button type="button" class="po-btn white" onclick="poPicking()"><svg class="po-i"><use href="#po-printer"/></svg> Imprimir picking</button>
             <a href="#" id="poLnkEdit" class="po-btn white"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
-            <a href="#" id="poLnkOp" class="po-btn green"><svg class="po-i"><use href="#po-truck"/></svg> Armado</a>
+            @if(strtolower(trim(auth()->user()->role ?? '')) === 'admin')
+                <a href="#" id="poLnkOp" class="po-btn green">
+                    <svg class="po-i"><use href="#po-truck"/></svg>
+                    Armado
+                </a>
+            @endif
         </div>
       </div>
     </div>
@@ -685,7 +692,12 @@ body.po-modal-open{overflow:hidden;}
 <div class="po-rmenu" id="poRMenu" onclick="event.stopPropagation()">
     <button type="button" onclick="poRowAct('ver')"><svg class="po-i"><use href="#po-list"/></svg> Ver detalle</button>
     <a href="#" id="poRmEdit"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
-    <a href="#" id="poRmOp"><svg class="po-i"><use href="#po-truck"/></svg> 🚀 Armado</a>
+    @if(strtolower(trim(auth()->user()->role ?? '')) === 'admin')
+        <a href="#" id="poRmOp">
+            <svg class="po-i"><use href="#po-truck"/></svg>
+            🚀 Armado
+        </a>
+    @endif
     <button type="button" class="danger" onclick="poRowAct('del')">🗑 Eliminar orden</button>
 </div>
 

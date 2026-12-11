@@ -2352,11 +2352,13 @@ html, body {
                                                 : '')) }},
                                         cantidadDespachada: {{ (float) $detail->cantidad_despachada }}
                                     })"><svg class="oc-i"><use href="#oc-printer"/></svg></button>
-
+                               
                                 <form method="POST" action="{{ route('orders.details.destroy',$detail) }}" class="distan-loader-form" data-loader-title="Eliminando producto..."
                                     onsubmit="return confirm('¿Eliminar {{ $detail->product->nombre }}?')">
                                     @csrf @method('DELETE')
+                                    @if($ocEsAdmin)
                                     <button type="submit" class="oc-ic del" title="Eliminar"><svg class="oc-i"><use href="#oc-trash"/></svg></button>
+                                    @endif
                                 </form>
                             </div>
                         </td>
