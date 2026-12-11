@@ -134,6 +134,9 @@
         .icon img{width:100%;height:100%;object-fit:cover}
         .pname{font-weight:800;color:#1c3558}
         .num{font-weight:800;font-variant-numeric:tabular-nums;font-size:15px}
+        .num-comp{color:#c53030;font-weight:800;font-variant-numeric:tabular-nums;font-size:15px}
+        .num-libre{color:#16845b;font-weight:800;font-variant-numeric:tabular-nums;font-size:15px}
+        .materia-stock{display:block;color:#6b46c1;font-weight:900;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
         .muted{color:var(--muted)}
         .status{display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;white-space:nowrap}
         .status i{width:8px;height:8px;border-radius:50%;background:currentColor}
@@ -296,16 +299,15 @@
                 </td>
                 <td>
                     @forelse(($product->materias_primas_catalogo ?? collect()) as $materia)
-                        <div class="pname">{{ $materia->name }}</div>
-                        <div class="sub">{{ $materia->code ?: 'Sin código' }} · {{ number_format((float)($materia->stock ?? 0), 2) }} {{ $materia->unit ?: '' }}</div>
+                        <strong class="materia-stock">{{ number_format((float)($materia->stock ?? 0), 2) }}</strong>
                     @empty
                         <span class="muted">—</span>
                     @endforelse
                 </td>
                 <td>{{ $pPeso ? 'x ' . $pPeso . ' g.' : '—' }}<div class="sub">{{ (int)($product->cantidad_por_caja ?? 0) }} unidades/caja</div></td>
                 <td class="c"><span class="num">{{ number_format($stock, 0) }}</span></td>
-                <td class="c"><span class="num">{{ number_format((float)$product->comprometido_catalogo, 0) }}</span></td>
-                <td class="c"><span class="num">{{ number_format((float)$product->no_comprometido_catalogo, 0) }}</span></td>
+                <td class="c"><span class="num-comp">{{ number_format((float)$product->comprometido_catalogo, 0) }}</span></td>
+                <td class="c"><span class="num-libre">{{ number_format((float)$product->no_comprometido_catalogo, 0) }}</span></td>
                 <td class="c"><span class="num">{{ number_format((float)($product->stock_dalsa_catalogo ?? 0), 0) }}</span></td>
                 <td class="c"><span class="num">{{ number_format((float)($product->stock_joselito_catalogo ?? 0), 0) }}</span></td>
                 <td class="c"><span class="status {{ $statusClass }}" title="{{ $statusText }}"><i></i>{{ $statusLabel }}</span></td>
