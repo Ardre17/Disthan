@@ -1333,6 +1333,22 @@ public function storeImportPdf(Request $request)
         ->with('success', 'Pedido LOCAL importado correctamente desde el PDF.');
 }
 
+
+private function normalizarProducto(?string $nombre): string
+{
+    $nombre = mb_strtolower(trim((string) $nombre), 'UTF-8');
+
+    // Quitar tildes para comparar "Ají" con "Aji", etc.
+    $normalizado = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $nombre);
+    if ($normalizado !== false) {
+        $nombre = $normalizado;
+    }
+
+    // Unificar signos, unidades y espacios para la comparación de nombres.
+    $nombre = preg_replace('/[^a-z0-9]+/i', ' ', $nombre);
+    return trim(preg_replace('/\s+/', ' ', $nombre));
+}
+
 private function fechaImportacionLocal(?string $fecha): ?string
 {
     if (!$fecha) return null;
