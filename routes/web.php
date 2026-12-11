@@ -189,11 +189,6 @@ Route::delete(
   ->name('supply-orders.destroy');
 
 Route::get(
-    '/orders/import-pdf/product-search',
-    [OrderController::class, 'buscarProductoImportacion']
-)->name('orders.importPdf.productSearch');
-
-Route::get(
     '/produccion/salidas/productos',
     [ProductionOutputController::class, 'productos']
 )->name('production.outputs.productos');

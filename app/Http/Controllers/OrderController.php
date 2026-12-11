@@ -1002,6 +1002,207 @@ public function updateDetail(Request $request, OrderDetail $detail)
         'Pedido importado correctamente'
     );
 }
+/**
+ * Importador de pedidos LOCAL desde PDF.
+ * Requiere smalot/pdfparser: composer require smalot/pdfparser
+ */
+public function importPdf()
+{
+    return view('orders.import_pdf');
+}
+
+public function previewPdf(Request $request)
+{
+    $request->validate([
+        'archivo' => ['required', 'file', 'mimes:pdf', 'max:20480'],
+    ]);
+
+    if (!class_exists(\Smalot\PdfParser\Parser::class)) {
+        return back()->withErrors([
+            'archivo' => 'Falta instalar el lector PDF. Ejecuta: composer require smalot/pdfparser',
+        ]);
+    }
+
+    try {
+        $parser = new \Smalot\PdfParser\Parser();
+        $pdf = $parser->parseFile($request->file('archivo')->getRealPath());
+        $texto = $pdf->getText();
+    } catch (\Throwable $e) {
+        return back()->withErrors(['archivo' => 'No se pudo leer el PDF. Verifica que sea un PDF válido y legible.']);
+    }
+
+    $normalizado = str_replace(["\r", "\t", "\xc2\xa0"], ["\n", ' ', ' '], $texto);
+    $lineas = preg_split('/\n+/', $normalizado);
+    $datos = [
+        'numero_orden' => null,
+        'fecha_pedido' => null,
+        'fecha_entrega' => null,
+        'order_interna' => null,
+        'ruc_cliente' => null,
+        'productos' => [],
+    ];
+
+    if (preg_match('/ORDEN\s+DE\s+PEDIDO\s*\n?\s*([\d\- ]{5,})/iu', $normalizado, $m)) {
+        $datos['numero_orden'] = trim(preg_replace('/\s+/', ' ', $m[1]));
+    }
+    if (preg_match('/Fecha\s*:\s*(\d{2}\/\d{2}\/\d{4})/iu', $normalizado, $m)) {
+        $datos['fecha_pedido'] = $this->fechaImportacionLocal($m[1]);
+    }
+    if (preg_match('/F\.\s*Entrega\s*:\s*(\d{2}\/\d{2}\/\d{4})/iu', $normalizado, $m)) {
+        $datos['fecha_entrega'] = $this->fechaImportacionLocal($m[1]);
+    }
+    if (preg_match('/RUC\.?\s*:\s*(\d{11})/iu', $normalizado, $m)) {
+        $datos['ruc_cliente'] = $m[1];
+    }
+    if (preg_match('/Nro\.?\s*Interno\s*:\s*(\S+)/iu', $normalizado, $m)) {
+        $datos['order_interna'] = trim($m[1]);
+    }
+
+    // Formato de detalle: ítem, cantidad, unidad, código, descripción, precio unitario, total.
+    foreach ($lineas as $linea) {
+        $linea = trim(preg_replace('/\s+/', ' ', $linea));
+        if (!preg_match('/^\d{1,3}\s+(\d+(?:[\.,]\d{1,3})?)\s+([A-Z]{2,5})\s+(\S+)\s+(.+?)\s+(\d+(?:[\.,]\d{2,3})?)\s+(\d+(?:[\.,]\d{2})?)$/u', $linea, $m)) {
+            continue;
+        }
+        $cantidad = $this->numeroImportacionLocal($m[1]);
+        $precio = $this->numeroImportacionLocal($m[5]);
+        $total = $this->numeroImportacionLocal($m[6]);
+        if ($cantidad <= 0 || $precio < 0) continue;
+
+        $codigo = trim($m[3]);
+        $producto = Product::query()
+            ->where('sku', $codigo)
+            ->orWhere('barcode', $codigo)
+            ->orWhere('box_barcode', $codigo)
+            ->first();
+
+        $datos['productos'][] = [
+            'codigo' => $codigo,
+            'descripcion' => trim($m[4]),
+            'cantidad' => $cantidad,
+            'unidad' => strtoupper($m[2]),
+            'precio_unitario' => $precio,
+            'total_pdf' => $total,
+            'product_id' => $producto?->id,
+            'encontrado' => (bool) $producto,
+            'coincidencia' => $producto ? 'codigo' : null,
+            'nombre_distan' => $producto?->nombre,
+            'sku_distan' => $producto?->sku,
+        ];
+    }
+
+    if (!$datos['fecha_pedido'] || !$datos['ruc_cliente'] || count($datos['productos']) === 0) {
+        return back()->withErrors([
+            'archivo' => 'No se pudo reconocer la estructura del pedido LOCAL. Verifica que sea el formato de Orden de Pedido de Valle Fértil.',
+        ]);
+    }
+
+    $client = Client::where('ruc', $datos['ruc_cliente'])->first();
+    return view('orders.import_pdf_preview', compact('datos', 'client'));
+}
+
+public function showImportPdfPreview()
+{
+    return redirect()->route('orders.importPdf');
+}
+
+public function buscarProductoImportacion(Request $request)
+{
+    $q = trim((string) $request->query('q', ''));
+    if ($q === '') return response()->json([]);
+
+    $productos = Product::query()
+        ->where('activo', true)
+        ->where(function ($query) use ($q) {
+            $query->where('nombre', 'ilike', "%{$q}%")
+                ->orWhere('sku', 'ilike', "%{$q}%")
+                ->orWhere('barcode', 'ilike', "%{$q}%")
+                ->orWhere('box_barcode', 'ilike', "%{$q}%");
+        })
+        ->orderBy('nombre')
+        ->limit(20)
+        ->get(['id', 'nombre', 'sku', 'barcode', 'box_barcode']);
+
+    return response()->json($productos);
+}
+
+public function storeImportPdf(Request $request)
+{
+    $data = $request->validate([
+        'client_id' => ['required', 'exists:clients,id'],
+        'fecha_pedido' => ['required', 'date'],
+        'fecha_entrega' => ['nullable', 'date'],
+        'order_interna' => ['nullable', 'string', 'max:255'],
+        'productos' => ['required', 'array', 'min:1'],
+        'productos.*.product_id' => ['required', 'exists:products,id'],
+        'productos.*.cantidad' => ['required', 'numeric', 'gt:0'],
+        'productos.*.precio_unitario' => ['required', 'numeric', 'gte:0'],
+    ]);
+
+    $order = DB::transaction(function () use ($data) {
+        $lastOrder = ((int) Order::max('id')) + 1;
+        $order = Order::create([
+            'numero_orden' => 'ORD-' . str_pad((string) $lastOrder, 6, '0', STR_PAD_LEFT),
+            'client_id' => $data['client_id'],
+            'tipo_orden' => 'LOCAL',
+            'fecha_pedido' => $data['fecha_pedido'],
+            'fecha_entrega' => $data['fecha_entrega'] ?? null,
+            'order_interna' => $data['order_interna'] ?? null,
+            'estado' => 'INCOMPLETO',
+            'observaciones' => 'Importado desde PDF de pedido local.',
+            'subtotal' => 0,
+            'igv' => 0,
+            'total' => 0,
+        ]);
+
+        foreach ($data['productos'] as $item) {
+            $cantidad = (float) $item['cantidad'];
+            $precio = (float) $item['precio_unitario'];
+            OrderDetail::create([
+                'order_id' => $order->id,
+                'product_id' => $item['product_id'],
+                'cantidad_solicitada' => $cantidad,
+                'cantidad_despachada' => 0,
+                'precio_unitario' => $precio,
+                'subtotal' => round($cantidad * $precio, 2),
+                'estado_item' => 'INCOMPLETO',
+            ]);
+        }
+
+        $subtotal = (float) $order->details()->sum('subtotal');
+        $igv = round($subtotal * 0.18, 2);
+        $order->update([
+            'subtotal' => $subtotal,
+            'igv' => $igv,
+            'total' => round($subtotal + $igv, 2),
+        ]);
+
+        return $order;
+    });
+
+    return redirect()->route('orders.edit', $order)
+        ->with('success', 'Pedido LOCAL importado correctamente desde el PDF.');
+}
+
+private function fechaImportacionLocal(?string $fecha): ?string
+{
+    if (!$fecha) return null;
+    try { return \Carbon\Carbon::createFromFormat('d/m/Y', $fecha)->format('Y-m-d'); }
+    catch (\Throwable $e) { return null; }
+}
+
+private function numeroImportacionLocal(string $valor): float
+{
+    $valor = trim($valor);
+    // Los PDF de Valle Fértil usan punto decimal y coma de miles, si aplica.
+    if (str_contains($valor, ',') && str_contains($valor, '.')) {
+        $valor = str_replace(',', '', $valor);
+    } elseif (str_contains($valor, ',') && !str_contains($valor, '.')) {
+        $valor = str_replace(',', '.', $valor);
+    }
+    return (float) $valor;
+}
+
 public function palletPdf(Order $order, $paleta)
 {
     $items = $order->details()
