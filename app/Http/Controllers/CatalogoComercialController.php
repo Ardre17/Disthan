@@ -164,23 +164,19 @@ class CatalogoComercialController extends Controller
             ->orderBy('name')
             ->get(['id', 'code', 'name', 'category', 'unit', 'stock', 'minimum_stock', 'status']);
 
-        // Integrar Materia Prima en la fila del producto equivalente, igual que Dalsa/Joselito.
-        // Se acumulan registros con el mismo producto; los nombres ambiguos o sin coincidencia
-        // permanecen como materiales independientes para no perder existencias.
-        $materiaPrimaPorProducto = [];
-        $materiasPrimasSinProducto = collect();
+        // Relacionar los registros de la tabla Materia Prima con el producto por nombre.
+        // La información se mostrará como una columna dentro de la fila del producto,
+        // no como filas independientes al final de la tabla.
+        $materiasPrimasPorProducto = [];
         foreach ($rawMaterials as $material) {
             $productoId = $this->buscarProductoCoincidente($material->name, $productosPorNombre);
-            if ($productoId === null) {
-                $materiasPrimasSinProducto->push($material);
-                continue;
-            }
-            $materiaPrimaPorProducto[$productoId] = ($materiaPrimaPorProducto[$productoId] ?? 0)
-                + (float) $material->stock;
+            if ($productoId === null) continue;
+            $materiasPrimasPorProducto[$productoId][] = $material;
         }
 
-        $products->getCollection()->transform(function ($product) use ($materiaPrimaPorProducto) {
-            $product->stock_materia_prima_catalogo = (float) ($materiaPrimaPorProducto[$product->id] ?? 0);
+        $products->getCollection()->transform(function ($product) use ($materiasPrimasPorProducto) {
+            $product->materias_primas_catalogo = collect($materiasPrimasPorProducto[$product->id] ?? []);
+            $product->stock_materia_prima_catalogo = (float) $product->materias_primas_catalogo->sum('stock');
             return $product;
         });
 

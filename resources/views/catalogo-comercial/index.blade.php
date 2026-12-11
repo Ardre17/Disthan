@@ -260,7 +260,7 @@
     </form>
 
     <section class="tablebox">
-        <div class="scroll"><table><thead><tr><th>SKU</th><th>Tipo</th><th>Producto / Material</th><th>Peso/Presentación</th><th class="c">Stock físico DISTAN</th><th class="c">Comprometido en pedidos</th><th class="c">No comprometido</th><th class="c">Dalsa</th><th class="c">Joselito</th><th class="c">Estado</th><th></th></tr></thead><tbody id="clBody">
+        <div class="scroll"><table><thead><tr><th>SKU</th><th>Producto</th><th>Materia prima</th><th>Peso/Presentación</th><th class="c">Stock físico DISTAN</th><th class="c">Comprometido en pedidos</th><th class="c">No comprometido</th><th class="c">Dalsa</th><th class="c">Joselito</th><th class="c">Estado</th><th></th></tr></thead><tbody id="clBody">
         @forelse($products as $product)
             @php
                 $stock = (float)($product->stock ?? 0);
@@ -279,7 +279,6 @@
                 data-comp="{{ (float)$product->comprometido_catalogo }}"
                 data-nocomp="{{ (float)$product->no_comprometido_catalogo }}">
                 <td><div class="sku">{{ $product->sku ?: '—' }}</div><div class="sub">U: {{ $product->barcode ?: '—' }}</div><div class="sub">C: {{ $product->box_barcode ?: '—' }}</div></td>
-                <td><span class="kind">PRODUCTO</span></td>
                 <td>
                     <div class="product">
                         <div class="icon">
@@ -295,6 +294,14 @@
                         </div>
                     </div>
                 </td>
+                <td>
+                    @forelse(($product->materias_primas_catalogo ?? collect()) as $materia)
+                        <div class="pname">{{ $materia->name }}</div>
+                        <div class="sub">{{ $materia->code ?: 'Sin código' }} · {{ number_format((float)($materia->stock ?? 0), 2) }} {{ $materia->unit ?: '' }}</div>
+                    @empty
+                        <span class="muted">—</span>
+                    @endforelse
+                </td>
                 <td>{{ $pPeso ? 'x ' . $pPeso . ' g.' : '—' }}<div class="sub">{{ (int)($product->cantidad_por_caja ?? 0) }} unidades/caja</div></td>
                 <td class="c"><span class="num">{{ number_format($stock, 0) }}</span></td>
                 <td class="c"><span class="num">{{ number_format((float)$product->comprometido_catalogo, 0) }}</span></td>
@@ -306,39 +313,12 @@
             </tr>
         @empty<tr><td colspan="11" class="empty">No se encontraron productos con esos filtros.</td></tr>@endforelse
 
-        {{-- Materia prima integrada en la misma tabla; se muestra una sola vez al final de la paginación. --}}
-        @if($products->currentPage() === 1)
-            @foreach(($rawMaterials ?? collect()) as $material)
-                @php
-                    $materialStock = (float) ($material->stock ?? 0);
-                    $materialMin = (float) ($material->minimum_stock ?? 0);
-                    $materialStatusClass = $materialStock <= 0 ? 'out' : (($materialMin > 0 && $materialStock <= $materialMin) ? 'low' : 'ok');
-                    $materialStatusLabel = $materialStock <= 0 ? 'Agotado' : (($materialMin > 0 && $materialStock <= $materialMin) ? 'Stock bajo' : 'Disponible');
-                @endphp
-                <tr class="raw-material-row">
-                    <td><div class="sku">{{ $material->code ?: '—' }}</div></td>
-                    <td><span class="kind">MATERIA PRIMA</span></td>
-                    <td><div class="product"><div class="icon">🧱</div><div><div class="pname">{{ $material->name }}</div><div class="sub">{{ $material->category ?: 'Sin categoría' }}</div></div></div></td>
-                    <td>{{ $material->unit ?: '—' }}<div class="sub">{{ (int)($material->cantidad_por_caja ?? 0) > 0 ? number_format((float)$material->cantidad_por_caja, 0) . ' unidades/caja' : '—' }}</div></td>
-                    <td class="c"><span class="num">{{ number_format($materialStock, 2) }}</span></td>
-                    <td class="c"><span class="muted">—</span></td>
-                    <td class="c"><span class="muted">—</span></td>
-                    <td class="c"><span class="muted">—</span></td>
-                    <td class="c"><span class="muted">—</span></td>
-                    <td class="c"><span class="status {{ $materialStatusClass }}"><i></i>{{ $materialStatusLabel }}</span></td>
-                    <td class="c"><span class="muted">—</span></td>
-                </tr>
-            @endforeach
-        @endif
         </tbody></table></div>
         <div class="nomatch" id="clNoMatch">Ningún producto de esta página coincide con la marca seleccionada.</div>
 
         <div class="tfoot">
             <div class="info">
                 Mostrando {{ $products->count() }} de {{ number_format($products->total()) }} productos
-                @if($products->currentPage() === 1)
-                    · {{ ($rawMaterials ?? collect())->count() }} materias primas
-                @endif
                 · Página {{ $products->currentPage() }} de {{ max(1, $products->lastPage()) }}
             </div>
             @if($products->lastPage() > 1)
