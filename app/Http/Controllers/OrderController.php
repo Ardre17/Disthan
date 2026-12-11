@@ -1100,11 +1100,112 @@ public function previewPdf(Request $request)
             continue;
         }
 
-        $producto = Product::query()
-            ->where('sku', $codigo)
-            ->orWhere('barcode', $codigo)
-            ->orWhere('box_barcode', $codigo)
-            ->first();
+        // Mantener la búsqueda original: SKU, código de barras,
+        // código de caja y, como último recurso, coincidencia por nombre.
+        $codigoNormalizado = strtoupper(trim($codigo));
+        $producto = null;
+        $coincidencia = null;
+        $confianza = 0;
+
+        if ($codigoNormalizado !== '') {
+            $producto = Product::whereRaw(
+                'UPPER(TRIM(sku)) = ?',
+                [$codigoNormalizado]
+            )->first();
+
+            if ($producto) {
+                $coincidencia = 'sku';
+            }
+        }
+
+        if (!$producto && $codigoNormalizado !== '') {
+            $producto = Product::whereRaw(
+                'UPPER(TRIM(barcode)) = ?',
+                [$codigoNormalizado]
+            )->first();
+
+            if ($producto) {
+                $coincidencia = 'barcode';
+            }
+        }
+
+        if (!$producto && $codigoNormalizado !== '') {
+            $producto = Product::whereRaw(
+                'UPPER(TRIM(box_barcode)) = ?',
+                [$codigoNormalizado]
+            )->first();
+
+            if ($producto) {
+                $coincidencia = 'box_barcode';
+            }
+        }
+
+        // Si el código no coincide, intentar encontrar el producto por nombre.
+        if (!$producto) {
+            $nombrePdf = $this->normalizarProducto($descripcion);
+
+            preg_match_all(
+                '/(\d+(?:\.\d+)?)\s*g\b/i',
+                $descripcion,
+                $pesosPdf
+            );
+
+            $pesoPdf = !empty($pesosPdf[1])
+                ? end($pesosPdf[1])
+                : null;
+
+            $palabras = preg_split('/\s+/', $nombrePdf);
+            $palabras = array_values(array_filter(
+                $palabras,
+                fn ($palabra) => mb_strlen($palabra) >= 4
+            ));
+
+            $candidatos = Product::query()
+                ->where('activo', true)
+                ->where(function ($query) use ($palabras) {
+                    foreach (array_slice($palabras, 0, 3) as $palabra) {
+                        $query->where('nombre', 'ILIKE', '%' . $palabra . '%');
+                    }
+                })
+                ->get();
+
+            $mejorProducto = null;
+            $mejorPuntaje = 0;
+
+            foreach ($candidatos as $candidato) {
+                $nombreDb = $this->normalizarProducto($candidato->nombre);
+
+                similar_text($nombrePdf, $nombreDb, $similitud);
+                $puntaje = $similitud;
+
+                if ($pesoPdf) {
+                    preg_match_all(
+                        '/(\d+(?:\.\d+)?)\s*g\b/i',
+                        $candidato->nombre,
+                        $pesosDb
+                    );
+
+                    foreach (($pesosDb[1] ?? []) as $pesoDb) {
+                        if ((float) $pesoDb === (float) $pesoPdf) {
+                            $puntaje += 25;
+                            break;
+                        }
+                    }
+                }
+
+                if ($puntaje > $mejorPuntaje) {
+                    $mejorPuntaje = $puntaje;
+                    $mejorProducto = $candidato;
+                }
+            }
+
+            // Mantener el umbral de confianza del importador anterior.
+            if ($mejorProducto && $mejorPuntaje >= 85) {
+                $producto = $mejorProducto;
+                $coincidencia = 'nombre';
+                $confianza = round(min($mejorPuntaje, 100), 2);
+            }
+        }
 
         $datos['productos'][] = [
             'codigo' => $codigo,
@@ -1115,7 +1216,8 @@ public function previewPdf(Request $request)
             'total_pdf' => $total,
             'product_id' => $producto?->id,
             'encontrado' => (bool) $producto,
-            'coincidencia' => $producto ? 'codigo' : null,
+            'coincidencia' => $producto ? ($coincidencia ?? 'codigo') : null,
+            'confianza' => $producto ? ($confianza ?: 100) : 0,
             'nombre_distan' => $producto?->nombre,
             'sku_distan' => $producto?->sku,
         ];
