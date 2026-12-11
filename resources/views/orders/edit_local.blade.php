@@ -2,6 +2,10 @@
 
 @section('content')
 
+@php
+    $lcEsAdmin = strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin';
+@endphp
+
 {{-- DISTAN: avance de armado sincronizado (independiente del despacho) --}}
 <style>
 .distan-prep-live{margin:12px 0 16px;padding:14px 16px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;color:#1e3a8a;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -965,6 +969,7 @@ hr.dv{border-top-color:#e8eef6;}
         </div>
 
         {{-- Agregar producto (formulario original; se abre solo al escanear) --}}
+        @if($lcEsAdmin)
         <div class="lc-addbox" id="lcAddBox">
             <div style="font-size:13px;font-weight:800;margin-bottom:10px;color:var(--lc-navy);">➕ Agregar línea de producto</div>
 <form method="POST" action="{{ route('orders.addProduct',$order) }}">
@@ -995,6 +1000,7 @@ hr.dv{border-top-color:#e8eef6;}
                 </div>
                 </form>
         </div>
+        @endif
 
         <div class="lc-tools">
             <div class="lc-search">
@@ -1027,9 +1033,13 @@ hr.dv{border-top-color:#e8eef6;}
             <div class="lc-dd" id="lcDdAcc">
                 <button type="button" class="lc-btn white sm" style="color:#334155;" onclick="lcDD('lcDdAcc',event)"><svg class="lc-i"><use href="#lc-sliders"/></svg> Acciones <svg class="lc-i"><use href="#lc-chev"/></svg></button>
                 <div class="lc-dd-menu" onclick="event.stopPropagation()">
+                    @if($lcEsAdmin)
                     <button type="button" class="lc-dd-item" onclick="document.getElementById('lcAddBox').classList.add('open');lcDD('lcDdAcc',event)"><svg class="lc-i"><use href="#lc-plus"/></svg> Agregar producto</button>
+                    @endif
+                    @if($lcEsAdmin)
                     <button type="button" class="lc-dd-item" onclick="lcPicking()"><svg class="lc-i"><use href="#lc-printer"/></svg> Imprimir picking</button>
                     <button type="button" class="lc-dd-item" onclick="lcExportCSV()"><svg class="lc-i"><use href="#lc-file"/></svg> Exportar CSV</button>
+                    @endif
                 </div>
             </div>
         </div>
@@ -1227,6 +1237,7 @@ hr.dv{border-top-color:#e8eef6;}
 
                     <td>
                         <div class="lc-acts">
+                            @if($lcEsAdmin)
                             <button
                                 type="button"
                                 class="lc-ic lc-fechas"
@@ -1250,9 +1261,6 @@ hr.dv{border-top-color:#e8eef6;}
                                     style="display:none;">
                                 <svg class="lc-i"><use href="#lc-save"/></svg>
                             </button>
-                            <a href="{{ route('orders.etiqueta.local', $item) }}" target="_blank" class="lc-ic" title="Imprimir etiqueta">
-                                <svg class="lc-i"><use href="#lc-printer"/></svg>
-                            </a>
                             <form method="POST"
                                   action="{{ route('orders.details.destroy',$item) }}"
                                   onsubmit="return confirm('¿Eliminar {{ addslashes($item->product->nombre) }}?')"
@@ -1260,6 +1268,11 @@ hr.dv{border-top-color:#e8eef6;}
                                 @csrf @method('DELETE')
                                 <button type="submit" class="lc-ic del" title="Eliminar"><svg class="lc-i"><use href="#lc-trash"/></svg></button>
                             </form>
+
+                            @endif
+                            <a href="{{ route('orders.etiqueta.local', $item) }}" target="_blank" class="lc-ic" title="Imprimir etiqueta">
+                                <svg class="lc-i"><use href="#lc-printer"/></svg>
+                            </a>
                         </div>
                     </td>
                 </tr>
@@ -1388,6 +1401,16 @@ hr.dv{border-top-color:#e8eef6;}
     @else
         <button type="button" class="lc-btn green big is-off" disabled title="Ruta de “listo para despacho” sin configurar"><svg class="lc-i"><use href="#lc-check"/></svg> Marcar como listo para despacho</button>
     @endif
+
+    {{-- Cerrar orden: permite finalizar incluso si existen cantidades pendientes, igual que en Operario --}}
+    <form method="POST" action="{{ route('orders.cerrar', $order) }}" class="lc-close-order-form"
+          onsubmit="return lcConfirmarCierre(this) && lcMarcarCierreCargando(this)">
+        @csrf
+        <button type="submit" class="lc-btn green big">
+            <svg class="lc-i"><use href="#lc-check"/></svg>
+            <span class="lc-close-label">Cerrar orden (aunque esté incompleta)</span>
+        </button>
+    </form>
 </div>
 
 {{-- Formularios de actualización por línea (mismos ids; los inputs usan form="form-X") --}}
@@ -1439,6 +1462,7 @@ hr.dv{border-top-color:#e8eef6;}
 </div>
 
 {{-- ── Modal editar lote / vencimiento ── --}}
+@if($lcEsAdmin)
 <div id="modalLote" class="modal-overlay">
     <div class="modal-box">
         <div class="modal-head">
@@ -1470,6 +1494,7 @@ hr.dv{border-top-color:#e8eef6;}
         </div>
     </div>
 </div>
+@endif
 
 </div>{{-- fin pg --}}
 
@@ -1522,9 +1547,12 @@ function abrirModalLote(id, lote, fechaProduccion, fechaVencimiento) {
 function cerrarModalLote() {
     document.getElementById('modalLote').style.display = 'none';
 }
-document.getElementById('modalLote').addEventListener('click', function(e) {
-    if (e.target === this) cerrarModalLote();
-});
+const lcModalLote = document.getElementById('modalLote');
+if (lcModalLote) {
+    lcModalLote.addEventListener('click', function(e) {
+        if (e.target === this) cerrarModalLote();
+    });
+}
 
 /* ── Scanner (teclado / lector físico) ── */
 document.getElementById('scanner').addEventListener('keypress', function(e) {
@@ -1788,6 +1816,34 @@ function lcExportCSV() {
     select.addEventListener('change',updateLabel);document.addEventListener('click',function(e){if(!combo.contains(e.target)&&!panel.hidden)close();});updateLabel();
   });
 })();
+
+// Cierre de orden: mismo comportamiento de la vista Operario.
+var LC_DETALLES_CIERRE = @json($order->details->load('product'));
+function lcConfirmarCierre(){
+    var faltantes = LC_DETALLES_CIERRE.filter(function(d){
+        return parseFloat(d.cantidad_despachada || 0) < parseFloat(d.cantidad_solicitada || 0);
+    });
+    if(faltantes.length === 0){
+        return confirm('✅ Todos los productos están completos.\\n\\n¿Deseas cerrar la orden?');
+    }
+    var lista = faltantes.map(function(d){
+        var f = Math.max(parseFloat(d.cantidad_solicitada || 0) - parseFloat(d.cantidad_despachada || 0), 0);
+        var nombre = d.product && d.product.nombre ? d.product.nombre : 'Producto';
+        return '• ' + nombre + ' (faltan ' + f + ')';
+    }).join('\\n');
+    return confirm('⚠️ Hay productos incompletos:\\n\\n' + lista + '\\n\\n¿Deseas cerrar la orden de todas formas?');
+}
+function lcMarcarCierreCargando(form){
+    var btn = form.querySelector('button[type="submit"]');
+    if(btn){
+        btn.disabled = true;
+        var label = btn.querySelector('.lc-close-label');
+        if(label) label.textContent = 'Cerrando orden...';
+        btn.style.opacity = '.75';
+        btn.style.cursor = 'wait';
+    }
+    return true;
+}
 </script>
 
 @endsection

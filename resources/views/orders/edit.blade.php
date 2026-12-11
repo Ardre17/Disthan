@@ -1127,7 +1127,7 @@ hr.dv{border:none;border-top:1px solid #f1f5f9;}
 .oc-bottom{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:14px;}
 @media(max-width:1200px){.oc-bottom{grid-template-columns:1fr 1fr;}.oc-bottom > :first-child{grid-column:1/-1;}}
 @media(max-width:760px){.oc-bottom{grid-template-columns:1fr;}}
-.oc-acc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.oc-acc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}.oc-close-order-form{margin:0;min-width:0;}
 @media(max-width:700px){.oc-acc{grid-template-columns:1fr 1fr;}}
 .oc-tile{display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:10px;border:none;text-align:left;cursor:pointer;text-decoration:none;font-family:inherit;min-height:62px;}
 .oc-tile .oc-i{width:26px;height:26px;}
@@ -2610,6 +2610,16 @@ html, body {
                 <svg class="oc-i"><use href="#oc-file"/></svg>
                 <span><b>Exportar</b><small>Excel (CSV)</small></span>
             </button>
+
+            {{-- Cerrar orden: permite finalizar aunque el pedido esté incompleto, como en Operario --}}
+            <form method="POST" action="{{ route('orders.cerrar', $order) }}" class="oc-close-order-form"
+                  onsubmit="return ocConfirmarCierre(this) && ocMarcarCierreCargando(this)">
+                @csrf
+                <button type="submit" class="oc-tile t-green" style="width:100%;text-align:left;">
+                    <svg class="oc-i"><use href="#oc-check"/></svg>
+                    <span><b class="oc-close-label">Cerrar orden (aunque esté incompleta)</b><small>Finalizar el pedido con cantidades pendientes</small></span>
+                </button>
+            </form>
         </div>
     </div>
 
@@ -5481,6 +5491,36 @@ document.getElementById('modalResumenOrden')?.addEventListener('click', function
         }
     });
 })();
+</script>
+
+<script>
+// Cierre de orden: reproduce la confirmación de la vista Operario.
+var OC_DETALLES_CIERRE = @json($order->details->load('product'));
+function ocConfirmarCierre(){
+    var faltantes = OC_DETALLES_CIERRE.filter(function(d){
+        return parseFloat(d.cantidad_despachada || 0) < parseFloat(d.cantidad_solicitada || 0);
+    });
+    if(faltantes.length === 0){
+        return confirm('✅ Todos los productos están completos.\\n\\n¿Deseas cerrar la orden?');
+    }
+    var lista = faltantes.map(function(d){
+        var f = Math.max(parseFloat(d.cantidad_solicitada || 0) - parseFloat(d.cantidad_despachada || 0), 0);
+        var nombre = d.product && d.product.nombre ? d.product.nombre : 'Producto';
+        return '• ' + nombre + ' (faltan ' + f + ')';
+    }).join('\\n');
+    return confirm('⚠️ Hay productos incompletos:\\n\\n' + lista + '\\n\\n¿Deseas cerrar la orden de todas formas?');
+}
+function ocMarcarCierreCargando(form){
+    var btn = form.querySelector('button[type="submit"]');
+    if(btn){
+        btn.disabled = true;
+        var label = btn.querySelector('.oc-close-label');
+        if(label) label.textContent = 'Cerrando orden...';
+        btn.style.opacity = '.75';
+        btn.style.cursor = 'wait';
+    }
+    return true;
+}
 </script>
 
 @endsection
