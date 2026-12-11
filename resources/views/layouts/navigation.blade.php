@@ -56,13 +56,13 @@ $menu = [
     ],
 
     'almacen' => [
-        'label' => 'Almacén', 'icon' => 'box','roles' => ['admin','gerencia'], 'color' => '#f59e0b', 'group' => true,
+        'label' => 'Almacén', 'icon' => 'box', 'color' => '#f59e0b', 'group' => true,
         'items' => [
-            ['label' => 'Productos',     'icon' => 'cube',   'href'  => '/products',
+            ['label' => 'Productos', 'icon' => 'cube',   'href'  => '/products',
              'paths' => ['products'], 'not' => ['proyectado']],
 
             ['label' => 'Centro de Control de Suministros', 'icon' => 'layers', 'route' => 'supply-receipts.index',
-             'roles' => ['admin'], 'routes' => ['supply-receipts.*'], 'paths' => ['centro-suministros', 'labels', 'stickers', 'precintos', 'cajas']],
+             'routes' => ['supply-receipts.*'], 'paths' => ['centro-suministros', 'labels', 'stickers', 'precintos', 'cajas']],
 
             ['label' => 'Joselito',      'icon' => 'building', 'route' => 'joselito.index',
              'roles' => ['admin','gerencia'], 'paths' => ['joselito']],
@@ -75,7 +75,7 @@ $menu = [
     ],
 
     'produccion' => [
-        'label' => 'Producción', 'icon' => 'grid','roles' => ['admin'], 'color' => '#2f6fd0', 'group' => true,
+        'label' => 'Producción', 'icon' => 'grid', 'color' => '#2f6fd0', 'group' => true,
         'items' => [
              [
             'label' => 'Centro de producción',
@@ -109,7 +109,7 @@ $menu = [
              'roles' => ['admin'], 'routes' => ['orders.validation.*'], 'paths' => ['validacion-pedidos']],
 
             ['label' => 'Rechazos', 'icon' => 'undo', 'route' => 'rechazos.index',
-             'roles' => ['admin','gerencia'], 'paths' => ['rechazos']],
+             'roles' => ['admin','gerencia','operario'], 'paths' => ['rechazos']],
         ],
     ],
 
@@ -133,7 +133,7 @@ $menu = [
     ],
 
     'reportes' => [
-        'label' => 'Reportes', 'icon' => 'bars', 'color' => '#2f6fd0','roles' => ['admin'], 'group' => true,
+        'label' => 'Reportes', 'icon' => 'bars', 'color' => '#2f6fd0', 'group' => true,
         'items' => [
             ['label' => 'Movimientos', 'icon' => 'swap', 'route' => 'reports.movimientos',
              'roles' => ['admin','gerencia'], 'routes' => ['reports.*'], 'paths' => ['reports', 'reportes']],
