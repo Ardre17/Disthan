@@ -1031,8 +1031,9 @@ public function previewPdf(Request $request)
         return back()->withErrors(['archivo' => 'No se pudo leer el PDF. Verifica que sea un PDF válido y legible.']);
     }
 
+    // Normalizar el texto extraído. El lector PDF puede cambiar saltos de línea,
+    // por lo que la extracción de productos no depende de una fila física por producto.
     $normalizado = str_replace(["\r", "\t", "\xc2\xa0"], ["\n", ' ', ' '], $texto);
-    $lineas = preg_split('/\n+/', $normalizado);
     $datos = [
         'numero_orden' => null,
         'fecha_pedido' => null,
@@ -1042,39 +1043,36 @@ public function previewPdf(Request $request)
         'productos' => [],
     ];
 
-    if (preg_match('/ORDEN\s+DE\s+PEDIDO\s*\n?\s*([\d\- ]{5,})/iu', $normalizado, $m)) {
+    // Cabecera: tolerar espacios y saltos de línea entre etiqueta y valor.
+    if (preg_match('/ORDEN\s+DE\s+PEDIDO\s*[:#\-]?\s*([\d\- ]{5,})/iu', $normalizado, $m)) {
         $datos['numero_orden'] = trim(preg_replace('/\s+/', ' ', $m[1]));
     }
-    if (preg_match('/Fecha\s*:\s*(\d{2}\/\d{2}\/\d{4})/iu', $normalizado, $m)) {
-        $datos['fecha_pedido'] = $this->fechaImportacionLocal($m[1]);
+    if (preg_match('/Fecha\s*:?\s*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/iu', $normalizado, $m)) {
+        $datos['fecha_pedido'] = $this->fechaImportacionLocal(str_replace('-', '/', $m[1]));
     }
-    if (preg_match('/F\.\s*Entrega\s*:\s*(\d{2}\/\d{2}\/\d{4})/iu', $normalizado, $m)) {
-        $datos['fecha_entrega'] = $this->fechaImportacionLocal($m[1]);
+    if (preg_match('/F\.?\s*Entrega\s*:?\s*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/iu', $normalizado, $m)) {
+        $datos['fecha_entrega'] = $this->fechaImportacionLocal(str_replace('-', '/', $m[1]));
     }
-    if (preg_match('/RUC\.?\s*:\s*(\d{11})/iu', $normalizado, $m)) {
+    if (preg_match('/R\s*\.?\s*U\s*\.?\s*C\s*\.?\s*:?\s*(\d{11})/iu', $normalizado, $m)) {
         $datos['ruc_cliente'] = $m[1];
     }
-    if (preg_match('/Nro\.?\s*Interno\s*:\s*(\S+)/iu', $normalizado, $m)) {
+    if (preg_match('/Nro\.?\s*Interno\s*:?\s*([A-Z0-9\-]+)/iu', $normalizado, $m)) {
         $datos['order_interna'] = trim($m[1]);
     }
 
-    // Extraer los productos por el inicio de cada ítem (1, 2, 3...).
-    // Smalot puede devolver el texto con saltos de línea distintos o incluso
-    // unir columnas/filas; por eso no dependemos de que cada producto ocupe
-    // exactamente una línea física.
-    $patronInicioItem = '/(?<!\S)(\d{1,3})\s+(\d+(?:[.,]\d{1,3})?)\s+([[:alpha:]]{2,5})\s+([A-Z0-9][A-Z0-9._\/-]*)\s+/iu';
-    preg_match_all($patronInicioItem, $normalizado, $inicios, PREG_OFFSET_CAPTURE);
+    // Encontrar inicios de ítem y tomar el contenido hasta el siguiente ítem.
+    // Así se tolera que Smalot entregue productos en varias líneas o concatene filas.
+    $patronInicio = '/(?<!\S)(\d{1,3})\s+(\d+(?:[.,]\d{1,3})?)\s+([[:alpha:]]{2,5})\s+([A-Z0-9][A-Z0-9._\/-]*)\s+/iu';
+    preg_match_all($patronInicio, $normalizado, $inicios, PREG_OFFSET_CAPTURE);
 
-    $filas = [];
-    $cantidadInicios = count($inicios[0]);
-    for ($i = 0; $i < $cantidadInicios; $i++) {
+    $totalInicios = count($inicios[0]);
+    for ($i = 0; $i < $totalInicios; $i++) {
         $inicio = $inicios[0][$i][1];
-        $fin = ($i + 1 < $cantidadInicios)
+        $fin = ($i + 1 < $totalInicios)
             ? $inicios[0][$i + 1][1]
             : strlen($normalizado);
 
         $fragmento = trim(substr($normalizado, $inicio, $fin - $inicio));
-        // En la última fila, descartar observaciones y totales del documento.
         $fragmento = preg_split('/\s+(?:Observaci[oó]n|SON:|Emitido por|P[aá]gina)\b/iu', $fragmento)[0] ?? $fragmento;
         $fragmento = trim(preg_replace('/\s+/u', ' ', $fragmento));
 
@@ -1119,9 +1117,26 @@ public function previewPdf(Request $request)
         ];
     }
 
-    if (!$datos['fecha_pedido'] || !$datos['ruc_cliente'] || count($datos['productos']) === 0) {
+    // Diagnóstico visible en Render > Logs. Se registra también cuando falta
+    // un campo para identificar con precisión qué parte no reconoció el PDF.
+    \Log::warning('DIAGNOSTICO PDF LOCAL', [
+        'fecha_pedido' => $datos['fecha_pedido'],
+        'fecha_entrega' => $datos['fecha_entrega'],
+        'ruc_cliente' => $datos['ruc_cliente'],
+        'order_interna' => $datos['order_interna'],
+        'productos_detectados' => count($datos['productos']),
+        'longitud_texto' => mb_strlen($normalizado),
+        'texto_extraido' => mb_substr($normalizado, 0, 12000),
+    ]);
+
+    $faltantes = [];
+    if (!$datos['fecha_pedido']) $faltantes[] = 'fecha';
+    if (!$datos['ruc_cliente']) $faltantes[] = 'RUC';
+    if (count($datos['productos']) === 0) $faltantes[] = 'productos';
+
+    if (!empty($faltantes)) {
         return back()->withErrors([
-            'archivo' => 'No se pudo reconocer la estructura del pedido LOCAL. Verifica que sea el formato de Orden de Pedido de Valle Fértil.',
+            'archivo' => 'No se pudo reconocer: ' . implode(', ', $faltantes) . '. Revisa el diagnóstico PDF LOCAL en Render > Logs.',
         ]);
     }
 
