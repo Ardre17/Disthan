@@ -1047,55 +1047,53 @@ public function previewPdf(Request $request)
     if (preg_match('/ORDEN\s+DE\s+PEDIDO\s*[:#\-]?\s*([\d\- ]{5,})/iu', $normalizado, $m)) {
         $datos['numero_orden'] = trim(preg_replace('/\s+/', ' ', $m[1]));
     }
-    if (preg_match('/Fecha\s*:?\s*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/iu', $normalizado, $m)) {
-        $datos['fecha_pedido'] = $this->fechaImportacionLocal(str_replace('-', '/', $m[1]));
-    }
-    if (preg_match('/F\.?\s*Entrega\s*:?\s*(\d{2}[\/\-]\d{2}[\/\-]\d{4})/iu', $normalizado, $m)) {
+    // La fecha de entrega puede aparecer separada de la etiqueta por saltos de línea.
+    if (preg_match('/F\\.?\\s*Entrega\\b[\\s\\S]{0,100}?(\\d{2}[\\/\\-]\\d{2}[\\/\\-]\\d{4})/iu', $normalizado, $m)) {
         $datos['fecha_entrega'] = $this->fechaImportacionLocal(str_replace('-', '/', $m[1]));
     }
-    if (preg_match('/R\s*\.?\s*U\s*\.?\s*C\s*\.?\s*:?\s*(\d{11})/iu', $normalizado, $m)) {
-        $datos['ruc_cliente'] = $m[1];
+
+    // Hay dos RUC en el documento: el de cabecera y el del cliente.
+    // El RUC del cliente es el último RUC de 11 dígitos antes de Nro. Interno.
+    $bloqueCabecera = preg_split('/Nro\\.?\\s*Interno/iu', $normalizado)[0] ?? $normalizado;
+    preg_match_all('/(?<!\\d)(\\d{11})(?!\\d)/u', $bloqueCabecera, $rucs);
+    if (!empty($rucs[1])) {
+        $datos['ruc_cliente'] = end($rucs[1]);
     }
     if (preg_match('/Nro\.?\s*Interno\s*:?\s*([A-Z0-9\-]+)/iu', $normalizado, $m)) {
         $datos['order_interna'] = trim($m[1]);
     }
 
-    // Encontrar inicios de ítem y tomar el contenido hasta el siguiente ítem.
-    // Así se tolera que Smalot entregue productos en varias líneas o concatene filas.
-    $patronInicio = '/(?<!\S)(\d{1,3})\s+(\d+(?:[.,]\d{1,3})?)\s+([[:alpha:]]{2,5})\s+([A-Z0-9][A-Z0-9._\/-]*)\s+/iu';
-    preg_match_all($patronInicio, $normalizado, $inicios, PREG_OFFSET_CAPTURE);
+    // En el PDF LOCAL de Valle Fértil, Smalot concatena las columnas
+    // de cada renglón en este orden:
+    // TOTAL + VALOR VENTA + CÓDIGO + UND + CANT. + N° ÍTEM + DESCRIPCIÓN.
+    // Ejemplo: 36.006.000230PPUND6.0001 Pasta de Aji Panca x 227 g.
+    $lineas = preg_split('/\R/u', $normalizado);
+    $patronFilaCompacta = '/^\s*'
+        . '(\d{1,6}[.,]\d{2})'                 // total de línea
+        . '(\d{1,6}[.,]\d{3})'                 // valor unitario
+        . '([A-Z0-9][A-Z0-9._\/-]*)'           // código
+        . '([A-Z]{2,5})'                       // unidad
+        . '(\d{1,6}[.,]\d{3})'                 // cantidad
+        . '(\d{1,3})'                          // número de ítem
+        . '\s*(.+?)\s*$/iu';                   // descripción
 
-    $totalInicios = count($inicios[0]);
-    for ($i = 0; $i < $totalInicios; $i++) {
-        $inicio = $inicios[0][$i][1];
-        $fin = ($i + 1 < $totalInicios)
-            ? $inicios[0][$i + 1][1]
-            : strlen($normalizado);
-
-        $fragmento = trim(substr($normalizado, $inicio, $fin - $inicio));
-        $fragmento = preg_split('/\s+(?:Observaci[oó]n|SON:|Emitido por|P[aá]gina)\b/iu', $fragmento)[0] ?? $fragmento;
-        $fragmento = trim(preg_replace('/\s+/u', ' ', $fragmento));
-
-        $patronFila = '/^(\d{1,3})\s+'
-            . '(\d+(?:[.,]\d{1,3})?)\s+'
-            . '([[:alpha:]]{2,5})\s+'
-            . '([A-Z0-9][A-Z0-9._\/-]*)\s+'
-            . '(.+?)\s+'
-            . '(\d+(?:[.,]\d{2,3})?)\s+'
-            . '(\d+(?:[.,]\d{2})?)$/iu';
-
-        if (!preg_match($patronFila, $fragmento, $m)) {
+    foreach ($lineas as $linea) {
+        $linea = trim($linea);
+        if ($linea === '' || !preg_match($patronFilaCompacta, $linea, $m)) {
             continue;
         }
 
-        $cantidad = $this->numeroImportacionLocal($m[2]);
-        $precio = $this->numeroImportacionLocal($m[6]);
-        $total = $this->numeroImportacionLocal($m[7]);
-        if ($cantidad <= 0 || $precio < 0) {
+        $total = $this->numeroImportacionLocal($m[1]);
+        $precio = $this->numeroImportacionLocal($m[2]);
+        $codigo = trim($m[3]);
+        $cantidad = $this->numeroImportacionLocal($m[5]);
+        $numeroItem = (int) $m[6];
+        $descripcion = trim($m[7]);
+
+        if ($numeroItem < 1 || $cantidad <= 0 || $precio < 0 || $descripcion === '') {
             continue;
         }
 
-        $codigo = trim($m[4]);
         $producto = Product::query()
             ->where('sku', $codigo)
             ->orWhere('barcode', $codigo)
@@ -1104,9 +1102,9 @@ public function previewPdf(Request $request)
 
         $datos['productos'][] = [
             'codigo' => $codigo,
-            'descripcion' => trim($m[5]),
+            'descripcion' => $descripcion,
             'cantidad' => $cantidad,
-            'unidad' => strtoupper($m[3]),
+            'unidad' => strtoupper($m[4]),
             'precio_unitario' => $precio,
             'total_pdf' => $total,
             'product_id' => $producto?->id,
