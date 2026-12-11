@@ -1047,6 +1047,12 @@ public function previewPdf(Request $request)
     if (preg_match('/ORDEN\s+DE\s+PEDIDO\s*[:#\-]?\s*([\d\- ]{5,})/iu', $normalizado, $m)) {
         $datos['numero_orden'] = trim(preg_replace('/\s+/', ' ', $m[1]));
     }
+    // La fecha del pedido aparece como "Fecha :10/12/2026" en el texto de Smalot.
+    // Permitir espacios o saltos de línea entre la etiqueta, los dos puntos y el valor.
+    if (preg_match('/\\bFecha\\s*:\\s*(\\d{2}[\\/\\-]\\d{2}[\\/\\-]\\d{4})/iu', $normalizado, $m)) {
+        $datos['fecha_pedido'] = $this->fechaImportacionLocal(str_replace('-', '/', $m[1]));
+    }
+
     // La fecha de entrega puede aparecer separada de la etiqueta por saltos de línea.
     if (preg_match('/F\\.?\\s*Entrega\\b[\\s\\S]{0,100}?(\\d{2}[\\/\\-]\\d{2}[\\/\\-]\\d{4})/iu', $normalizado, $m)) {
         $datos['fecha_entrega'] = $this->fechaImportacionLocal(str_replace('-', '/', $m[1]));
