@@ -17,7 +17,7 @@
   <div><div style="font-size:10px;letter-spacing:.22em;color:#60a5fa;font-weight:900">DISTAN / CENTRO DE CONTROL</div>
    <h1 style="font-size:25px;font-weight:900;margin:5px 0 2px;color:#f8fafc">Monitoreo de preparación</h1>
    <div class="pm-muted" style="font-size:12px">Seguimiento de productos, tiempos y colaboradores · Solo lectura</div></div>
-  <div style="display:flex;align-items:center;gap:8px"><span style="width:8px;height:8px;border-radius:50%;background:#34d399"></span><span style="font-size:11px;color:#86efac;font-weight:800">PANEL ACTUALIZADO</span><button class="pm-btn" onclick="location.reload()">↻ Actualizar</button></div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="width:8px;height:8px;border-radius:50%;background:#34d399"></span><span style="font-size:11px;color:#86efac;font-weight:800">PANEL ACTUALIZADO</span><a class="pm-btn" href="{{ route('preparation.monitor.history') }}" style="text-decoration:none">◷ Historial</a><button class="pm-btn" onclick="location.reload()">↻ Actualizar</button></div>
  </header>
  <form method="GET" action="{{ route('preparation.monitor') }}" class="pm-card" style="padding:14px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">
   <label style="font-size:10px;color:#91a2bc">TIPO DE PEDIDO<select class="pm-filter" name="tipo_orden"><option value="">Todos los tipos</option>@foreach($tipos as $tipo)<option value="{{ $tipo }}" @selected(request('tipo_orden')===$tipo)>{{ $tipo }}</option>@endforeach</select></label>

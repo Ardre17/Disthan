@@ -74,6 +74,11 @@
         $porcentaje = $totalSolicitado > 0 ? min(100, ($totalArmado / $totalSolicitado) * 100) : 0;
     @endphp
 
+    <section class="warning red" style="margin:0 0 14px;padding:13px 15px;border:1px solid #f1b7b7;border-left:5px solid #c93636;background:#fff1f1;color:#8f2525;font-size:12px;line-height:1.5">
+        <strong style="display:block;font-size:12px;margin-bottom:4px">⚠ IMPORTANTE: REGISTRO Y RESPONSABILIDAD</strong>
+        Todas las órdenes y los productos son auditados y cada movimiento queda registrado en DISTAN. Verifica cuidadosamente el producto, código, lote, fechas y cantidades antes de confirmar. Cualquier error u omisión puede afectar la trazabilidad y tu ficha de progreso de pedidos.
+    </section>
+
     <section class="panel">
         <div class="section-head"><h2>Información del pedido</h2><span class="badge">{{ str_replace('_',' ', $order->estado ?? 'SIN ESTADO') }}</span></div>
         <div class="meta-grid">
@@ -270,15 +275,17 @@
                         <div class="timer-head">
                             <strong>⏱ Tiempo de preparación</strong>
                             @if($myTimer)
-                                <span class="timer-state {{ $myTimer->paused_at ? 'paused' : 'running' }}">{{ $myTimer->paused_at ? 'PAUSADO' : 'EN CURSO' }}</span>
+                                <span class="timer-state {{ $myTimer->paused_at ? 'paused' : 'running' }}">{{ $myTimer->paused_at ? 'PAUSADO' : 'EN CURSO' }} · {{ $myTimer->user_name ?: auth()->user()->name }}</span>
+                            @elseif($timerRows->whereNull('finished_at')->isNotEmpty())
+                                <span class="timer-state idle">EN SESIÓN: {{ $timerRows->whereNull('finished_at')->pluck('user_name')->filter()->unique()->implode(', ') }}</span>
                             @else
-                                <span class="timer-state idle">SIN SESIÓN PROPIA</span>
+                                <span class="timer-state idle">SIN SESIÓN ACTIVA</span>
                             @endif
                         </div>
                         @if($myTimer)
                             <div class="timer-main">
                                 <span class="timer-clock" data-seconds="{{ $myTimer->effective_seconds }}" data-running="{{ $myTimer->paused_at ? '0' : '1' }}">{{ gmdate('H:i:s', $myTimer->effective_seconds) }}</span>
-                                <span class="timer-caption">Tu tiempo efectivo · pausa acumulada {{ gmdate('H:i:s', $myTimer->paused_seconds) }}</span>
+                                <span class="timer-caption">Responsable: <strong>{{ $myTimer->user_name ?: auth()->user()->name }}</strong> · tiempo efectivo · pausa acumulada {{ gmdate('H:i:s', $myTimer->paused_seconds) }}</span>
                             </div>
                             @if($myTimer->paused_at)
                                 <form method="POST" action="{{ route('mobile.orders.timer.resume', [$order, $detail]) }}">
