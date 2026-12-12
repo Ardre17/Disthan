@@ -695,6 +695,19 @@ Route::get(
 |--------------------------------------------------------------------------
 */
 
+// Dentro del grupo Route::prefix('preparation')->name('preparation.')->controller(OrderPreparationController::class)->group(...)
+// Agregar estas rutas antes de la ruta dinámica GET /{order}.
+Route::get('/monitor/historico', [PreparationMonitorController::class, 'history'])
+    ->name('monitor.history');
+
+Route::get('/monitor/historico/{order}', [PreparationMonitorController::class, 'historyShow'])
+    ->whereNumber('order')
+    ->name('monitor.history.show');
+
+// Mantener la ruta existente del monitor:
+Route::get('/monitor', [PreparationMonitorController::class, 'index'])
+    ->name('monitor');
+
 
 Route::prefix('preparation')
     ->name('preparation.')
