@@ -695,19 +695,6 @@ Route::get(
 |--------------------------------------------------------------------------
 */
 
-// Dentro del grupo Route::prefix('preparation')->name('preparation.')->controller(OrderPreparationController::class)->group(...)
-// Agregar estas rutas antes de la ruta dinámica GET /{order}.
-Route::get('/monitor/historico', [PreparationMonitorController::class, 'history'])
-    ->name('monitor.history');
-
-Route::get('/monitor/historico/{order}', [PreparationMonitorController::class, 'historyShow'])
-    ->whereNumber('order')
-    ->name('monitor.history.show');
-
-// Mantener la ruta existente del monitor:
-Route::get('/monitor', [PreparationMonitorController::class, 'index'])
-    ->name('monitor');
-
 
 Route::prefix('preparation')
     ->name('preparation.')
@@ -718,9 +705,18 @@ Route::prefix('preparation')
         Route::get('/', 'index')
             ->name('index');
 
-        // Monitor de preparación: vista independiente de solo lectura
+        // Monitor de preparación: pedidos activos
         Route::get('/monitor', [PreparationMonitorController::class, 'index'])
             ->name('monitor');
+
+        // Histórico de pedidos cerrados
+        Route::get('/monitor/historico', [PreparationMonitorController::class, 'history'])
+            ->name('monitor.history');
+
+        // Detalle de un pedido cerrado
+        Route::get('/monitor/historico/{order}', [PreparationMonitorController::class, 'historyShow'])
+            ->whereNumber('order')
+            ->name('monitor.history.show');
 
         // Avance de preparación para sincronización en vivo en las vistas de pedidos
         Route::get('/orders/{order}/preparation-progress', 'progress')
