@@ -50,10 +50,6 @@ use App\Http\Controllers\SupplySupplierController;
 use App\Http\Controllers\ProductionOrderSupplyGuideController;
 use App\Http\Controllers\PreparationMonitorController;
 
-Route::get('/preparation/monitor', [PreparationMonitorController::class, 'index'])
-    ->name('preparation.monitor');
-
-
  Route::post('/inteligencia-comercial/analisis-ia', [AICommercialAnalysisController::class, 'analyze'])
         ->name('commercial-intelligence.ai');
     Route::post('/inteligencia-comercial/analisis-ia/pdf', [AICommercialAnalysisController::class, 'downloadPdf'])
@@ -709,6 +705,10 @@ Route::prefix('preparation')
         Route::get('/', 'index')
             ->name('index');
 
+        // Monitor de preparación: vista independiente de solo lectura
+        Route::get('/monitor', [PreparationMonitorController::class, 'index'])
+            ->name('monitor');
+
         // Avance de preparación para sincronización en vivo en las vistas de pedidos
         Route::get('/orders/{order}/preparation-progress', 'progress')
             ->whereNumber('order')
@@ -716,6 +716,7 @@ Route::prefix('preparation')
 
         // Asistente de preparación
         Route::get('/{order}', 'show')
+            ->whereNumber('order')
             ->name('show');
 
         // Acciones del asistente
@@ -736,6 +737,7 @@ Route::prefix('preparation')
 
         // Finalizar preparación
         Route::post('/{order}/finish', 'finish')
+            ->whereNumber('order')
             ->name('finish');
     });
  
