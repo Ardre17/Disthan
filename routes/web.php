@@ -128,6 +128,14 @@ Route::prefix('catalogo-comercial')
 
 // Añadir DENTRO del grupo existente protegido por auth. Si ya hay rutas mobile.products, conservar solo una copia.
 Route::prefix('mobile')->name('mobile.')->middleware('auth')->group(function () {
+    Route::post('/orders/{order}/prepare/{detail}/timer/start', [MobileOrderController::class, 'startTimer'])
+    ->whereNumber('order')->whereNumber('detail')->name('orders.timer.start');
+Route::post('/orders/{order}/prepare/{detail}/timer/pause', [MobileOrderController::class, 'pauseTimer'])
+    ->whereNumber('order')->whereNumber('detail')->name('orders.timer.pause');
+Route::post('/orders/{order}/prepare/{detail}/timer/resume', [MobileOrderController::class, 'resumeTimer'])
+    ->whereNumber('order')->whereNumber('detail')->name('orders.timer.resume');
+Route::post('/orders/{order}/prepare/{detail}/timer/finish', [MobileOrderController::class, 'finishTimer'])
+    ->whereNumber('order')->whereNumber('detail')->name('orders.timer.finish');
     Route::get('/', [MobileOrderController::class, 'home'])->name('home');
     Route::get('/products', [MobileProductController::class, 'index'])->name('products.index');
     Route::get('/products/{product}/edit', [MobileProductController::class, 'edit'])->name('products.edit');

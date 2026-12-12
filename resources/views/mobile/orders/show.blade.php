@@ -31,6 +31,21 @@
         .mobile-oct{width:34px;height:34px;background:#111;color:#fff;clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;font-size:5.5px;font-weight:900;line-height:1.1;text-align:center;padding:2px}
         .mobile-oct span{display:block}
 .product-heading{display:flex;align-items:center;gap:11px;min-width:0}.product-photo{width:66px;height:66px;flex:0 0 66px;object-fit:contain;border:1px solid var(--line);border-radius:11px;background:#fff;padding:4px}.product-photo-placeholder{width:66px;height:66px;flex:0 0 66px;display:flex;align-items:center;justify-content:center;border:1px dashed #cbd5e1;border-radius:11px;background:#f8fafc;color:#94a3b8;font-size:10px;text-align:center}.products-modal-dialog{width:min(100%,620px);max-height:88vh;display:flex;flex-direction:column}.products-modal-list{overflow:auto;display:grid;gap:8px;margin-top:10px}.products-modal-item{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--line);border-radius:11px;background:#fff}.products-modal-item img{width:48px;height:48px;flex:0 0 48px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff}.products-modal-item .pm-info{min-width:0;flex:1}.products-modal-item .pm-name{font-weight:800;font-size:12px;line-height:1.3}.products-modal-item .pm-meta{font-size:10px;color:var(--muted);margin-top:4px}.products-modal-item .pm-state{font-size:10px;font-weight:800;white-space:nowrap;padding:5px 7px;border-radius:99px}.pm-state.complete{background:var(--green-bg);color:var(--green)}.pm-state.partial{background:var(--amber-bg);color:var(--amber)}.pm-state.pending{background:var(--red-bg);color:var(--red)}.products-modal-search{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;margin:8px 0 2px}.distan-confirm-box{display:block;width:100%;margin:10px 0 12px;padding:12px 14px;border:1px solid #dbe5f0;border-radius:10px;background:#f8fbff;font-size:12px;line-height:1.55}.dcb-ok{color:#166534;font-weight:800}.dcb-wait{color:#92400e;font-weight:750}.dcb-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.dcb-actions .btn{flex:0 0 auto}
+
+        .timer-panel{margin-top:12px;padding:12px;border:1px solid #cfe0f4;border-radius:12px;background:#f5f9ff;display:grid;gap:9px}
+        .timer-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+        .timer-state{font-size:9px;font-weight:900;padding:5px 8px;border-radius:99px}
+        .timer-state.running{background:#dcfce7;color:#166534}.timer-state.paused{background:#fef3c7;color:#92400e}.timer-state.idle{background:#e2e8f0;color:#475569}
+        .timer-main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+        .timer-clock{font:900 25px ui-monospace,monospace;color:#123d72;font-variant-numeric:tabular-nums}
+        .timer-caption{font-size:10px;color:#64748b}
+        .timer-pause-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+        .timer-pause-form label{font-size:10px;color:#64748b;font-weight:800}
+        .timer-pause-form select{display:block;width:100%;margin-top:5px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;padding:10px;font-size:12px}
+        .timer-start{background:#168653}.timer-resume{background:#168653}.timer-pause{background:#b77909}.timer-stop{background:#475569}
+        .timer-history{margin-top:2px}
+        @media(max-width:480px){.timer-pause-form{grid-template-columns:1fr}.timer-clock{font-size:22px}}
+
 </style>
 </head>
 <body>
@@ -247,6 +262,79 @@
                     @else
                         <div class="warning green">✓ Cantidad solicitada completamente armada.</div>
                     @endif
+                    @php
+                        $timerRows = $timerSessions[$detail->id] ?? collect();
+                        $myTimer = $timerRows->first(fn($session) => (int)$session->user_id === (int)auth()->id() && empty($session->finished_at));
+                    @endphp
+                    <div class="timer-panel" data-detail-timer="{{ $detail->id }}">
+                        <div class="timer-head">
+                            <strong>⏱ Tiempo de preparación</strong>
+                            @if($myTimer)
+                                <span class="timer-state {{ $myTimer->paused_at ? 'paused' : 'running' }}">{{ $myTimer->paused_at ? 'PAUSADO' : 'EN CURSO' }}</span>
+                            @else
+                                <span class="timer-state idle">SIN SESIÓN PROPIA</span>
+                            @endif
+                        </div>
+                        @if($myTimer)
+                            <div class="timer-main">
+                                <span class="timer-clock" data-seconds="{{ $myTimer->effective_seconds }}" data-running="{{ $myTimer->paused_at ? '0' : '1' }}">{{ gmdate('H:i:s', $myTimer->effective_seconds) }}</span>
+                                <span class="timer-caption">Tu tiempo efectivo · pausa acumulada {{ gmdate('H:i:s', $myTimer->paused_seconds) }}</span>
+                            </div>
+                            @if($myTimer->paused_at)
+                                <form method="POST" action="{{ route('mobile.orders.timer.resume', [$order, $detail]) }}">
+                                    @csrf
+                                    <button class="btn timer-resume" type="submit">▶ Reanudar</button>
+                                </form>
+                            @else
+                                <form method="POST" action="{{ route('mobile.orders.timer.pause', [$order, $detail]) }}" class="timer-pause-form">
+                                    @csrf
+                                    <label>Motivo de pausa (obligatorio)
+                                        <select name="reason" required>
+                                            <option value="">Selecciona un motivo</option>
+                                            <option>Apoyo al descargar</option>
+                                            <option>Me fui a los servicios</option>
+                                            <option>Fui a tomar agua</option>
+                                            <option>Hora del desayuno</option>
+                                            <option>Hora del almuerzo</option>
+                                            <option>Solicitaron mi apoyo en otra área</option>
+                                        </select>
+                                    </label>
+                                    <button class="btn timer-pause" type="submit">Ⅱ Pausar</button>
+                                </form>
+                            @endif
+                            <form method="POST" action="{{ route('mobile.orders.timer.finish', [$order, $detail]) }}" onsubmit="return confirm('¿Finalizar tu sesión de trabajo para este producto?')">
+                                @csrf
+                                <button class="btn timer-stop" type="submit">■ Finalizar mi sesión</button>
+                            </form>
+                        @else
+                            @if($faltante > 0)
+                                <form method="POST" action="{{ route('mobile.orders.timer.start', [$order, $detail]) }}">
+                                    @csrf
+                                    <button class="btn timer-start" type="submit">▶ Iniciar mi tiempo</button>
+                                </form>
+                            @else
+                                <div class="small muted">Producto completamente armado.</div>
+                            @endif
+                        @endif
+                        @if($timerRows->isNotEmpty())
+                            <details class="history timer-history">
+                                <summary>Sesiones de colaboradores ({{ $timerRows->count() }})</summary>
+                                <div class="history-list">
+                                    @foreach($timerRows as $timerRow)
+                                        <div class="history-row">
+                                            <span><b>{{ $timerRow->user_name ?: 'Colaborador' }}</b> ·
+                                                @if($timerRow->finished_at) Finalizado
+                                                @elseif($timerRow->paused_at) Pausado: {{ $timerRow->active_pause_reason ?: 'Motivo registrado' }}
+                                                @else En curso @endif
+                                                <small> · efectivo {{ gmdate('H:i:s', $timerRow->effective_seconds) }} · pausa {{ gmdate('H:i:s', $timerRow->paused_seconds) }}</small>
+                                            </span>
+                                            <span>{{ \Carbon\Carbon::parse($timerRow->started_at)->format('d/m H:i') }}</span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </details>
+                        @endif
+                    </div>
                     <div class="actions"><button class="btn ghost" type="button" onclick="abrirLote({{ $detail->id }}, @js($lote), @js($vence ? \Carbon\Carbon::parse($vence)->format('Y-m-d') : ''), @js($produccion ? \Carbon\Carbon::parse($produccion)->format('Y-m-d') : ''))">Editar lote / vencimiento</button></div>
                     @php
                         $logs = $preparationLogs[$detail->id] ?? collect();
@@ -337,6 +425,17 @@
 <div id="toast" class="toast"></div>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
+    document.querySelectorAll('.timer-clock[data-running="1"]').forEach(clock => {
+        let seconds = Number(clock.dataset.seconds || 0);
+        const render = () => {
+            const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+            const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+            const s = String(seconds % 60).padStart(2, '0');
+            clock.textContent = `${h}:${m}:${s}`;
+        };
+        render();
+        setInterval(() => { seconds++; render(); }, 1000);
+    });
     const cards = [...document.querySelectorAll('.product[data-detail-id]')];
     const scannerInput = document.getElementById('scannerInput');
     const feedback = document.getElementById('scanFeedback');
