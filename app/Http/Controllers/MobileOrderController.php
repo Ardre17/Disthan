@@ -181,7 +181,7 @@ class MobileOrderController extends Controller
 
             // El armado es un registro operativo: no valida ni descuenta stock.
 
-            $ahora = now();
+            $ahora = now('UTC');
             $completo = $solicitado > 0 && $nuevo >= $solicitado;
             $update = ['cantidad_preparada' => $nuevo];
 
@@ -286,7 +286,7 @@ class MobileOrderController extends Controller
                 throw ValidationException::withMessages(['timer' => 'Ya tienes una sesión activa para este producto.']);
             }
 
-            $now = now();
+            $now = now('UTC');
             DB::table('preparation_sessions')->insert([
                 'order_detail_id' => $detail->id,
                 'user_id' => auth()->id(),
@@ -319,7 +319,7 @@ class MobileOrderController extends Controller
                 throw ValidationException::withMessages(['timer' => 'Tu cronómetro ya está pausado.']);
             }
 
-            $now = now();
+            $now = now('UTC');
             DB::table('preparation_session_pauses')->insert([
                 'preparation_session_id' => $session->id,
                 'reason' => $data['reason'],
@@ -349,7 +349,7 @@ class MobileOrderController extends Controller
             abort_unless($session, 404, 'No tienes una sesión activa para este producto.');
             abort_unless($session->paused_at, 422, 'El cronómetro no está pausado.');
 
-            $now = now();
+            $now = now('UTC');
             DB::table('preparation_session_pauses')
                 ->where('preparation_session_id', $session->id)
                 ->whereNull('ended_at')
@@ -375,7 +375,7 @@ class MobileOrderController extends Controller
 
             abort_unless($session, 404, 'No tienes una sesión activa para este producto.');
 
-            $now = now();
+            $now = now('UTC');
             DB::table('preparation_session_pauses')
                 ->where('preparation_session_id', $session->id)
                 ->whereNull('ended_at')
@@ -395,17 +395,21 @@ class MobileOrderController extends Controller
 
     private function sessionEffectiveSeconds(int $sessionId, $startedAt, $finishedAt): int
     {
-        $end = $finishedAt ? \Illuminate\Support\Carbon::parse($finishedAt) : now();
-        $start = \Illuminate\Support\Carbon::parse($startedAt);
-        $total = max(0, $start->diffInSeconds($end));
+        $end = $finishedAt
+            ? \Illuminate\Support\Carbon::parse($finishedAt)->utc()
+            : now('UTC');
+        $start = \Illuminate\Support\Carbon::parse($startedAt)->utc();
+        $total = max(0, $end->getTimestamp() - $start->getTimestamp());
 
         $paused = DB::table('preparation_session_pauses')
             ->where('preparation_session_id', $sessionId)
             ->get()
             ->sum(function ($pause) use ($end) {
-                $from = \Illuminate\Support\Carbon::parse($pause->started_at);
-                $to = $pause->ended_at ? \Illuminate\Support\Carbon::parse($pause->ended_at) : $end;
-                return max(0, $from->diffInSeconds($to));
+                $from = \Illuminate\Support\Carbon::parse($pause->started_at)->utc();
+                $to = $pause->ended_at
+                    ? \Illuminate\Support\Carbon::parse($pause->ended_at)->utc()
+                    : $end;
+                return max(0, $to->getTimestamp() - $from->getTimestamp());
             });
 
         return max(0, $total - (int) $paused);
@@ -417,9 +421,11 @@ class MobileOrderController extends Controller
             ->where('preparation_session_id', $sessionId)
             ->get()
             ->sum(function ($pause) {
-                $from = \Illuminate\Support\Carbon::parse($pause->started_at);
-                $to = $pause->ended_at ? \Illuminate\Support\Carbon::parse($pause->ended_at) : now();
-                return max(0, $from->diffInSeconds($to));
+                $from = \Illuminate\Support\Carbon::parse($pause->started_at)->utc();
+                $to = $pause->ended_at
+                    ? \Illuminate\Support\Carbon::parse($pause->ended_at)->utc()
+                    : now('UTC');
+                return max(0, $to->getTimestamp() - $from->getTimestamp());
             });
     }
 }

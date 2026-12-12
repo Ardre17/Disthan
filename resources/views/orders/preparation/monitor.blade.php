@@ -16,8 +16,8 @@
  <header style="display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:22px">
   <div><div style="font-size:10px;letter-spacing:.22em;color:#60a5fa;font-weight:900">DISTAN / CENTRO DE CONTROL</div>
    <h1 style="font-size:25px;font-weight:900;margin:5px 0 2px;color:#f8fafc">Monitoreo de preparación</h1>
-   <div class="pm-muted" style="font-size:12px">Seguimiento de productos, tiempos y colaboradores · Solo lectura</div></div>
-  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="width:8px;height:8px;border-radius:50%;background:#34d399"></span><span style="font-size:11px;color:#86efac;font-weight:800">PANEL ACTUALIZADO</span><a class="pm-btn" href="{{ route('preparation.monitor.history') }}" style="text-decoration:none">◷ Historial</a><button class="pm-btn" onclick="location.reload()">↻ Actualizar</button></div>
+   <div class="pm-muted" style="font-size:12px">Seguimiento de productos, tiempos y colaboradores · Solo lectura · Actualización automática cada 5 segundos</div></div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="width:8px;height:8px;border-radius:50%;background:#34d399"></span><span style="font-size:11px;color:#86efac;font-weight:800">PANEL ACTUALIZADO</span><a class="pm-btn" href="{{ route('preparation.monitor.history') }}" style="text-decoration:none">◷ Historial</a><button class="pm-btn" type="button" onclick="window.distanRefreshMonitor()">↻ Actualizar ahora</button></div>
  </header>
  <form method="GET" action="{{ route('preparation.monitor') }}" class="pm-card" style="padding:14px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">
   <label style="font-size:10px;color:#91a2bc">TIPO DE PEDIDO<select class="pm-filter" name="tipo_orden"><option value="">Todos los tipos</option>@foreach($tipos as $tipo)<option value="{{ $tipo }}" @selected(request('tipo_orden')===$tipo)>{{ $tipo }}</option>@endforeach</select></label>
@@ -69,8 +69,49 @@
    <td><span class="pm-pill" style="background:{{ $color }}20;color:{{ $color }}">{{ $item['estado'] }}</span></td></tr>
   @empty<tr><td colspan="6" style="text-align:center;padding:38px;color:#8291aa">No hay registros de preparación para los filtros seleccionados.</td></tr>@endforelse
   </tbody></table></div>
-  <div style="padding:12px 18px;border-top:1px solid #1d2d47;color:#64748b;font-size:10px">Solo lectura. Los tiempos se calculan con inicio_preparacion y fin_preparacion existentes. Sin hora de inicio no se estima duración.</div>
+  <div style="padding:12px 18px;border-top:1px solid #1d2d47;color:#64748b;font-size:10px">Solo lectura. Las sesiones individuales se actualizan automáticamente; los tiempos históricos de preparación se muestran según los registros disponibles.</div>
  </section>
 </div>
-<script>setTimeout(()=>location.reload(),30000);</script>
+<script>
+(() => {
+    const REFRESH_MS = 5000;
+    let refreshing = false;
+
+    async function refreshMonitor() {
+        if (refreshing || document.visibilityState !== 'visible') return;
+
+        // No reemplazar los filtros mientras el usuario los está editando.
+        const form = document.querySelector('.pm form');
+        if (form && form.contains(document.activeElement)) return;
+
+        refreshing = true;
+        try {
+            const response = await fetch(window.location.href, {
+                method: 'GET',
+                headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' },
+                cache: 'no-store',
+                credentials: 'same-origin'
+            });
+            if (!response.ok) throw new Error('No se pudo actualizar el monitor.');
+
+            const html = await response.text();
+            const parsed = new DOMParser().parseFromString(html, 'text/html');
+            const freshPanel = parsed.querySelector('.pm');
+            const currentPanel = document.querySelector('.pm');
+            if (!freshPanel || !currentPanel) throw new Error('No se encontró el panel actualizado.');
+
+            // Actualiza únicamente el contenido del monitor: conserva scroll y no
+            // navega ni recarga el documento completo. Los filtros siguen en la URL.
+            currentPanel.innerHTML = freshPanel.innerHTML;
+        } catch (error) {
+            console.warn('DISTAN monitor:', error);
+        } finally {
+            refreshing = false;
+        }
+    }
+
+    window.distanRefreshMonitor = refreshMonitor;
+    window.setInterval(refreshMonitor, REFRESH_MS);
+})();
+</script>
 @endsection

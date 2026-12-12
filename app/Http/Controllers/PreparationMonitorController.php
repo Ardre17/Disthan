@@ -190,19 +190,68 @@ class PreparationMonitorController extends Controller
             ->get();
 
         $items = $this->mapDetalles($detalles);
-        $ids = $detalles->pluck('preparado_por')->filter()->unique();
-        $usuarios = $ids->isEmpty()
-            ? collect()
-            : DB::table('users')->whereIn('id', $ids)->pluck('name', 'id');
+        $detailIds = $detalles->pluck('id');
 
-        // Reaplicar nombres desde la colección para conservar compatibilidad con líneas históricas.
-        $items = $items->map(function ($item, $index) use ($detalles, $usuarios) {
-            $idUsuario = $detalles[$index]->preparado_por ?? null;
-            $item['colaborador'] = $usuarios[$idUsuario] ?? 'Sin colaborador registrado';
+        // El historial usa las sesiones individuales como fuente principal.
+        $sessions = DB::table('preparation_sessions as ps')
+            ->leftJoin('users as u', 'u.id', '=', 'ps.user_id')
+            ->whereIn('ps.order_detail_id', $detailIds)
+            ->orderBy('ps.started_at')
+            ->select([
+                'ps.id', 'ps.order_detail_id', 'ps.user_id',
+                'ps.started_at', 'ps.finished_at', 'u.name as user_name',
+            ])->get();
+
+        $sessionIds = $sessions->pluck('id');
+        $pausesBySession = $sessionIds->isEmpty()
+            ? collect()
+            : DB::table('preparation_session_pauses')
+                ->whereIn('preparation_session_id', $sessionIds)
+                ->orderBy('started_at')
+                ->get()
+                ->groupBy('preparation_session_id');
+
+        $secondsByDetail = [];
+        $collaboratorsByDetail = [];
+
+        foreach ($sessions as $session) {
+            $start = Carbon::parse($session->started_at)->utc();
+            $end = $session->finished_at
+                ? Carbon::parse($session->finished_at)->utc()
+                : now('UTC');
+
+            $gross = max(0, $end->getTimestamp() - $start->getTimestamp());
+            $paused = 0;
+
+            foreach (($pausesBySession[$session->id] ?? collect()) as $pause) {
+                $pauseStart = Carbon::parse($pause->started_at)->utc();
+                $pauseEnd = $pause->ended_at
+                    ? Carbon::parse($pause->ended_at)->utc()
+                    : $end;
+                $paused += max(0, $pauseEnd->getTimestamp() - $pauseStart->getTimestamp());
+            }
+
+            $secondsByDetail[$session->order_detail_id] =
+                ($secondsByDetail[$session->order_detail_id] ?? 0) + max(0, $gross - $paused);
+
+            $name = trim((string) ($session->user_name ?? ''));
+            if ($name !== '') {
+                $collaboratorsByDetail[$session->order_detail_id][$name] = $name;
+            }
+        }
+
+        $items = $items->map(function ($item) use ($secondsByDetail, $collaboratorsByDetail) {
+            $detailId = $item['detalle_id'] ?? null;
+            if ($detailId && array_key_exists($detailId, $secondsByDetail)) {
+                $item['segundos'] = (int) $secondsByDetail[$detailId];
+            }
+            if ($detailId && !empty($collaboratorsByDetail[$detailId])) {
+                $item['colaborador'] = implode(', ', array_values($collaboratorsByDetail[$detailId]));
+            }
             return $item;
         });
 
-        $totalSegundos = $items->sum(fn ($item) => (int) ($item['segundos'] ?? 0));
+        $totalSegundos = (int) $items->sum(fn ($item) => (int) ($item['segundos'] ?? 0));
 
         return view('orders.preparation.history-show', compact('pedido', 'items', 'totalSegundos'));
     }
@@ -217,7 +266,7 @@ class PreparationMonitorController extends Controller
         return $detalles->map(function ($d) use ($usuarios) {
             $inicio = $d->inicio_preparacion ? Carbon::parse($d->inicio_preparacion) : null;
             $fin = $d->fin_preparacion ? Carbon::parse($d->fin_preparacion) : null;
-            $segundos = $inicio ? max(0, $inicio->diffInSeconds($fin ?: now())) : null;
+            $segundos = $inicio ? max(0, ($fin ?: now('UTC'))->utc()->getTimestamp() - $inicio->utc()->getTimestamp()) : null;
             $solicitada = (float) ($d->cantidad_solicitada ?? 0);
             $preparada = (float) ($d->cantidad_preparada ?? 0);
 
@@ -226,6 +275,7 @@ class PreparationMonitorController extends Controller
                 : (($preparada > 0 || $inicio) ? 'EN PROCESO' : 'PENDIENTE');
 
             return [
+                'detalle_id' => $d->id,
                 'pedido_id' => $d->order_id,
                 'pedido' => $d->order?->numero_orden ?? ('PED-' . $d->order_id),
                 'tipo' => strtoupper((string) ($d->order?->tipo_orden ?? 'SIN TIPO')),
