@@ -48,6 +48,11 @@ use App\Http\Controllers\AICommercialAnalysisController;
 use App\Http\Controllers\SupplyReceiptController;
 use App\Http\Controllers\SupplySupplierController;
 use App\Http\Controllers\ProductionOrderSupplyGuideController;
+use App\Http\Controllers\PreparationMonitorController;
+
+Route::get('/preparation/monitor', [PreparationMonitorController::class, 'index'])
+    ->name('preparation.monitor');
+
 
  Route::post('/inteligencia-comercial/analisis-ia', [AICommercialAnalysisController::class, 'analyze'])
         ->name('commercial-intelligence.ai');
