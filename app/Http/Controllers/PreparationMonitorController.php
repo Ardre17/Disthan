@@ -14,40 +14,135 @@ class PreparationMonitorController extends Controller
     {
         $tipos = $this->tiposMonitor();
 
+        // Pedidos activos: incluye estado NULL, excluye COMPLETO y EXPORTACION.
         $detalles = OrderDetail::with(['order.client', 'product'])
             ->whereHas('order', function ($q) use ($request) {
                 $q->where(function ($estado) {
-                    $estado->whereNull('estado')->orWhere('estado', '!=', 'COMPLETO');
-                })->where('tipo_orden', '!=', 'EXPORTACION');
+                    $estado->whereNull('estado')
+                        ->orWhere('estado', '!=', 'COMPLETO');
+                })
+                ->where('tipo_orden', '!=', 'EXPORTACION');
 
-                if ($request->filled('tipo_orden') && in_array($request->tipo_orden, $this->tiposMonitor(), true)) {
+                if ($request->filled('tipo_orden') &&
+                    in_array($request->tipo_orden, $this->tiposMonitor(), true)) {
                     $q->where('tipo_orden', $request->tipo_orden);
                 }
-                if ($request->filled('desde')) $q->whereDate('fecha_pedido', '>=', $request->desde);
-                if ($request->filled('hasta')) $q->whereDate('fecha_pedido', '<=', $request->hasta);
+
+                if ($request->filled('desde')) {
+                    $q->whereDate('fecha_pedido', '>=', $request->desde);
+                }
+
+                if ($request->filled('hasta')) {
+                    $q->whereDate('fecha_pedido', '<=', $request->hasta);
+                }
             })
             ->orderByDesc('inicio_preparacion')
             ->orderByDesc('id')
             ->limit(1000)
             ->get();
 
-        $items = $this->mapDetalles($detalles);
+        // Mantener todos los estados para indicadores y promedios.
+        $todosLosItems = $this->mapDetalles($detalles);
+        $finalizados = $todosLosItems->where('estado', 'FINALIZADO');
 
         $resumen = [
-            'pedidos' => $items->pluck('pedido_id')->unique()->count(),
-            'en_proceso' => $items->where('estado_preparacion', 'EN PROCESO')->count(),
-            'pendientes' => $items->where('estado_preparacion', 'PENDIENTE')->count(),
-            'colaboradores' => $items->pluck('colaborador')
+            'pedidos' => $todosLosItems->pluck('pedido_id')->unique()->count(),
+            'en_proceso' => $todosLosItems->where('estado', 'EN PROCESO')->count(),
+            'finalizados' => $finalizados->count(),
+            'colaboradores' => $todosLosItems
+                ->where('estado', '!=', 'FINALIZADO')
+                ->pluck('colaborador')
                 ->reject(fn ($v) => $v === 'Sin colaborador registrado')
                 ->unique()->count(),
         ];
 
-        $promedios = $items->where('estado_preparacion', 'FINALIZADO')
-            ->whereNotNull('segundos')
+        $promedios = $finalizados->whereNotNull('segundos')
             ->groupBy('tipo')
             ->map(fn ($grupo) => (int) round($grupo->avg('segundos')));
 
-        return view('orders.preparation.monitor', compact('items', 'resumen', 'promedios', 'tipos'));
+        // La tabla activa solo presenta líneas pendientes o en proceso.
+        $items = $todosLosItems
+            ->reject(fn ($item) => $item['estado'] === 'FINALIZADO')
+            ->values();
+
+        // Sesiones activas de cronómetro, con tiempo efectivo y tiempo pausado.
+        $pausas = DB::table('preparation_session_pauses')
+            ->select('preparation_session_id')
+            ->selectRaw("SUM(EXTRACT(EPOCH FROM (COALESCE(ended_at, NOW()) - started_at))) AS paused_seconds")
+            ->groupBy('preparation_session_id');
+
+        $pausaActual = DB::table('preparation_session_pauses')
+            ->select('preparation_session_id', 'reason')
+            ->whereNull('ended_at');
+
+        $sesionesQuery = DB::table('preparation_sessions as ps')
+            ->join('order_details as od', 'od.id', '=', 'ps.order_detail_id')
+            ->join('orders as o', 'o.id', '=', 'od.order_id')
+            ->leftJoin('products as p', 'p.id', '=', 'od.product_id')
+            ->leftJoin('users as u', 'u.id', '=', 'ps.user_id')
+            ->leftJoinSub($pausas, 'pt', function ($join) {
+                $join->on('pt.preparation_session_id', '=', 'ps.id');
+            })
+            ->leftJoinSub($pausaActual, 'pa', function ($join) {
+                $join->on('pa.preparation_session_id', '=', 'ps.id');
+            })
+            ->whereNull('ps.finished_at')
+            ->where('o.tipo_orden', '!=', 'EXPORTACION')
+            ->where(function ($q) {
+                $q->whereNull('o.estado')
+                    ->orWhere('o.estado', '!=', 'COMPLETO');
+            });
+
+        if ($request->filled('tipo_orden') &&
+            in_array($request->tipo_orden, $tipos, true)) {
+            $sesionesQuery->where('o.tipo_orden', $request->tipo_orden);
+        }
+
+        if ($request->filled('desde')) {
+            $sesionesQuery->whereDate('o.fecha_pedido', '>=', $request->desde);
+        }
+
+        if ($request->filled('hasta')) {
+            $sesionesQuery->whereDate('o.fecha_pedido', '<=', $request->hasta);
+        }
+
+        $sesiones = $sesionesQuery
+            ->select([
+                'ps.id',
+                'o.id as order_id',
+                'o.numero_orden',
+                'o.tipo_orden',
+                'p.nombre as producto',
+                'p.sku',
+                'u.name as colaborador',
+                'ps.started_at',
+                'ps.paused_at',
+                'pa.reason as motivo_pausa',
+            ])
+            ->selectRaw("COALESCE(pt.paused_seconds, 0)::bigint AS paused_seconds")
+            ->selectRaw("
+                GREATEST(
+                    0,
+                    EXTRACT(EPOCH FROM (COALESCE(ps.finished_at, NOW()) - ps.started_at))
+                    - COALESCE(pt.paused_seconds, 0)
+                )::bigint AS effective_seconds
+            ")
+            ->selectRaw("
+                CASE
+                    WHEN ps.paused_at IS NOT NULL THEN 'PAUSADO'
+                    ELSE 'TRABAJANDO'
+                END AS estado
+            ")
+            ->orderByDesc('ps.started_at')
+            ->get();
+
+        return view('orders.preparation.monitor', compact(
+            'items',
+            'resumen',
+            'promedios',
+            'tipos',
+            'sesiones'
+        ));
     }
 
     public function history(Request $request)
@@ -143,6 +238,7 @@ class PreparationMonitorController extends Controller
                 'inicio' => $inicio,
                 'fin' => $fin,
                 'segundos' => $segundos,
+                'estado' => $estado,
                 'estado_preparacion' => $estado,
             ];
         });
