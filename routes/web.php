@@ -52,6 +52,14 @@ use App\Http\Controllers\PreparationMonitorController;
 use App\Http\Controllers\ProductPreparationTimesController;
 use App\Http\Controllers\MuestraController;
 
+// Dentro del grupo middleware('auth'):
+Route::get('/muestras/crear', [MuestraController::class, 'create'])->name('muestras.create');
+Route::post('/muestras', [MuestraController::class, 'store'])->name('muestras.store');
+Route::get('/muestras/{order}/control', [MuestraController::class, 'control'])->name('muestras.control');
+Route::put('/muestras/{order}/datos', [MuestraController::class, 'actualizarDatos'])->name('muestras.datos');
+Route::post('/muestras/{order}/productos', [MuestraController::class, 'agregarProducto'])->name('muestras.producto');
+Route::put('/muestras/detalle/{detail}/salida', [MuestraController::class, 'actualizarSalida'])->name('muestras.salida');
+
 Route::get('/muestras', [MuestraController::class, 'index'])->name('muestras.index');
 Route::post('/muestras', [MuestraController::class, 'store'])->name('muestras.store');
 
