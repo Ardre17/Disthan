@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><style>
+@page{margin:34px 38px 42px}body{font-family:DejaVu Sans, sans-serif;color:#172033;font-size:10px;line-height:1.45}
+.topline{font-size:8px;letter-spacing:2px;color:#64748b;font-weight:bold;border-bottom:2px solid #2563eb;padding-bottom:9px}
+.profile{padding:25px 0 18px;border-bottom:1px solid #dbe3ee}.name{font-size:27px;font-weight:bold;color:#0f172a;margin:0 0 5px}.username{font-size:11px;color:#2563eb}.meta{font-size:9px;color:#64748b;margin-top:12px}
+.section{font-size:11px;font-weight:bold;color:#0f172a;margin:22px 0 8px;text-transform:uppercase;letter-spacing:.7px}
+.stats{width:100%;border-collapse:separate;border-spacing:5px 0;margin:14px 0 20px}.stats td{background:#f1f5f9;padding:10px;border-radius:5px;width:25%}.stats b{display:block;font-size:17px;color:#0f172a}.stats span{font-size:7px;color:#64748b;text-transform:uppercase;letter-spacing:.5px}
+table.data{width:100%;border-collapse:collapse}table.data th{background:#eff4fa;color:#475569;text-align:left;font-size:7px;padding:8px 7px;border-bottom:1px solid #dbe3ee}table.data td{padding:8px 7px;border-bottom:1px solid #e8edf3;font-size:8px} .num{text-align:right}.muted{color:#64748b}.foot{position:fixed;bottom:-22px;left:0;right:0;border-top:1px solid #dbe3ee;padding-top:7px;color:#94a3b8;font-size:7px}
+</style></head><body>
+<div class="topline">DISTAN · REPORTE DE DESEMPEÑO INDIVIDUAL</div>
+<div class="profile"><div class="name">{{ $operatorName }}</div><div class="username">{{ '@' . ltrim($operatorUsername, '@') }}</div><div class="meta">Reporte generado: {{ now('America/Lima')->format('d/m/Y H:i') }} · Periodo: {{ request('desde') ?: 'Inicio' }} — {{ request('hasta') ?: 'Actualidad' }} · Tipo: {{ request('tipo_orden') ?: 'Todos' }}</div></div>
+<table class="stats"><tr><td><b>{{ number_format($summary['orders']) }}</b><span>Pedidos atendidos</span></td><td><b>{{ number_format($summary['units'],0) }}</b><span>Unidades registradas</span></td><td><b>{{ number_format($summary['products']) }}</b><span>Productos</span></td><td><b>{{ number_format($summary['seconds_per_unit'],3) }} s</b><span>Promedio por unidad</span></td></tr></table>
+<div class="section">Resumen de pedidos</div><table class="data"><thead><tr><th>PEDIDO</th><th>TIPO</th><th>FECHA</th><th class="num">PRODUCTOS</th><th class="num">UNIDADES</th><th class="num">TIEMPO EFECTIVO</th></tr></thead><tbody>
+@foreach($orderSummary as $order)<tr><td><b>{{ $order->numero_orden }}</b></td><td>{{ $order->tipo_orden }}</td><td>{{ $order->fecha_pedido ? \Illuminate\Support\Carbon::parse($order->fecha_pedido)->timezone('America/Lima')->format('d/m/Y') : '—' }}</td><td class="num">{{ $order->products }}</td><td class="num">{{ number_format($order->units,0) }}</td><td class="num">{{ gmdate('H:i:s',(int)round($order->seconds)) }}</td></tr>@endforeach
+</tbody></table>
+<div class="section">Rendimiento por producto</div><table class="data"><thead><tr><th>PRODUCTO</th><th>SKU</th><th class="num">UNIDADES</th><th class="num">TIEMPO EFECTIVO</th><th class="num">SEG / UNIDAD</th><th class="num">SESIONES</th><th class="num">PEDIDOS</th></tr></thead><tbody>
+@foreach($productSummary as $product)<tr><td><b>{{ $product->producto }}</b></td><td>{{ $product->sku }}</td><td class="num">{{ number_format($product->units,0) }}</td><td class="num">{{ gmdate('H:i:s',(int)round($product->seconds)) }}</td><td class="num"><b>{{ number_format($product->seconds_per_unit,3) }}</b></td><td class="num">{{ $product->sessions }}</td><td class="num">{{ $product->orders }}</td></tr>@endforeach
+</tbody></table>
+<div class="section">Indicadores generales</div><p>Tiempo efectivo total: <b>{{ gmdate('H:i:s',(int)round($summary['seconds'])) }}</b> &nbsp;·&nbsp; Sesiones válidas: <b>{{ $summary['sessions'] }}</b> &nbsp;·&nbsp; Rendimiento ponderado: <b>{{ number_format($summary['seconds_per_unit'],3) }} segundos por unidad</b>.</p>
+<div class="foot">DISTAN · Documento generado automáticamente con sesiones finalizadas y cantidades asociadas al operario. Los tiempos excluyen pausas registradas.</div>
+</body></html>
