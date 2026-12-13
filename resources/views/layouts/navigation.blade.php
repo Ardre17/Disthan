@@ -105,6 +105,11 @@ $menu = [
             ['label' => 'Historial', 'icon' => 'clock', 'href' => '/historial',
              'paths' => ['historial']],
 
+            ['label' => 'Tiempos por operario', 'icon' => 'clock',
+             'href' => '/preparation/monitor/tiempos-producto',
+             'roles' => ['admin','gerencia'],
+             'paths' => ['preparation/monitor/tiempos-producto']],
+
             ['label' => 'Validación de Pedidos','roles' => ['admin'], 'icon' => 'check', 'route' => 'orders.validation.index',
              'roles' => ['admin'], 'routes' => ['orders.validation.*'], 'paths' => ['validacion-pedidos']],
 
