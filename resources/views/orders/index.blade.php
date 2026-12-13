@@ -337,10 +337,8 @@ body.po-modal-open{overflow:hidden;}
         {{-- STOCK DE PEDIDOS --}}
         <button type="button" onclick="abrirStockPedidos()" class="po-btn white"><svg class="po-i"><use href="#po-box"/></svg> Stock de pedidos</button>
 
-        {{-- REGISTRO DE MUESTRAS --}}
-        <a href="{{ route('muestras.index') }}" class="po-btn white"><svg class="po-i"><use href="#po-box"/></svg> Muestras</a>
-
         {{-- NUEVA ORDEN --}}
+        <a href="{{ route('muestras.create') }}" class="po-btn" style="background:#0f766e;color:#fff;"><svg class="po-i"><use href="#po-plus"/></svg> Nueva muestra</a>
         <a href="{{ route('orders.create') }}" class="po-btn blue"><svg class="po-i"><use href="#po-plus"/></svg> Nueva orden</a>
     </div>
 </div>
@@ -523,7 +521,7 @@ body.po-modal-open{overflow:hidden;}
 
         <div class="po-det {{ $loop->first ? 'on' : '' }}" data-oid="{{ $order->id }}"
              data-numero="{{ $order->numero_orden }}"
-             data-edit="{{ route('orders.edit', $order) }}"
+             data-edit="{{ strtoupper(trim($order->tipo_orden ?? '')) === 'MUESTRA' ? route('muestras.control', $order) : route('orders.edit', $order) }}"
              data-operario="{{ route('orders.operario', $order) }}">
 
             <div class="po-dcard">
@@ -539,7 +537,7 @@ body.po-modal-open{overflow:hidden;}
                         </div>
                     </div>
                     <div class="po-oh-r">
-                        <a href="{{ route('orders.edit', $order) }}" class="po-btn white sm"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
+                        <a href="{{ strtoupper(trim($order->tipo_orden ?? '')) === 'MUESTRA' ? route('muestras.control', $order) : route('orders.edit', $order) }}" class="po-btn white sm"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
                     </div>
                 </div>
 
