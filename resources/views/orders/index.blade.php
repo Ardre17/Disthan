@@ -337,6 +337,9 @@ body.po-modal-open{overflow:hidden;}
         {{-- STOCK DE PEDIDOS --}}
         <button type="button" onclick="abrirStockPedidos()" class="po-btn white"><svg class="po-i"><use href="#po-box"/></svg> Stock de pedidos</button>
 
+        {{-- REGISTRO DE MUESTRAS --}}
+        <a href="{{ route('muestras.index') }}" class="po-btn white"><svg class="po-i"><use href="#po-box"/></svg> Muestras</a>
+
         {{-- NUEVA ORDEN --}}
         <a href="{{ route('orders.create') }}" class="po-btn blue"><svg class="po-i"><use href="#po-plus"/></svg> Nueva orden</a>
     </div>
