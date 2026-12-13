@@ -49,6 +49,7 @@ use App\Http\Controllers\SupplyReceiptController;
 use App\Http\Controllers\SupplySupplierController;
 use App\Http\Controllers\ProductionOrderSupplyGuideController;
 use App\Http\Controllers\PreparationMonitorController;
+use App\Http\Controllers\ProductPreparationTimesController;
 
  Route::post('/inteligencia-comercial/analisis-ia', [AICommercialAnalysisController::class, 'analyze'])
         ->name('commercial-intelligence.ai');
@@ -725,6 +726,13 @@ Route::prefix('preparation')
         Route::get('/monitor/historico/{order}', [PreparationMonitorController::class, 'historyShow'])
             ->whereNumber('order')
             ->name('monitor.history.show');
+
+        // Comparativo de tiempos por producto y edición del tiempo estándar
+        Route::get('/monitor/tiempos-producto', [ProductPreparationTimesController::class, 'index'])
+            ->name('monitor.product-times');
+        Route::put('/monitor/tiempos-producto/{product}/estandar', [ProductPreparationTimesController::class, 'updateStandard'])
+            ->whereNumber('product')
+            ->name('monitor.product-times.standard');
 
         // Avance de preparación para sincronización en vivo en las vistas de pedidos
         Route::get('/orders/{order}/preparation-progress', 'progress')
