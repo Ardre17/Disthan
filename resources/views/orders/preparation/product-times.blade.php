@@ -2,14 +2,30 @@
 @section('title', 'Tiempos por producto | DISTAN')
 @section('content')
 <style>
-.pt{min-height:calc(100vh - 40px);margin:-20px;padding:24px;background:#f1f5f9;color:#172033;font-family:Inter,system-ui,sans-serif}
-.pt-muted{color:#64748b}.pt-card{background:#fff;border:1px solid #e2e8f0;border-radius:15px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
-.pt-btn{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #334155;color:#334155;border-radius:9px;padding:9px 13px;font-size:12px;text-decoration:none;cursor:pointer}.pt-btn:hover{background:#0f172a}
-.pt-filter,.pt-input{background:#fff;border:1px solid #334155;color:#172033;border-radius:8px;padding:9px 11px;width:100%}
-.pt-table{width:100%;border-collapse:collapse;min-width:1120px}.pt-table th{font-size:10px;letter-spacing:.08em;color:#64748b;text-align:left;padding:14px;background:#0f172a;position:sticky;top:0}.pt-table td{padding:13px 14px;border-top:1px solid #e2e8f0;font-size:12px;vertical-align:middle}
-.pt-time{font-size:15px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}.pt-up{color:#15803d}.pt-down{color:#dc2626}.pt-neutral{color:#64748b}.pt-scroll{overflow:auto;max-height:68vh}.pt-tag{display:inline-block;border-radius:99px;padding:5px 9px;font-size:10px;font-weight:800;white-space:nowrap}
-.pt-edit{display:flex;gap:5px;align-items:center;min-width:170px}.pt-edit input{width:85px}.pt-subtitle{font-size:11px;color:#64748b}.pt-detail-table{width:100%;border-collapse:collapse;min-width:900px}.pt-detail-table th{font-size:10px;letter-spacing:.07em;color:#64748b;text-align:left;padding:12px;background:#0f172a;position:sticky;top:0}.pt-detail-table td{padding:12px;border-top:1px solid #e2e8f0;font-size:12px}
-.pt-good{color:#15803d}.pt-warn{color:#b45309}.pt-kpi{padding:16px}.pt-kpi small{display:block;color:#64748b;font-size:10px;font-weight:800;letter-spacing:.1em}.pt-kpi strong{display:block;font-size:27px;margin-top:6px;color:#0f172a}
+/* Tiempos por producto: tema oscuro consistente con el monitor de preparación. */
+body:has(.pt){background:#080f1e!important}
+.pt{min-height:calc(100vh - 110px);margin:-20px;padding:24px;background:#080f1e;color:#e5edf8;font-family:Inter,system-ui,sans-serif}
+.pt-muted,.pt-subtitle{color:#8291aa!important}
+.pt-card{background:#111d31!important;border:1px solid #1d2d47!important;border-radius:15px;box-shadow:0 1px 2px rgba(0,0,0,.16);color:#e5edf8}
+.pt-btn{display:inline-flex;align-items:center;gap:6px;background:#172840;border:1px solid #2b405e;color:#dce7f7;border-radius:9px;padding:9px 13px;font-size:12px;text-decoration:none;cursor:pointer}
+.pt-btn:hover{background:#223a5b;color:#fff}
+.pt-filter,.pt-input{background:#0c1729!important;border:1px solid #263752!important;color:#dce7f7!important;border-radius:8px;padding:9px 11px;width:100%}
+.pt-filter option{background:#0c1729;color:#dce7f7}
+.pt-table,.pt-detail-table{width:100%;border-collapse:collapse;min-width:1120px}
+.pt-table th,.pt-detail-table th{font-size:10px;letter-spacing:.08em;color:#a8b6ca!important;text-align:left;padding:14px;background:#0c1729!important;position:sticky;top:0}
+.pt-table td,.pt-detail-table td{padding:13px 14px;border-top:1px solid #1d2d47!important;font-size:12px;vertical-align:middle;color:#e5edf8}
+.pt-time{font-size:15px;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap;color:#67e8f9}
+.pt-up{color:#f87171!important}.pt-down{color:#4ade80!important}.pt-neutral{color:#a8b6ca!important}
+.pt-scroll{overflow:auto;max-height:68vh}.pt-tag{display:inline-block;border-radius:99px;padding:5px 9px;font-size:10px;font-weight:800;white-space:nowrap}
+.pt-edit{display:flex;gap:5px;align-items:center;min-width:170px}.pt-edit input{width:85px}
+.pt-good{color:#4ade80!important}.pt-warn{color:#fbbf24!important}
+.pt-kpi{padding:16px}.pt-kpi small{display:block;color:#a8b6ca!important;font-size:10px;font-weight:800;letter-spacing:.1em}.pt-kpi strong{display:block;font-size:27px;margin-top:6px;color:#f8fafc!important}
+.pt h1{color:#f8fafc!important}
+.pt label{color:#a8b6ca!important}
+.pt [style*="color:#64748b"],.pt [style*="color: #64748b"]{color:#8291aa!important}
+.pt [style*="color:#0f172a"],.pt [style*="color: #0f172a"]{color:#f8fafc!important}
+.pt [style*="background:#f8fafc"],.pt [style*="background: #f8fafc"]{background:#0c1729!important;border-color:#263752!important}
+.pt [style*="border-top:1px solid #e2e8f0"]{border-top-color:#1d2d47!important}
 @media(max-width:700px){.pt{padding:14px}}
 </style>
 <div class="pt">
