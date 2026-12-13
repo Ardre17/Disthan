@@ -2,7 +2,9 @@
 @section('title', 'Monitoreo de preparación | DISTAN')
 @section('content')
 <style>
-.pm{min-height:calc(100vh - 40px);margin:-20px;padding:24px;background:#080f1e;color:#e5edf8;font-family:Inter,system-ui,sans-serif}
+body:has(.pm){background:#080f1e!important}
+html:has(.pm){background:#080f1e!important}
+.pm{min-height:calc(100vh - 110px);margin:-20px;padding:24px;background:#080f1e;color:#e5edf8;font-family:Inter,system-ui,sans-serif}
 .pm-muted{color:#8291aa}.pm-card{background:#111d31;border:1px solid #1d2d47;border-radius:16px}
 .pm-kpi{padding:17px}.pm-kpi small{display:block;color:#8291aa;font-size:10px;font-weight:800;letter-spacing:.11em}.pm-kpi strong{display:block;font-size:29px;margin-top:7px;color:#f8fafc}
 .pm-filter{background:#0c1729;border:1px solid #263752;color:#dce7f7;border-radius:9px;padding:9px 11px;width:100%}
@@ -17,7 +19,7 @@
   <div><div style="font-size:10px;letter-spacing:.22em;color:#60a5fa;font-weight:900">DISTAN / CENTRO DE CONTROL</div>
    <h1 style="font-size:25px;font-weight:900;margin:5px 0 2px;color:#f8fafc">Monitoreo de preparación</h1>
    <div class="pm-muted" style="font-size:12px">Seguimiento de productos, tiempos y colaboradores · Solo lectura · Actualización automática cada 5 segundos</div></div>
-  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="width:8px;height:8px;border-radius:50%;background:#34d399"></span><span style="font-size:11px;color:#86efac;font-weight:800">PANEL ACTUALIZADO</span><a class="pm-btn" href="{{ route('preparation.monitor.history') }}" style="text-decoration:none">◷ Historial</a><a class="pm-btn" href="{{ route('preparation.monitor.product-times') }}" style="text-decoration:none;border-color:#2563eb;color:#bfdbfe">↗ Tiempos por producto</a><button class="pm-btn" type="button" onclick="window.distanRefreshMonitor()">↻ Actualizar ahora</button></div>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="width:8px;height:8px;border-radius:50%;background:#34d399"></span><span style="font-size:11px;color:#86efac;font-weight:800">PANEL ACTUALIZADO</span><a class="pm-btn" href="{{ route('preparation.monitor.history') }}" style="text-decoration:none">◷ Historial</a><button class="pm-btn" type="button" onclick="window.distanRefreshMonitor()">↻ Actualizar ahora</button></div>
  </header>
  <form method="GET" action="{{ route('preparation.monitor') }}" class="pm-card" style="padding:14px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">
   <label style="font-size:10px;color:#91a2bc">TIPO DE PEDIDO<select class="pm-filter" name="tipo_orden"><option value="">Todos los tipos</option>@foreach($tipos as $tipo)<option value="{{ $tipo }}" @selected(request('tipo_orden')===$tipo)>{{ $tipo }}</option>@endforeach</select></label>
