@@ -50,6 +50,10 @@ use App\Http\Controllers\SupplySupplierController;
 use App\Http\Controllers\ProductionOrderSupplyGuideController;
 use App\Http\Controllers\PreparationMonitorController;
 use App\Http\Controllers\ProductPreparationTimesController;
+use App\Http\Controllers\MuestraController;
+
+Route::get('/muestras', [MuestraController::class, 'index'])->name('muestras.index');
+Route::post('/muestras', [MuestraController::class, 'store'])->name('muestras.store');
 
 Route::get('/monitor/tiempos-producto/operario/{user}/pdf', [ProductPreparationTimesController::class, 'operatorReport'])
     ->whereNumber('user')
