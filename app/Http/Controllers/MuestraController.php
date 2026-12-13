@@ -7,6 +7,7 @@ use App\Models\Movement;
 use App\Models\Order;
 use App\Models\OrderDetail;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,10 +16,22 @@ class MuestraController extends Controller
 {
     public function index()
     {
-        $muestras = Order::with(['client', 'creator', 'details.product'])
+        $muestras = Order::with(['client', 'details.product'])
             ->where('tipo_orden', 'MUESTRA')
             ->latest('id')
             ->paginate(20);
+
+        // Order no define una relacion creator en el modelo actual.
+        // Recuperamos los nombres por created_by sin eager loading de una relacion inexistente.
+        $creatorIds = $muestras->getCollection()
+            ->pluck('created_by')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $creators = $creatorIds->isEmpty()
+            ? collect()
+            : User::whereIn('id', $creatorIds)->pluck('name', 'id');
 
         $clients = Client::where('activo', true)
             ->orderBy('razon_social')
@@ -28,7 +41,7 @@ class MuestraController extends Controller
             ->orderBy('nombre')
             ->get(['id', 'sku', 'barcode', 'nombre', 'stock']);
 
-        return view('orders.muestras', compact('muestras', 'clients', 'products'));
+        return view('orders.muestras', compact('muestras', 'clients', 'products', 'creators'));
     }
 
     public function store(Request $request)
@@ -69,7 +82,6 @@ class MuestraController extends Controller
             $order = Order::create([
                 'numero_orden' => $numero,
                 'client_id' => $data['client_id'] ?? null,
-                'created_by' => auth()->id(),
                 'tipo_orden' => 'MUESTRA',
                 'fecha_pedido' => now()->toDateString(),
                 'estado' => 'COMPLETO',
@@ -78,6 +90,10 @@ class MuestraController extends Controller
                 'igv' => 0,
                 'total' => 0,
             ]);
+
+            // created_by existe en orders, pero no esta en el fillable actual del modelo Order.
+            $order->created_by = auth()->id();
+            $order->save();
 
             $estadoItem = $cantidadSalida >= (float) $data['cantidad_solicitada']
                 ? 'COMPLETO'
