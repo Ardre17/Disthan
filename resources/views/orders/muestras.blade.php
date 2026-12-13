@@ -119,7 +119,7 @@
                             <td>{{ number_format((float)$detail->cantidad_solicitada, 2) }}</td>
                             <td><strong style="color:#187245">{{ number_format((float)$detail->cantidad_despachada, 2) }}</strong></td>
                             <td style="max-width:260px;white-space:pre-wrap">{{ $muestra->observaciones ?: '—' }}</td>
-                            <td>{{ $muestra->creator->name ?? '—' }}</td>
+                            <td>{{ $creators[$muestra->created_by] ?? '—' }}</td>
                         </tr>
                     @endforeach
                 @empty
