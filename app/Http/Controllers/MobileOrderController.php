@@ -61,6 +61,7 @@ class MobileOrderController extends Controller
         $prepared = [];
         $preparationMeta = [];
         $preparationLogs = collect();
+        $timerSessions = collect();
 
         foreach ($order->details as $detail) {
             $cantidadPreparada = Schema::hasColumn('order_details', 'cantidad_preparada')
@@ -74,8 +75,7 @@ class MobileOrderController extends Controller
             ];
         }
 
-        // Compatibilidad temporal: compara el acumulado móvil anterior sin sobrescribir
-        // un avance mayor que ya exista en order_details.
+        // Compatibilidad temporal con avances móviles anteriores.
         if (Schema::hasTable('mobile_order_preparations') && $detailIds->isNotEmpty()) {
             $legacyRows = DB::table('mobile_order_preparations')
                 ->whereIn('order_detail_id', $detailIds)
@@ -83,8 +83,10 @@ class MobileOrderController extends Controller
                 ->keyBy('order_detail_id');
 
             foreach ($legacyRows as $detailId => $legacy) {
-                $legacyQty = (float) ($legacy->prepared_quantity ?? 0);
-                $prepared[$detailId] = max((float) ($prepared[$detailId] ?? 0), $legacyQty);
+                $prepared[$detailId] = max(
+                    (float) ($prepared[$detailId] ?? 0),
+                    (float) ($legacy->prepared_quantity ?? 0)
+                );
 
                 if (empty($preparationMeta[$detailId]->updated_by) && !empty($legacy->updated_by)) {
                     $preparationMeta[$detailId] = (object) [
@@ -105,24 +107,35 @@ class MobileOrderController extends Controller
                 ->groupBy('order_detail_id');
         }
 
-        $timerSessions = collect();
-        if (Schema::hasTable('preparation_sessions')) {
+        if (Schema::hasTable('preparation_sessions') && $detailIds->isNotEmpty()) {
             $timerSessions = DB::table('preparation_sessions as s')
                 ->leftJoin('users', 'users.id', '=', 's.user_id')
                 ->leftJoin('preparation_session_pauses as p', function ($join) {
-                    $join->on('p.preparation_session_id', '=', 's.id')->whereNull('p.ended_at');
+                    $join->on('p.preparation_session_id', '=', 's.id')
+                        ->whereNull('p.ended_at');
                 })
                 ->whereIn('s.order_detail_id', $detailIds)
                 ->orderByDesc('s.started_at')
-                ->select('s.*', 'users.name as user_name', 'p.id as active_pause_id',
-                    'p.reason as active_pause_reason', 'p.started_at as active_pause_started_at')
+                ->select(
+                    's.*',
+                    'users.name as user_name',
+                    'p.id as active_pause_id',
+                    'p.reason as active_pause_reason',
+                    'p.started_at as active_pause_started_at'
+                )
                 ->get()
                 ->groupBy('order_detail_id')
-                ->map(fn ($rows) => $rows->map(function ($row) {
-                    $row->effective_seconds = $this->sessionEffectiveSeconds($row->id, $row->started_at, $row->finished_at);
-                    $row->paused_seconds = $this->sessionPausedSeconds($row->id);
-                    return $row;
-                }));
+                ->map(function ($rows) {
+                    return $rows->map(function ($row) {
+                        $row->effective_seconds = $this->sessionEffectiveSeconds(
+                            (int) $row->id,
+                            $row->started_at,
+                            $row->finished_at
+                        );
+                        $row->paused_seconds = $this->sessionPausedSeconds((int) $row->id);
+                        return $row;
+                    });
+                });
         }
 
         $userIds = collect($preparationMeta)
@@ -132,15 +145,24 @@ class MobileOrderController extends Controller
             ->values();
 
         if ($preparationLogs->isNotEmpty()) {
-            $logUserIds = $preparationLogs->flatten(1)->pluck('user_id')->filter()->unique();
-            $userIds = $userIds->merge($logUserIds)->unique()->values();
+            $userIds = $userIds->merge(
+                $preparationLogs->flatten(1)->pluck('user_id')->filter()->unique()
+            )->unique()->values();
+        }
+
+        if ($timerSessions->isNotEmpty()) {
+            $userIds = $userIds->merge(
+                $timerSessions->flatten(1)->pluck('user_id')->filter()->unique()
+            )->unique()->values();
         }
 
         $userNames = $userIds->isNotEmpty() && Schema::hasTable('users')
             ? DB::table('users')->whereIn('id', $userIds)->pluck('name', 'id')->all()
             : [];
 
-        return view('mobile.orders.show', compact('order', 'prepared', 'preparationMeta', 'preparationLogs', 'userNames', 'timerSessions'));
+        return view('mobile.orders.show', compact(
+            'order', 'prepared', 'preparationMeta', 'preparationLogs', 'userNames', 'timerSessions'
+        ));
     }
 
     /**
@@ -179,9 +201,24 @@ class MobileOrderController extends Controller
                 ]);
             }
 
-            // El armado es un registro operativo: no valida ni descuenta stock.
-
+            // Solo se asocia la cantidad a una sesión del mismo operario y producto
+            // cuando su cronómetro está corriendo. Nunca se atribuye a otros operarios.
             $ahora = now('UTC');
+            $sessionId = null;
+            if (Schema::hasTable('preparation_sessions')) {
+                $activeSession = DB::table('preparation_sessions')
+                    ->where('order_detail_id', $lockedDetail->id)
+                    ->where('user_id', auth()->id())
+                    ->whereNull('finished_at')
+                    ->whereNull('paused_at')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($activeSession) {
+                    $sessionId = $activeSession->id;
+                }
+            }
+
             $completo = $solicitado > 0 && $nuevo >= $solicitado;
             $update = ['cantidad_preparada' => $nuevo];
 
@@ -192,8 +229,6 @@ class MobileOrderController extends Controller
                 }
             }
             if (Schema::hasColumn('order_details', 'preparado_por')) {
-                // En PostgreSQL, preparado_por es BIGINT: guardar siempre el ID del usuario.
-                // No guardar el nombre ni el perfil (por ejemplo, 'Operario').
                 $update['preparado_por'] = auth()->id();
             }
             if (Schema::hasColumn('order_details', 'fecha_preparacion')) {
@@ -206,11 +241,40 @@ class MobileOrderController extends Controller
                 $update['fin_preparacion'] = $completo ? $ahora : null;
             }
 
-            // Solo se actualizan campos de preparación; cantidad_despachada y stock no se tocan.
+            // No modifica cantidad_despachada ni stock.
             $lockedDetail->forceFill($update)->save();
 
-            // Si el producto quedó completamente armado, cerrar las sesiones abiertas
-            // para evitar cronómetros activos sobre una línea ya completada.
+            if (Schema::hasTable('mobile_order_preparation_logs')) {
+                $log = [
+                    'order_detail_id' => $lockedDetail->id,
+                    'quantity' => $cantidadNueva,
+                    'user_id' => auth()->id(),
+                    'created_at' => $ahora,
+                    'updated_at' => $ahora,
+                ];
+
+                if (Schema::hasColumn('mobile_order_preparation_logs', 'preparation_session_id')) {
+                    $log['preparation_session_id'] = $sessionId;
+                }
+
+                DB::table('mobile_order_preparation_logs')->insert($log);
+            }
+
+            // Mantener el acumulado legado como espejo de compatibilidad.
+            if (Schema::hasTable('mobile_order_preparations')) {
+                DB::table('mobile_order_preparations')->updateOrInsert(
+                    ['order_detail_id' => $lockedDetail->id],
+                    [
+                        'prepared_quantity' => $nuevo,
+                        'updated_by' => auth()->id(),
+                        'updated_at' => $ahora,
+                        'created_at' => $ahora,
+                    ]
+                );
+            }
+
+            // Al completar la línea, cerrar las sesiones que sigan abiertas.
+            // La cantidad recién guardada ya quedó asociada a la sesión del usuario actual.
             if ($completo && Schema::hasTable('preparation_sessions')) {
                 $activeSessions = DB::table('preparation_sessions')
                     ->where('order_detail_id', $lockedDetail->id)
@@ -226,38 +290,18 @@ class MobileOrderController extends Controller
 
                     DB::table('preparation_sessions')
                         ->where('id', $session->id)
-                        ->update(['paused_at' => null, 'finished_at' => $ahora, 'updated_at' => $ahora]);
+                        ->update([
+                            'paused_at' => null,
+                            'finished_at' => $ahora,
+                            'updated_at' => $ahora,
+                        ]);
                 }
-            }
-
-            if (Schema::hasTable('mobile_order_preparation_logs')) {
-                DB::table('mobile_order_preparation_logs')->insert([
-                    'order_detail_id' => $lockedDetail->id,
-                    'quantity' => $cantidadNueva,
-                    'user_id' => auth()->id(),
-                    'created_at' => $ahora,
-                    'updated_at' => $ahora,
-                ]);
-            }
-
-            // Mantener la tabla móvil antigua como espejo temporal, por compatibilidad.
-            if (Schema::hasTable('mobile_order_preparations')) {
-                DB::table('mobile_order_preparations')->updateOrInsert(
-                    ['order_detail_id' => $lockedDetail->id],
-                    [
-                        'prepared_quantity' => $nuevo,
-                        'updated_by' => auth()->id(),
-                        'updated_at' => $ahora,
-                        'created_at' => $ahora,
-                    ]
-                );
             }
         });
 
         return redirect()->route('mobile.orders.show', $order)
             ->with('success', 'Armado sincronizado con la vista de escritorio. El despacho y el stock no fueron modificados.');
     }
-
 
     private const PAUSE_REASONS = [
         'Apoyo al descargar',
@@ -271,7 +315,6 @@ class MobileOrderController extends Controller
     public function startTimer(Order $order, OrderDetail $detail)
     {
         $this->assertDetailBelongsToOrder($order, $detail);
-        abort_unless(Schema::hasTable('preparation_sessions'), 500, 'Ejecuta primero la migración de cronómetros.');
 
         DB::transaction(function () use ($detail) {
             OrderDetail::query()->whereKey($detail->id)->lockForUpdate()->firstOrFail();
@@ -283,7 +326,9 @@ class MobileOrderController extends Controller
                 ->exists();
 
             if ($alreadyRunning) {
-                throw ValidationException::withMessages(['timer' => 'Ya tienes una sesión activa para este producto.']);
+                throw ValidationException::withMessages([
+                    'timer' => 'Ya tienes una sesión activa para este producto.',
+                ]);
             }
 
             $now = now('UTC');
@@ -316,7 +361,9 @@ class MobileOrderController extends Controller
 
             abort_unless($session, 404, 'No tienes una sesión activa para este producto.');
             if ($session->paused_at) {
-                throw ValidationException::withMessages(['timer' => 'Tu cronómetro ya está pausado.']);
+                throw ValidationException::withMessages([
+                    'timer' => 'Tu cronómetro ya está pausado.',
+                ]);
             }
 
             $now = now('UTC');
@@ -327,11 +374,14 @@ class MobileOrderController extends Controller
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
-            DB::table('preparation_sessions')->where('id', $session->id)
-                ->update(['paused_at' => $now, 'updated_at' => $now]);
+
+            DB::table('preparation_sessions')->where('id', $session->id)->update([
+                'paused_at' => $now,
+                'updated_at' => $now,
+            ]);
         });
 
-        return back()->with('success', 'Cronómetro pausado. Motivo registrado.');
+        return back()->with('success', 'Cronómetro pausado.');
     }
 
     public function resumeTimer(Order $order, OrderDetail $detail)
@@ -347,15 +397,18 @@ class MobileOrderController extends Controller
                 ->first();
 
             abort_unless($session, 404, 'No tienes una sesión activa para este producto.');
-            abort_unless($session->paused_at, 422, 'El cronómetro no está pausado.');
+            abort_unless($session->paused_at, 422, 'Tu cronómetro no está pausado.');
 
             $now = now('UTC');
             DB::table('preparation_session_pauses')
                 ->where('preparation_session_id', $session->id)
                 ->whereNull('ended_at')
                 ->update(['ended_at' => $now, 'updated_at' => $now]);
-            DB::table('preparation_sessions')->where('id', $session->id)
-                ->update(['paused_at' => null, 'updated_at' => $now]);
+
+            DB::table('preparation_sessions')->where('id', $session->id)->update([
+                'paused_at' => null,
+                'updated_at' => $now,
+            ]);
         });
 
         return back()->with('success', 'Cronómetro reanudado.');
@@ -380,8 +433,12 @@ class MobileOrderController extends Controller
                 ->where('preparation_session_id', $session->id)
                 ->whereNull('ended_at')
                 ->update(['ended_at' => $now, 'updated_at' => $now]);
-            DB::table('preparation_sessions')->where('id', $session->id)
-                ->update(['paused_at' => null, 'finished_at' => $now, 'updated_at' => $now]);
+
+            DB::table('preparation_sessions')->where('id', $session->id)->update([
+                'paused_at' => null,
+                'finished_at' => $now,
+                'updated_at' => $now,
+            ]);
         });
 
         return back()->with('success', 'Tu sesión de trabajo quedó finalizada.');
@@ -390,29 +447,34 @@ class MobileOrderController extends Controller
     private function assertDetailBelongsToOrder(Order $order, OrderDetail $detail): void
     {
         abort_unless((int) $detail->order_id === (int) $order->id, 404);
-        abort_unless(Schema::hasTable('preparation_sessions'), 500, 'Ejecuta primero la migración de cronómetros.');
+        abort_unless(
+            Schema::hasTable('preparation_sessions')
+                && Schema::hasTable('preparation_session_pauses'),
+            500,
+            'Ejecuta primero el SQL de cronómetros.'
+        );
     }
 
     private function sessionEffectiveSeconds(int $sessionId, $startedAt, $finishedAt): int
     {
         $end = $finishedAt
-            ? \Illuminate\Support\Carbon::parse($finishedAt)->utc()
+            ? \Illuminate\Support\Carbon::parse($finishedAt, 'UTC')
             : now('UTC');
-        $start = \Illuminate\Support\Carbon::parse($startedAt)->utc();
-        $total = max(0, $end->getTimestamp() - $start->getTimestamp());
+        $start = \Illuminate\Support\Carbon::parse($startedAt, 'UTC');
+        $total = max(0, $start->diffInSeconds($end));
 
         $paused = DB::table('preparation_session_pauses')
             ->where('preparation_session_id', $sessionId)
             ->get()
             ->sum(function ($pause) use ($end) {
-                $from = \Illuminate\Support\Carbon::parse($pause->started_at)->utc();
+                $from = \Illuminate\Support\Carbon::parse($pause->started_at, 'UTC');
                 $to = $pause->ended_at
-                    ? \Illuminate\Support\Carbon::parse($pause->ended_at)->utc()
+                    ? \Illuminate\Support\Carbon::parse($pause->ended_at, 'UTC')
                     : $end;
-                return max(0, $to->getTimestamp() - $from->getTimestamp());
+                return max(0, $from->diffInSeconds($to));
             });
 
-        return max(0, $total - (int) $paused);
+        return max(0, (int) $total - (int) $paused);
     }
 
     private function sessionPausedSeconds(int $sessionId): int
@@ -421,11 +483,12 @@ class MobileOrderController extends Controller
             ->where('preparation_session_id', $sessionId)
             ->get()
             ->sum(function ($pause) {
-                $from = \Illuminate\Support\Carbon::parse($pause->started_at)->utc();
+                $from = \Illuminate\Support\Carbon::parse($pause->started_at, 'UTC');
                 $to = $pause->ended_at
-                    ? \Illuminate\Support\Carbon::parse($pause->ended_at)->utc()
+                    ? \Illuminate\Support\Carbon::parse($pause->ended_at, 'UTC')
                     : now('UTC');
-                return max(0, $to->getTimestamp() - $from->getTimestamp());
+                return max(0, $from->diffInSeconds($to));
             });
     }
+
 }
