@@ -51,6 +51,10 @@ use App\Http\Controllers\ProductionOrderSupplyGuideController;
 use App\Http\Controllers\PreparationMonitorController;
 use App\Http\Controllers\ProductPreparationTimesController;
 
+Route::get('/monitor/tiempos-producto/operario/{user}/pdf', [ProductPreparationTimesController::class, 'operatorReport'])
+    ->whereNumber('user')
+    ->name('monitor.product-times.operator-report');
+
  Route::post('/inteligencia-comercial/analisis-ia', [AICommercialAnalysisController::class, 'analyze'])
         ->name('commercial-intelligence.ai');
     Route::post('/inteligencia-comercial/analisis-ia/pdf', [AICommercialAnalysisController::class, 'downloadPdf'])
