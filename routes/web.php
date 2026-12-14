@@ -63,10 +63,6 @@ Route::put('/muestras/detalle/{detail}/salida', [MuestraController::class, 'actu
 Route::get('/muestras', [MuestraController::class, 'index'])->name('muestras.index');
 Route::post('/muestras', [MuestraController::class, 'store'])->name('muestras.store');
 
-Route::get('/monitor/tiempos-producto/operario/{user}/pdf', [ProductPreparationTimesController::class, 'operatorReport'])
-    ->whereNumber('user')
-    ->name('monitor.product-times.operator-report');
-
  Route::post('/inteligencia-comercial/analisis-ia', [AICommercialAnalysisController::class, 'analyze'])
         ->name('commercial-intelligence.ai');
     Route::post('/inteligencia-comercial/analisis-ia/pdf', [AICommercialAnalysisController::class, 'downloadPdf'])
@@ -746,6 +742,11 @@ Route::prefix('preparation')
         // Comparativo de tiempos por producto y edición del tiempo estándar
         Route::get('/monitor/tiempos-producto', [ProductPreparationTimesController::class, 'index'])
             ->name('monitor.product-times');
+
+        // Reporte PDF individual por operario
+        Route::get('/monitor/tiempos-producto/operario/{user}/pdf', [ProductPreparationTimesController::class, 'operatorReport'])
+            ->whereNumber('user')
+            ->name('monitor.product-times.operator-report');
         Route::put('/monitor/tiempos-producto/{product}/estandar', [ProductPreparationTimesController::class, 'updateStandard'])
             ->whereNumber('product')
             ->name('monitor.product-times.standard');
