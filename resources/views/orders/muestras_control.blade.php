@@ -184,7 +184,9 @@
                     <tr>
                         <td><div class="ms-product">{{ $detail->product->nombre ?? 'Producto no disponible' }}</div><div class="ms-sku">{{ $detail->product->sku ?? '' }}</div></td>
                         <td>
-                            @php($armadoresLinea = $msArmo($detail))
+                            @php
+                                $armadoresLinea = $msArmo($detail);
+                            @endphp
                             @if(count($armadoresLinea))
                                 <div class="ms-armado-list">
                                     @foreach($armadoresLinea as $armado)
