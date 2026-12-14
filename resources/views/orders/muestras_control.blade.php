@@ -294,7 +294,8 @@ textarea.finput{resize:vertical;min-height:84px;line-height:1.5;}
 .lc-toast.ok{background:#15803d;}
 
 /* Pantalla de carga */
-.erp-view-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(243,247,253,.94);backdrop-filter:blur(4px);opacity:1;visibility:visible;transition:opacity .35s,visibility .35s}
+.erp-view-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(243,247,253,.94);backdrop-filter:blur(4px);opacity:1;visibility:visible;transition:opacity .35s,visibility .35s;animation:erpLoaderOut .35s ease 5s forwards}
+@keyframes erpLoaderOut{to{opacity:0;visibility:hidden;pointer-events:none}}
 .erp-view-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
 .erp-view-loader-logo{position:relative;width:84px;height:84px;display:flex;align-items:center;justify-content:center}
 .erp-view-loader-logo img,.erp-view-loader-logo svg{width:64px;height:64px;border-radius:16px;animation:erpLogoPulse 1.4s ease-in-out infinite;box-shadow:0 8px 24px rgba(29,78,216,.3)}
@@ -321,6 +322,18 @@ textarea.finput{resize:vertical;min-height:84px;line-height:1.5;}
     </div>
     <div class="erp-view-loader-text">Cargando muestra...</div><div class="erp-view-loader-bar"><i></i></div>
 </div>
+<script>
+(function(){
+  var l=document.getElementById('erpViewLoader'); if(!l) return;
+  var h=function(){ l.classList.add('is-hidden'); };
+  if(document.readyState==='complete'){ setTimeout(h,250); }
+  else{
+    document.addEventListener('DOMContentLoaded',function(){ setTimeout(h,300); });
+    window.addEventListener('load',function(){ setTimeout(h,150); });
+  }
+  setTimeout(h,2500);
+})();
+</script>
 
 {{-- ── Datos base ── --}}
 @php
@@ -1086,9 +1099,6 @@ textarea.finput{resize:vertical;min-height:84px;line-height:1.5;}
 
 </div>{{-- /.lc --}}
 
-{{-- ZXing CDN --}}
-<script src="https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js"></script>
-
 {{-- ══════════ ARMADO EN VIVO: quién armó y avance, actualizado solo ══════════ --}}
 <script>
 (function(){
@@ -1378,7 +1388,8 @@ function lcPicking() {
 /* ── Scanner (teclado / lector físico) ──
    Si el producto ya está en la muestra: salta a su fila y abre la edición.
    Si no está: abre «Agregar producto» con el producto elegido. */
-document.getElementById('scanner').addEventListener('keypress', function (e) {
+var mcScanner = document.getElementById('scanner');
+if (mcScanner) mcScanner.addEventListener('keypress', function (e) {
     if (e.key !== 'Enter') return;
     e.preventDefault();
     var input = this;
@@ -1419,9 +1430,21 @@ document.getElementById('scanner').addEventListener('keypress', function (e) {
 var codeReader = null;
 var streamActual = null;
 
+function mcCargarZXing(ok, fallo) {
+    if (typeof ZXing !== 'undefined') { ok(); return; }
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js';
+    s.onload = ok;
+    s.onerror = fallo;
+    document.head.appendChild(s);
+}
 function abrirCamara() {
     document.getElementById('modalCamara').style.display = 'flex';
-    iniciarEscaneo();
+    var resultado = document.getElementById('scanResultado');
+    resultado.textContent = 'Cargando escáner...';
+    mcCargarZXing(iniciarEscaneo, function () {
+        resultado.innerHTML = '<span style="color:#ef4444;">No se pudo cargar el escáner. Revisa tu conexión.</span>';
+    });
 }
 function cerrarCamara() {
     document.getElementById('modalCamara').style.display = 'none';
@@ -1481,22 +1504,4 @@ function empezarConDispositivo(deviceId) {
             if (navigator.vibrate) navigator.vibrate(120);
             cerrarCamara();
             var inputScanner = document.getElementById('scanner');
-            inputScanner.value = codigo;
-            inputScanner.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
-        }
-        if (err && !(err instanceof ZXing.NotFoundException)) { console.warn(err); }
-    });
-}
-document.getElementById('modalCamara').addEventListener('click', function (e) { if (e.target === this) cerrarCamara(); });
-
-/* ── Pantalla de carga, ícono de pestaña y buscador de productos ── */
-(function () {
-    var normalize = function (v) { return (v || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
-    var loader = document.getElementById('erpViewLoader');
-    var hideLoader = function () { if (loader) loader.classList.add('is-hidden'); };
-    var showLoader = function () { if (loader) loader.classList.remove('is-hidden'); };
-
-    (function () {
-        var href = @json($erpFavicon);
-        var link = document.querySelector('link[rel~="icon"]');
-        if (!link) { link = document.createElement
+            in
