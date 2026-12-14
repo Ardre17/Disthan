@@ -70,9 +70,9 @@
                             <thead><tr><th style="width:44%">Producto</th><th>Tipo de mercadería</th><th style="width:120px">Cajas</th><th></th></tr></thead>
                             <tbody id="rows">
                                 <tr>
-                                    <td><select name="detalles[0][product_id]" required><option value="">Seleccionar producto</option>@foreach($products as $p)<option value="{{ $p->id }}" @selected(old('detalles.0.product_id') == $p->id)>{{ $p->sku }} · {{ $p->nombre }}</option>@endforeach</select></td>
-                                    <td><select name="detalles[0][tipo_mercaderia]" required>@foreach($tiposMercaderia as $t)<option value="{{ $t }}" @selected(old('detalles.0.tipo_mercaderia') == $t)>{{ str_replace('_',' ',$t) }}</option>@endforeach</select></td>
-                                    <td><input type="number" name="detalles[0][cantidad]" min=".01" step=".01" value="{{ old('detalles.0.cantidad') }}" placeholder="0.00" required></td>
+                                    <td><select class="dg-product-select" name="detalles[0][product_id]" data-selected="{{ old('detalles.0.product_id') }}" required><option value="">Seleccionar producto</option></select></td>
+                                    <td><select class="dg-type-select" name="detalles[0][tipo_mercaderia]" required>@foreach($tiposMercaderia as $t)<option value="{{ $t }}" @selected(old('detalles.0.tipo_mercaderia') == $t)>{{ str_replace('_',' ',$t) }}</option>@endforeach</select></td>
+                                    <td><input class="dg-qty" type="number" name="detalles[0][cantidad]" min=".01" step=".01" value="{{ old('detalles.0.cantidad') }}" placeholder="0.00" required><small class="dg-stock-hint dg-hint"></small></td>
                                     <td><button type="button" class="dg-btn dg-remove" onclick="delRow(this)">Quitar</button></td>
                                 </tr>
                             </tbody>
@@ -96,7 +96,7 @@
                 </section>
                 <section class="dg-card">
                     <h2>Control de inventario</h2>
-                    <p class="dg-hint">Cada producto mantiene un saldo independiente por clasificación. Una salida de Exportación no descuenta el stock Normal ni el de Materia prima.</p>
+                    <p class="dg-hint">Cada producto mantiene un saldo independiente por clasificación. Una salida solo permite seleccionar productos con stock disponible en el tipo de mercadería elegido. Una salida de Exportación no descuenta el stock Normal ni el de Materia prima.</p>
                 </section>
             </aside>
         </div>
@@ -105,21 +105,69 @@
 
 <script>
 let n=1;
-const products=@json($products->map(fn($p)=>['id'=>$p->id,'label'=>$p->sku.' · '.$p->nombre])->values());
+const isSalida=@json($tipo==='SALIDA');
+const products=@json($products->map(fn($p)=>[
+    'id'=>$p->id,
+    'label'=>trim(($p->sku ? $p->sku.' · ' : '').$p->nombre),
+    'stock_by_type'=>$stockByProductType[$p->id] ?? []
+])->values());
 const types=@json($tiposMercaderia);
+
+function esc(value){
+    return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+function refreshRow(row, preserve=true){
+    const typeSelect=row.querySelector('.dg-type-select');
+    const productSelect=row.querySelector('.dg-product-select');
+    const qty=row.querySelector('.dg-qty');
+    const hint=row.querySelector('.dg-stock-hint');
+    const type=typeSelect.value;
+    const selected=preserve ? (productSelect.dataset.selected || productSelect.value) : productSelect.value;
+    const available=products.filter(p=>!isSalida || Number(p.stock_by_type[type] || 0)>0);
+    productSelect.innerHTML='<option value="">Seleccionar producto</option>'+available.map(p=>{
+        const stock=Number(p.stock_by_type[type] || 0);
+        const suffix=isSalida ? ` · ${stock} cajas disponibles` : '';
+        return `<option value="${p.id}" ${String(p.id)===String(selected)?'selected':''}>${esc(p.label+suffix)}</option>`;
+    }).join('');
+    productSelect.dataset.selected='';
+    const product=products.find(p=>String(p.id)===String(productSelect.value));
+    if(isSalida && product){
+        const stock=Number(product.stock_by_type[type] || 0);
+        qty.max=String(stock);
+        hint.textContent=`Disponible: ${stock} cajas`;
+    }else{
+        qty.removeAttribute('max');
+        hint.textContent=isSalida ? 'Selecciona un producto con stock en esta clasificación.' : '';
+    }
+}
+function bindRow(row){
+    row.querySelector('.dg-type-select').addEventListener('change',()=>refreshRow(row,false));
+    row.querySelector('.dg-product-select').addEventListener('change',()=>{
+        const p=products.find(x=>String(x.id)===String(row.querySelector('.dg-product-select').value));
+        const type=row.querySelector('.dg-type-select').value;
+        const qty=row.querySelector('.dg-qty');
+        const hint=row.querySelector('.dg-stock-hint');
+        if(isSalida && p){
+            const stock=Number(p.stock_by_type[type] || 0);
+            qty.max=String(stock);
+            hint.textContent=`Disponible: ${stock} cajas`;
+        }else{
+            qty.removeAttribute('max'); hint.textContent='';
+        }
+    });
+    refreshRow(row,true);
+}
+document.querySelectorAll('#rows tr').forEach(bindRow);
 function addRow(){
     const tr=document.createElement('tr');
-    const ps=products.map(p=>`<option value="${p.id}">${esc(p.label)}</option>`).join('');
-    const ts=types.map(t=>`<option value="${t}">${t.replaceAll('_',' ')}</option>`).join('');
-    tr.innerHTML=`<td><select name="detalles[${n}][product_id]" required><option value="">Seleccionar producto</option>${ps}</select></td><td><select name="detalles[${n}][tipo_mercaderia]" required>${ts}</select></td><td><input type="number" name="detalles[${n}][cantidad]" min=".01" step=".01" placeholder="0.00" required></td><td><button type="button" class="dg-btn dg-remove" onclick="delRow(this)">Quitar</button></td>`;
+    const ts=types.map(t=>`<option value="${esc(t)}">${esc(t.replaceAll('_',' '))}</option>`).join('');
+    tr.innerHTML=`<td><select class="dg-product-select" name="detalles[${n}][product_id]" required><option value="">Seleccionar producto</option></select></td><td><select class="dg-type-select" name="detalles[${n}][tipo_mercaderia]" required>${ts}</select></td><td><input class="dg-qty" type="number" name="detalles[${n}][cantidad]" min=".01" step=".01" placeholder="0.00" required><small class="dg-stock-hint dg-hint"></small></td><td><button type="button" class="dg-btn dg-remove" onclick="delRow(this)">Quitar</button></td>`;
     document.getElementById('rows').appendChild(tr);
+    bindRow(tr);
     n++;
 }
 function delRow(button){
     if(document.querySelectorAll('#rows tr').length>1) button.closest('tr').remove();
-}
-function esc(value){
-    return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
 </script>
 @endsection
