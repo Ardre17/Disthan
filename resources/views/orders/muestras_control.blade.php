@@ -12,7 +12,15 @@
 .ms-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}.ms-kpi{background:#fff;border:1px solid #e1e5ea;border-radius:7px;padding:12px}.ms-kpi small{display:block;color:#718096;font-size:10px;text-transform:uppercase;font-weight:700}.ms-kpi strong{display:block;color:#243b53;font-size:19px;margin-top:4px}
 .ms-band{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:1px solid #e1e5ea;border-radius:7px;padding:12px 14px;margin-bottom:14px}.ms-person small{display:block;color:#718096;font-size:10px;text-transform:uppercase;font-weight:700}.ms-person b{display:block;color:#334e68;font-size:13px}.ms-person .names{font-size:11px;color:#718096;margin-top:3px}.ms-progress{min-width:200px;flex:1;max-width:420px}.ms-progress-top{display:flex;justify-content:space-between;font-size:11px;color:#526780;margin-bottom:5px}.ms-bar{height:7px;background:#e9edf2;border-radius:8px;overflow:hidden}.ms-bar i{display:block;height:100%;background:#299764}
 .ms-card{background:#fff;border:1px solid #e1e5ea;border-radius:7px;margin-bottom:14px;overflow:hidden}.ms-card-head{padding:11px 14px;border-bottom:1px solid #e8edf2;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fafbfc}.ms-card-head h5{font-size:12px;font-weight:700;margin:0;color:#334e68}.ms-card-body{padding:14px}
-.ms-label{display:block;font-size:10px;font-weight:700;text-transform:uppercase;color:#526780;margin-bottom:5px}.ms-control{border:1px solid #d5dce4;border-radius:5px;padding:8px 10px;min-height:35px;width:100%;font-size:12px;color:#263445;background:#fff}.ms-table{width:100%;border-collapse:collapse;font-size:12px}.ms-table thead th{background:#f6f8fa;color:#526780;font-size:10px;text-transform:uppercase;font-weight:700;padding:9px 10px;border-bottom:1px solid #e1e5ea;white-space:nowrap;text-align:left}.ms-table tbody td{padding:9px 10px;border-bottom:1px solid #edf0f3;vertical-align:middle;color:#263445}.ms-product{font-weight:700;color:#334e68}.ms-sku{font-size:10px;color:#8795a5;margin-top:3px}.ms-stock{font-weight:700;color:#238456}.ms-qty{max-width:115px;border:1px solid #d5dce4;border-radius:5px;padding:7px;text-align:right;width:100%;font-size:12px}.ms-status{display:inline-block;border-radius:4px;padding:4px 7px;font-size:10px;font-weight:700;background:#f0f2f5;color:#64748b;white-space:nowrap}.ms-status.ok{background:#e6f5ec;color:#237a4b}.ms-status.partial{background:#fff4db;color:#9a6700}.ms-label-btn{width:32px;height:32px;border:1px solid #d5dce4;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:#245477;background:#fff;text-decoration:none;font-size:16px}.ms-note{background:#f8fafc;border:1px solid #e1e5ea;border-radius:5px;padding:10px;font-size:12px;white-space:pre-wrap}
+.ms-label{display:block;font-size:10px;font-weight:700;text-transform:uppercase;color:#526780;margin-bottom:5px}.ms-control{border:1px solid #d5dce4;border-radius:5px;padding:8px 10px;min-height:35px;width:100%;font-size:12px;color:#263445;background:#fff}.ms-table{width:100%;border-collapse:collapse;font-size:12px}.ms-table thead th{background:#f6f8fa;color:#526780;font-size:10px;text-transform:uppercase;font-weight:700;padding:9px 10px;border-bottom:1px solid #e1e5ea;white-space:nowrap;text-align:left}.ms-table tbody td{padding:9px 10px;border-bottom:1px solid #edf0f3;vertical-align:middle;color:#263445}.ms-product{font-weight:700;color:#334e68}.ms-sku{font-size:10px;color:#8795a5;margin-top:3px}.ms-stock{display:inline-flex;align-items:center;justify-content:flex-end;min-width:74px;padding:6px 9px;border-radius:6px;font-weight:800;font-variant-numeric:tabular-nums;border:1px solid transparent}
+.ms-stock.good{background:#e7f6ed;color:#187443;border-color:#c8ead5}
+.ms-stock.near{background:#fff5d9;color:#946200;border-color:#f4df9c}
+.ms-stock.low{background:#fde9e8;color:#b42318;border-color:#f5c5c2}
+.ms-table tbody tr:hover{background:#fafcff}
+.ms-table tbody tr:last-child td{border-bottom:0}
+.ms-armado-list{display:grid;gap:5px;min-width:145px}
+.ms-armado-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:6px;background:#eef7f1;color:#246b45;border:1px solid #d7ecdf;font-size:10px;font-weight:700}
+.ms-empty{font-size:11px;color:#8a96a3;background:#f5f7f9;border-radius:5px;padding:5px 8px;display:inline-block}.ms-qty{max-width:115px;border:1px solid #d5dce4;border-radius:5px;padding:7px;text-align:right;width:100%;font-size:12px}.ms-status{display:inline-block;border-radius:4px;padding:4px 7px;font-size:10px;font-weight:700;background:#f0f2f5;color:#64748b;white-space:nowrap}.ms-status.ok{background:#e6f5ec;color:#237a4b}.ms-status.partial{background:#fff4db;color:#9a6700}.ms-label-btn{width:32px;height:32px;border:1px solid #d5dce4;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;color:#245477;background:#fff;text-decoration:none;font-size:16px}.ms-note{background:#f8fafc;border:1px solid #e1e5ea;border-radius:5px;padding:10px;font-size:12px;white-space:pre-wrap}
 @media(max-width:850px){.ms-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.ms-table{min-width:850px}}
 @media(max-width:600px){.ms-wrap{padding:10px}.ms-kpis{gap:7px}.ms-kpi{padding:9px}.ms-kpi strong{font-size:16px}.ms-card-body{padding:10px}}
 </style>
@@ -161,7 +169,12 @@
     <section class="ms-card mb-4">
         <div class="ms-card-head">
             <div><h5>Detalle de productos</h5><div class="text-muted mt-1" style="font-size:12px">Cantidades solicitadas, stock disponible y salida real.</div></div>
-            <span class="ms-status">{{ $order->details->count() }} productos</span>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="ms-status">{{ $order->details->count() }} productos</span>
+                <span class="ms-stock good" style="min-width:auto;padding:4px 7px;font-size:10px">Suficiente</span>
+                <span class="ms-stock near" style="min-width:auto;padding:4px 7px;font-size:10px">Cerca</span>
+                <span class="ms-stock low" style="min-width:auto;padding:4px 7px;font-size:10px">Bajo</span>
+            </div>
         </div>
         <div class="table-responsive">
             <table class="ms-table">
@@ -173,17 +186,24 @@
                         <td>
                             @php($armadoresLinea = $msArmo($detail))
                             @if(count($armadoresLinea))
-                                <div style="display:grid;gap:5px;min-width:145px">
+                                <div class="ms-armado-list">
                                     @foreach($armadoresLinea as $armado)
-                                        <span class="ms-status ok" title="{{ $armado['created_at'] ? \Carbon\Carbon::parse($armado['created_at'])->format('d/m/Y H:i') : '' }}">♙ {{ $armado['name'] }} · {{ number_format($armado['quantity'],2) }} un.</span>
+                                        <span class="ms-armado-chip" title="{{ $armado['created_at'] ? \Carbon\Carbon::parse($armado['created_at'])->format('d/m/Y H:i') : '' }}">♙ {{ $armado['name'] }} · {{ number_format($armado['quantity'],2) }} un.</span>
                                     @endforeach
                                 </div>
                             @else
-                                <span class="text-muted" style="font-size:11px">Sin registrar</span>
+                                <span class="ms-empty">Sin registrar</span>
                             @endif
                         </td>
                         <td class="text-end fw-bold">{{ number_format((float)$detail->cantidad_solicitada,2) }}</td>
-                        <td class="text-end ms-stock">{{ number_format((float)($detail->product->stock ?? 0),2) }}</td>
+                        @php
+                            $stockActual = (float) ($detail->product->stock ?? 0);
+                            $solicitadoLinea = (float) ($detail->cantidad_solicitada ?? 0);
+                            $stockClass = $stockActual >= $solicitadoLinea
+                                ? 'good'
+                                : ($solicitadoLinea > 0 && $stockActual >= ($solicitadoLinea * 0.80) ? 'near' : 'low');
+                        @endphp
+                        <td class="text-end"><span class="ms-stock {{ $stockClass }}" title="Stock disponible frente a la cantidad solicitada">{{ number_format($stockActual,2) }}</span></td>
                         <td>
                             @if($isAdmin)
                                 <form method="POST" action="{{ route('muestras.salida', $detail) }}" class="d-flex align-items-center gap-2">
