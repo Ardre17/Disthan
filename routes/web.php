@@ -535,6 +535,10 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 Route::middleware('auth')->group(function () {
     require_once __DIR__.'/dalsa-guides.php';
 
+    // Plano físico del almacén DALSA (vista independiente; aún sin persistencia).
+    Route::view('/dalsa/warehouse-map', 'dalsa.warehouse-map')
+        ->name('dalsa.warehouse-map');
+
     // Inteligencia Comercial (dashboard y matriz de prioridad, solo lectura).
     Route::get('/inteligencia-comercial', [CommercialIntelligenceController::class, 'index'])
         ->name('commercial-intelligence.index');
