@@ -51,6 +51,19 @@ use App\Http\Controllers\ProductionOrderSupplyGuideController;
 use App\Http\Controllers\PreparationMonitorController;
 use App\Http\Controllers\ProductPreparationTimesController;
 use App\Http\Controllers\MuestraController;
+// Agregar dentro del grupo middleware('auth') existente, sin duplicar el grupo.
+use App\Http\Controllers\DalsaWarehouseMapController;
+
+Route::prefix('dalsa/warehouse-map')->name('dalsa.warehouse-map.')->controller(DalsaWarehouseMapController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/data', 'data')->name('data');
+    Route::post('/pallets', 'store')->name('pallets.store');
+    Route::put('/pallets/{pallet}', 'update')->whereNumber('pallet')->name('pallets.update');
+    Route::delete('/pallets/{pallet}', 'destroy')->whereNumber('pallet')->name('pallets.destroy');
+    Route::post('/pallets/{pallet}/assignments', 'assign')->whereNumber('pallet')->name('assignments.store');
+    Route::delete('/pallets/{pallet}/assignments/{detail}', 'unassign')->whereNumber('pallet')->whereNumber('detail')->name('assignments.destroy');
+});
+
 
 // Dentro del grupo middleware('auth'):
 Route::get('/muestras/crear', [MuestraController::class, 'create'])->name('muestras.create');
