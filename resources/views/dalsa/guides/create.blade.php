@@ -124,16 +124,7 @@
 <script>
 let rowNumber = 1;
 const guideType = @json($tipo);
-const stockOptions = @json($stocks->map(function($s) {
-    return [
-        'id' => $s->id,
-        'label' => trim(($s->product->sku ? $s->product->sku.' · ' : '').$s->product->nombre)
-            .' — '.str_replace('_',' ',$s->tipo_mercaderia).' — Lote '.$s->lote
-            .' — '.number_format((float)$s->cantidad_actual,2).' cajas',
-        'available' => (float)$s->cantidad_actual,
-        'expiry' => optional($s->fecha_vencimiento)->format('Y-m-d'),
-    ];
-})->values());
+const stockOptions = @json($stockOptions);
 
 function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -155,7 +146,7 @@ function bindStockRow(row) {
 function addRow() {
     const tr = document.createElement('tr');
     if (guideType === 'ENTRADA') {
-        const products = @json($products->map(fn($p)=>['id'=>$p->id,'label'=>trim(($p->sku ? $p->sku.' · ' : '').$p->nombre)])->values());
+        const products = @json($productOptions);
         const types = @json($tiposMercaderia);
         tr.innerHTML = `
             <td><select name="detalles[${rowNumber}][product_id]" required><option value="">Seleccionar producto</option>${products.map(p=>`<option value="${p.id}">${escapeHtml(p.label)}</option>`).join('')}</select></td>
