@@ -64,8 +64,10 @@ class DalsaController extends Controller
             'nombre'        => 'required|string|max:255',
             'proveedor'     => 'required|string|max:255',
             'origen'        => 'required|string|max:100',
-            'fecha_llegada' => 'required|date',
-            'cantidad'      => 'required|numeric|min:0.01',
+            'fecha_llegada'     => 'required|date',
+            'lote'              => 'required|string|max:100',
+            'fecha_vencimiento' => 'required|date',
+            'cantidad'          => 'required|numeric|min:0.01',
             'observaciones' => 'nullable|string|max:500',
         ]);
 
@@ -73,8 +75,10 @@ class DalsaController extends Controller
             'nombre'         => $request->nombre,
             'proveedor'      => $request->proveedor,
             'origen'         => $request->origen,
-            'fecha_llegada'  => $request->fecha_llegada,
-            'cantidad_actual'=> floatval($request->cantidad),
+            'fecha_llegada'     => $request->fecha_llegada,
+            'lote'              => $request->lote,
+            'fecha_vencimiento' => $request->fecha_vencimiento,
+            'cantidad_actual'   => floatval($request->cantidad),
             'observaciones'  => $request->observaciones,
             'activo'         => true,
         ]);
