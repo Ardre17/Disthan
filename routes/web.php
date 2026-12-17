@@ -54,16 +54,6 @@ use App\Http\Controllers\MuestraController;
 // Agregar dentro del grupo middleware('auth') existente, sin duplicar el grupo.
 use App\Http\Controllers\DalsaWarehouseMapController;
 
-Route::prefix('dalsa/warehouse-map')->name('dalsa.warehouse-map.')->controller(DalsaWarehouseMapController::class)->group(function () {
-    Route::get('/', 'index')->name('index');
-    Route::get('/data', 'data')->name('data');
-    Route::post('/pallets', 'store')->name('pallets.store');
-    Route::put('/pallets/{pallet}', 'update')->whereNumber('pallet')->name('pallets.update');
-    Route::delete('/pallets/{pallet}', 'destroy')->whereNumber('pallet')->name('pallets.destroy');
-    Route::post('/pallets/{pallet}/assignments', 'assign')->whereNumber('pallet')->name('assignments.store');
-    Route::delete('/pallets/{pallet}/assignments/{detail}', 'unassign')->whereNumber('pallet')->whereNumber('detail')->name('assignments.destroy');
-});
-
 
 // Dentro del grupo middleware('auth'):
 Route::get('/muestras/crear', [MuestraController::class, 'create'])->name('muestras.create');
@@ -548,9 +538,24 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
 Route::middleware('auth')->group(function () {
     require_once __DIR__.'/dalsa-guides.php';
 
-    // Plano físico del almacén DALSA (vista independiente; aún sin persistencia).
-    Route::view('/dalsa/warehouse-map', 'dalsa.warehouse-map')
+    // Plano físico DALSA: persistente y conectado al stock por lote.
+    // La ruta principal conserva el nombre usado por el menú existente.
+    Route::get('/dalsa/warehouse-map', [DalsaWarehouseMapController::class, 'index'])
         ->name('dalsa.warehouse-map');
+
+    // Endpoints del plano DALSA (todos protegidos por middleware auth).
+    Route::prefix('dalsa/warehouse-map')
+        ->name('dalsa.warehouse-map.')
+        ->controller(DalsaWarehouseMapController::class)
+        ->group(function () {
+            Route::get('/data', 'data')->name('data');
+            Route::post('/pallets', 'store')->name('pallets.store');
+            Route::put('/pallets/{pallet}', 'update')->whereNumber('pallet')->name('pallets.update');
+            Route::delete('/pallets/{pallet}', 'destroy')->whereNumber('pallet')->name('pallets.destroy');
+            Route::post('/pallets/{pallet}/assignments', 'assign')->whereNumber('pallet')->name('assignments.store');
+            Route::delete('/pallets/{pallet}/assignments/{detail}', 'unassign')
+                ->whereNumber('pallet')->whereNumber('detail')->name('assignments.destroy');
+        });
 
     // Inteligencia Comercial (dashboard y matriz de prioridad, solo lectura).
     Route::get('/inteligencia-comercial', [CommercialIntelligenceController::class, 'index'])
