@@ -7,12 +7,13 @@ class DalsaItem extends Model
 {
     protected $fillable = [
         'nombre','proveedor','origen',
-        'cantidad_actual','fecha_llegada',
-        'observaciones','activo'
+        'cantidad_actual','fecha_llegada','lote',
+        'fecha_vencimiento','observaciones','activo'
     ];
 
     protected $casts = [
         'fecha_llegada' => 'date',
+        'fecha_vencimiento' => 'date',
     ];
 
     public function movements()
