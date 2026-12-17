@@ -253,10 +253,17 @@ class DalsaGuideController extends Controller
                 }
 
                 // Un mismo código de lote no puede tener dos vencimientos distintos.
+                $stockExpiry = $stock->fecha_vencimiento
+                    ? \Illuminate\Support\Carbon::parse($stock->fecha_vencimiento)->format('Y-m-d')
+                    : null;
+                $lineExpiry = $line->fecha_vencimiento
+                    ? \Illuminate\Support\Carbon::parse($line->fecha_vencimiento)->format('Y-m-d')
+                    : null;
+
                 if ($g->tipo === 'ENTRADA'
-                    && $stock->fecha_vencimiento
-                    && $line->fecha_vencimiento
-                    && $stock->fecha_vencimiento->format('Y-m-d') !== $line->fecha_vencimiento) {
+                    && $stockExpiry !== null
+                    && $lineExpiry !== null
+                    && $stockExpiry !== $lineExpiry) {
                     throw ValidationException::withMessages([
                         'lote' => 'El lote '.$line->lote.' ya existe con otra fecha de vencimiento.',
                     ]);
