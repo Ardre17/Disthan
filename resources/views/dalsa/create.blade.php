@@ -130,6 +130,25 @@
                            value="{{ old('fecha_llegada', date('Y-m-d')) }}" required>
                 </div>
             </div>
+            <div class="field-grid g-2" style="margin-top:10px;">
+                <div class="field">
+                    <label class="flabel">
+                        Número de lote <span class="required-star">*</span>
+                    </label>
+                    <input type="text" name="lote" class="finput"
+                           value="{{ old('lote') }}"
+                           placeholder="Ej: LOT-2026-001" maxlength="100" required>
+                    <span class="field-hint">Identificador del lote indicado en la mercadería o guía.</span>
+                </div>
+                <div class="field">
+                    <label class="flabel">
+                        Fecha de vencimiento <span class="required-star">*</span>
+                    </label>
+                    <input type="date" name="fecha_vencimiento" class="finput"
+                           value="{{ old('fecha_vencimiento') }}" required>
+                    <span class="field-hint">Fecha de vencimiento indicada por el fabricante.</span>
+                </div>
+            </div>
         </div>
     </div>
 
