@@ -1,325 +1,113 @@
 @extends('layouts.app')
 @section('content')
-
 <style>
-:root{
-    --erp-bg:#eef1f5;--erp-surface:#fff;--erp-border:#dde2ea;
-    --erp-ink:#1c2733;--erp-ink-muted:#5b6b7d;
-    --erp-accent:#0b5ed7;--erp-accent-dark:#0a4eb3;
-    --erp-danger:#c0312b;--erp-danger-bg:#fbe9e8;
-    --erp-warn:#b9690e;--erp-warn-bg:#fdf1e2;
-    --erp-ok:#1c7c4d;--erp-ok-bg:#e8f5ee;
-    --font-ui:'Segoe UI',sans-serif;--font-mono:'Consolas',monospace;
-}
-*{box-sizing:border-box;}
-.page{background:var(--erp-bg);font-family:var(--font-ui);color:var(--erp-ink);padding:0;min-height:100vh;font-size:13px;}
-.erp-bar{background:#1e3a5f;height:38px;display:flex;align-items:center;justify-content:space-between;padding:0 1.25rem;margin:-20px -20px 0;}
-.erp-bar-left{display:flex;align-items:center;gap:10px;}
-.erp-logo{color:#fff;font-size:13px;font-weight:700;}
-.erp-sep{width:1px;height:18px;background:#334155;}
-.erp-module{color:#7eb8f7;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;}
-.body{padding:1.1rem;}
-.page-hdr{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem;flex-wrap:wrap;gap:8px;}
-.page-title{font-size:17px;font-weight:700;color:#0f172a;display:flex;align-items:center;gap:8px;}
-.page-title:before{content:"";width:4px;height:20px;background:var(--erp-accent);border-radius:2px;display:inline-block;}
-.page-sub{font-size:11px;color:#64748b;margin-top:2px;}
-.btn-new{background:var(--erp-accent);color:#fff;padding:8px 16px;border-radius:3px;font-size:12px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:5px;transition:background .15s;}
-.btn-new:hover{background:var(--erp-accent-dark);color:#fff;}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:1rem;}
-@media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr);}}
-.kpi{background:var(--erp-surface);border:1px solid var(--erp-border);border-radius:4px;padding:.75rem 1rem;border-left:4px solid;position:relative;overflow:hidden;}
-.kpi-icon{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:24px;opacity:.1;}
-.kpi-label{font-size:10px;color:var(--erp-ink-muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600;margin-bottom:3px;}
-.kpi-val{font-size:20px;font-weight:800;color:var(--erp-ink);line-height:1;}
-.kpi-sub{font-size:10px;color:#94a3b8;margin-top:1px;}
-.info-strip{background:#eff6ff;border:1px solid #bfdbfe;border-left:4px solid var(--erp-accent);border-radius:4px;padding:.75rem 1rem;margin-bottom:1rem;font-size:12px;color:#1e40af;display:flex;align-items:center;gap:8px;}
-.filter-bar{background:var(--erp-surface);border:1px solid var(--erp-border);border-radius:4px;padding:.75rem 1rem;margin-bottom:1rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
-.finput,.fselect{padding:7px 9px;border:1px solid var(--erp-border);border-radius:3px;font-size:12px;color:var(--erp-ink);background:#fbfcfe;outline:none;font-family:var(--font-ui);transition:border-color .15s;}
-.finput{flex:1;min-width:160px;}
-.finput:focus,.fselect:focus{border-color:var(--erp-accent);box-shadow:0 0 0 2px rgba(11,94,215,.1);}
-.btn-search{padding:7px 16px;background:var(--erp-ink);color:#fff;border:none;border-radius:3px;font-size:12px;font-weight:600;cursor:pointer;}
-.catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-bottom:1.25rem;}
-.item-card{background:var(--erp-surface);border:1px solid var(--erp-border);border-radius:4px;overflow:hidden;display:flex;flex-direction:column;transition:box-shadow .15s,transform .15s;border-top:3px solid;}
-.item-card:hover{box-shadow:0 4px 14px rgba(20,30,45,.09);transform:translateY(-1px);}
-.item-hdr{padding:.7rem .9rem .5rem;border-bottom:1px solid var(--erp-border);display:flex;justify-content:space-between;align-items:flex-start;gap:6px;}
-.item-nombre{font-size:13px;font-weight:700;color:var(--erp-ink);line-height:1.3;}
-.item-proveedor{font-size:10px;color:#94a3b8;margin-top:1px;}
-.status-badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:3px;white-space:nowrap;flex-shrink:0;}
-.sb-ok  {background:var(--erp-ok-bg);color:var(--erp-ok);border:1px solid #b7dfca;}
-.sb-warn{background:var(--erp-warn-bg);color:var(--erp-warn);border:1px solid #f9d5a3;}
-.item-body{padding:.75rem .9rem;flex:1;}
-.item-stock{font-size:28px;font-weight:900;font-family:var(--font-mono);line-height:1;}
-.item-stock-sub{font-size:10px;color:var(--erp-ink-muted);margin-top:1px;margin-bottom:8px;}
-.mini-bar{width:100%;height:4px;background:#f1f5f9;border-radius:99px;overflow:hidden;margin-bottom:8px;}
-.mini-fill{height:100%;border-radius:99px;}
-.meta-tags{display:flex;gap:4px;flex-wrap:wrap;}
-.meta-tag{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:600;padding:2px 7px;border-radius:3px;}
-.tag-origen{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;}
-.tag-fecha{background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;}
-.item-footer{padding:.6rem .9rem;background:#f9fafb;border-top:1px solid var(--erp-border);display:flex;gap:5px;}
-.btn-sm{flex:1;text-align:center;padding:6px;border-radius:3px;font-size:11px;font-weight:600;text-decoration:none;cursor:pointer;border:none;transition:background .15s;}
-.btn-kardex{background:#fff;color:var(--erp-ok);border:1px solid var(--erp-ok);}
-.btn-kardex:hover{background:var(--erp-ok-bg);}
-.ht-card{background:var(--erp-surface);border:1px solid var(--erp-border);border-radius:4px;overflow:hidden;}
-.ht-hdr{padding:.85rem 1.1rem;border-bottom:1px solid var(--erp-border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;}
-.ht table{width:100%;border-collapse:collapse;font-size:12px;}
-.ht th{background:#f8fafc;color:#64748b;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:7px 10px;border-bottom:2px solid var(--erp-border);text-align:left;white-space:nowrap;}
-.ht td{padding:7px 10px;border-bottom:1px solid #f8fafc;vertical-align:middle;color:#374151;}
-.ht tbody tr:hover td{background:#f8fafc;}
-.tipo-e{background:var(--erp-ok-bg);color:var(--erp-ok);font-size:10px;padding:2px 7px;border-radius:3px;font-weight:700;}
-.tipo-s{background:var(--erp-danger-bg);color:var(--erp-danger);font-size:10px;padding:2px 7px;border-radius:3px;font-weight:700;}
-.alert-ok{background:var(--erp-ok-bg);color:var(--erp-ok);border:1px solid #b7dfca;border-radius:4px;padding:8px 14px;font-size:12px;margin-bottom:.75rem;display:flex;align-items:center;gap:7px;}
-.empty-state{grid-column:1/-1;background:var(--erp-surface);border:1px dashed var(--erp-border);border-radius:4px;padding:3rem;text-align:center;color:var(--erp-ink-muted);}
+.dalsa-page{--dalsa-green:#17633e;--dalsa-blue:#245b91;--dalsa-ink:#172435;--dalsa-muted:#68778b;--dalsa-line:#e1e7ef;background:#f3f6fa;min-height:100vh;padding:22px;color:var(--dalsa-ink);font-family:Segoe UI,Arial,sans-serif}
+.dalsa-page *{box-sizing:border-box}.dalsa-top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#fff;border:1px solid var(--dalsa-line);border-radius:13px;padding:18px 20px;margin-bottom:16px}
+.dalsa-brand{display:flex;align-items:center;justify-content:center;min-width:175px;min-height:62px;padding:8px 12px}.dalsa-brand img{display:block;max-width:175px;max-height:58px;width:auto;height:auto;object-fit:contain}.dalsa-title{font-size:23px;font-weight:750;margin:0}.dalsa-sub{font-size:12px;color:var(--dalsa-muted);margin-top:5px}.dalsa-crumb{font-size:11px;color:#5a8abf;margin-bottom:5px}
+.dalsa-actions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}.dalsa-action{display:flex;align-items:center;gap:12px;text-decoration:none;background:#fff;border:1px solid var(--dalsa-line);border-radius:12px;padding:15px;color:var(--dalsa-ink);transition:.15s;min-height:76px}.dalsa-action:hover{border-color:#9ab9a7;box-shadow:0 5px 16px #1b34400d;transform:translateY(-1px)}.dalsa-action-icon{width:40px;height:40px;flex:0 0 40px;border-radius:10px;background:#e8f5ee;color:var(--dalsa-green);display:grid;place-items:center;font-size:19px;font-weight:800}.dalsa-action:nth-child(2) .dalsa-action-icon{background:#eaf2fb;color:#245b91}.dalsa-action:nth-child(3) .dalsa-action-icon{background:#fff3e5;color:#a85b12}.dalsa-action:nth-child(4) .dalsa-action-icon{background:#f0ebff;color:#6941a5}.dalsa-action:nth-child(5) .dalsa-action-icon{background:#e9f5f2;color:#167a68}.dalsa-action strong{display:block;font-size:13px}.dalsa-action small{display:block;color:var(--dalsa-muted);font-size:10px;line-height:1.4;margin-top:3px}
+.dalsa-card{background:#fff;border:1px solid var(--dalsa-line);border-radius:13px;margin-bottom:16px;overflow:hidden}.dalsa-card-head{padding:15px 18px;border-bottom:1px solid #edf1f5;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.dalsa-card-head h2{font-size:13px;letter-spacing:.04em;text-transform:uppercase;margin:0;color:#34445a}.dalsa-card-body{padding:16px 18px}.dalsa-total{font-size:12px;color:var(--dalsa-muted)}.dalsa-total strong{font-size:20px;color:var(--dalsa-green);margin-left:5px}
+.dalsa-table-wrap{overflow-x:auto}.dalsa-table{width:100%;border-collapse:collapse;min-width:650px;font-size:12px}.dalsa-table th{background:#f5f8fb;color:#64748b;text-align:left;text-transform:uppercase;font-size:10px;letter-spacing:.04em;padding:11px 12px;white-space:nowrap;border-bottom:1px solid var(--dalsa-line)}.dalsa-table td{padding:11px 12px;border-bottom:1px solid #edf1f5;color:#34445a;vertical-align:middle}.dalsa-table tbody tr:hover{background:#fafcff}.dalsa-table tr:last-child td{border-bottom:0}.dalsa-right{text-align:right!important;font-variant-numeric:tabular-nums}.dalsa-tag{display:inline-block;border-radius:20px;padding:4px 8px;font-size:10px;font-weight:750;background:#eef2f7;color:#475569;white-space:nowrap}.dalsa-tag.normal{background:#e8f5ee;color:#17633e}.dalsa-tag.export{background:#eaf2fb;color:#245b91}.dalsa-tag.raw{background:#fff3e5;color:#a85b12}.dalsa-tag.entrada{background:#e8f5ee;color:#17633e}.dalsa-tag.salida{background:#fff0ef;color:#b42318}.dalsa-tag.ok{background:#e8f5ee;color:#17633e}.dalsa-tag.pending{background:#fff7e6;color:#9a6700}.dalsa-link{color:#17633e;text-decoration:none;font-weight:750}.dalsa-link:hover{text-decoration:underline}.dalsa-empty{text-align:center!important;padding:30px!important;color:var(--dalsa-muted)!important}.dalsa-alert{padding:11px 14px;border-radius:9px;margin-bottom:14px;font-size:12px;background:#e8f5ee;color:#17633e;border:1px solid #b7dfca}.dalsa-pagination{padding:12px 16px;border-top:1px solid #edf1f5}
+@media(max-width:900px){.dalsa-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.dalsa-brand{min-width:130px;justify-content:flex-start}.dalsa-brand img{max-width:145px;max-height:48px}.dalsa-page{padding:12px}.dalsa-actions{grid-template-columns:1fr 1fr;gap:8px}.dalsa-action{padding:11px;gap:8px}.dalsa-action-icon{width:34px;height:34px;flex-basis:34px}.dalsa-action small{font-size:9px}.dalsa-title{font-size:20px}.dalsa-card-body{padding:12px}}
 </style>
 
-<div class="page">
-<div class="erp-bar">
-    <div class="erp-bar-left">
-        <div class="erp-sep"></div>
-        <div class="erp-module">Almacén Dalsa</div>
-    </div>
-    <span style="font-size:11px;color:#5a8abf;">Logística › Dalsa</span>
-</div>
+<div class="dalsa-page">
+    @if(session('success'))
+        <div class="dalsa-alert">✓ {{ session('success') }}</div>
+    @endif
 
-<div class="body">
-
-@if(session('success'))
-<div class="alert-ok">✅ {{ session('success') }}</div>
-@endif
-
-<div class="page-hdr">
-    <div>
-        <div class="page-title">Almacén Dalsa</div>
-        <div class="page-sub">Mercadería en tránsito · Solo ítems con stock activo</div>
-    </div>
-    <a href="{{ route('dalsa.create') }}" class="btn-new">
-        📦 Registrar llegada
-    </a>
-</div>
-
-<div class="kpis">
-    <div class="kpi" style="border-left-color:var(--erp-accent);">
-        <div class="kpi-icon">📦</div>
-        <div class="kpi-label">Ítems en almacén</div>
-        <div class="kpi-val">{{ $totalItems }}</div>
-        <div class="kpi-sub">mercadería con stock</div>
-    </div>
-    <div class="kpi" style="border-left-color:var(--erp-ok);background:var(--erp-ok-bg);">
-        <div class="kpi-icon">📫</div>
-        <div class="kpi-label">Total cajas</div>
-        <div class="kpi-val" style="color:var(--erp-ok);">{{ number_format($totalCajas,0) }}</div>
-        <div class="kpi-sub">cajas disponibles</div>
-    </div>
-    <div class="kpi" style="border-left-color:#f59e0b;">
-        <div class="kpi-icon">⚠️</div>
-        <div class="kpi-label">Stock bajo</div>
-        <div class="kpi-val" style="color:var(--erp-warn);">{{ $poco }}</div>
-        <div class="kpi-sub">≤ 10 cajas</div>
-    </div>
-    <div class="kpi" style="border-left-color:#7c3aed;">
-        <div class="kpi-icon">🗺️</div>
-        <div class="kpi-label">Provincias activas</div>
-        <div class="kpi-val" style="color:#7c3aed;">{{ $provincias->count() }}</div>
-        <div class="kpi-sub">orígenes distintos</div>
-    </div>
-</div>
-
-<div class="info-strip">
-    ℹ️ Solo se muestran ítems con stock mayor a 0.
-    Cuando una mercadería es despachada completamente desaparece de esta vista,
-    pero su historial sigue disponible en el kardex individual.
-</div>
-
-<div class="filter-bar">
-    🔍
-    <input type="text" class="finput" id="filtQ"
-           placeholder="Buscar por nombre, proveedor u origen..."
-           oninput="filtrarCards(this.value)">
-    <select class="fselect" id="filtOrigen" onchange="filtrarCards()">
-        <option value="">Todas las provincias</option>
-        @foreach($provincias as $p)
-            <option value="{{ strtolower($p) }}">{{ $p }}</option>
-        @endforeach
-    </select>
-</div>
-
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.65rem;flex-wrap:wrap;gap:6px;">
-    <span style="font-size:12px;color:var(--erp-ink-muted);">
-        <strong id="countVisible" style="color:var(--erp-ink);">{{ $totalItems }}</strong>
-        ítem(s) en almacén
-    </span>
-    <span style="font-size:11px;color:#94a3b8;">Ordenado por fecha de llegada</span>
-</div>
-
-<div class="catalog" id="catalogGrid">
-@forelse($items as $item)
-@php
-    $est   = $item->estado;
-    $topC  = $est === 'EN_ALMACEN' ? '#22c55e' : '#f59e0b';
-    $stkC  = $est === 'EN_ALMACEN' ? 'var(--erp-ok)' : 'var(--erp-warn)';
-    $sbCls = $est === 'EN_ALMACEN' ? 'sb-ok' : 'sb-warn';
-    $sbLbl = $est === 'EN_ALMACEN' ? '✅ En almacén' : '⚠ Pocas cajas';
-    $pct   = min(100, round($item->cantidad_actual / max($items->max('cantidad_actual'), 1) * 100));
-@endphp
-<div class="item-card"
-     style="border-top-color:{{ $topC }};"
-     data-q="{{ strtolower($item->nombre.' '.$item->proveedor.' '.$item->origen) }}"
-     data-origen="{{ strtolower($item->origen) }}">
-    <div class="item-hdr">
+    <header class="dalsa-top">
         <div>
-            <div class="item-nombre">{{ $item->nombre }}</div>
-            <div class="item-proveedor">{{ $item->proveedor }}</div>
+            <div class="dalsa-crumb">LOGÍSTICA / ALMACENES / DALSA</div>
+            <h1 class="dalsa-title">Almacén Dalsa</h1>
+            <div class="dalsa-sub">Control de guías, inventario independiente por tipo de mercadería y Kardex</div>
         </div>
-        <span class="status-badge {{ $sbCls }}">{{ $sbLbl }}</span>
-    </div>
-    <div class="item-body">
-        <div class="item-stock" style="color:{{ $stkC }};">
-            {{ number_format($item->cantidad_actual, 0) }}
+        <div class="dalsa-brand" aria-label="Valle Fértil">
+            <img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil">
         </div>
-        <div class="item-stock-sub">cajas en almacén</div>
-        <div class="mini-bar">
-            <div class="mini-fill" style="width:{{ $pct }}%;background:{{ $topC }};"></div>
-        </div>
-        <div class="meta-tags">
-            <span class="meta-tag tag-origen">🗺️ {{ $item->origen }}</span>
-            <span class="meta-tag tag-fecha">
-                📅 {{ \Carbon\Carbon::parse($item->fecha_llegada)->format('d M Y') }}
-            </span>
-        </div>
-        @if($item->observaciones)
-        <div style="font-size:11px;color:#94a3b8;margin-top:6px;font-style:italic;">
-            "{{ $item->observaciones }}"
-        </div>
-        @endif
-    </div>
-    <div class="item-footer">
-        <a href="{{ route('dalsa.show', $item) }}" class="btn-sm btn-kardex">
-            📋 Kardex / Movimientos
+    </header>
+
+    <nav class="dalsa-actions" aria-label="Accesos de Dalsa">
+        <a class="dalsa-action" href="#historial-guias">
+            <span class="dalsa-action-icon">☷</span>
+            <span><strong>Ver guías</strong><small>Consultar documentos registrados</small></span>
         </a>
-    </div>
-</div>
-@empty
-<div class="empty-state">
-    <div style="font-size:40px;margin-bottom:8px;">📭</div>
-    <div style="font-size:14px;font-weight:600;color:var(--erp-ink);">
-        No hay mercadería en almacén Dalsa
-    </div>
-    <div style="font-size:12px;margin:.5rem 0 1rem;">
-        Toda la mercadería ha sido despachada o aún no ha llegado.
-    </div>
-    <a href="{{ route('dalsa.create') }}" class="btn-new">
-        📦 Registrar llegada
-    </a>
-</div>
-@endforelse
-</div>
+        <a class="dalsa-action" href="{{ route('dalsa.guides.create',['tipo'=>'ENTRADA']) }}">
+            <span class="dalsa-action-icon">＋</span>
+            <span><strong>Nueva entrada</strong><small>Registrar mercadería recibida</small></span>
+        </a>
+        <a class="dalsa-action" href="{{ route('dalsa.guides.create',['tipo'=>'SALIDA']) }}">
+            <span class="dalsa-action-icon">−</span>
+            <span><strong>Nueva salida</strong><small>Registrar traslado o despacho</small></span>
+        </a>
+        <a class="dalsa-action" href="{{ route('dalsa.guides.kardex') }}">
+            <span class="dalsa-action-icon">▤</span>
+            <span><strong>Ver Kardex</strong><small>Movimientos y saldos históricos</small></span>
+        </a>
+        <a class="dalsa-action" href="{{ route('dalsa.warehouse-map') }}" aria-label="Abrir plano de almacén DALSA">
+            <span class="dalsa-action-icon">⌖</span>
+            <span><strong>Plano de almacén</strong><small>Visualizar y organizar pallets</small></span>
+        </a>
+    </nav>
 
-<div class="ht-card">
-    <div class="ht-hdr">
-        <div style="font-size:13px;font-weight:700;color:var(--erp-ink);">
-            📋 Historial de movimientos
+    <section class="dalsa-card">
+        <div class="dalsa-card-head">
+            <h2>Inventario actual</h2>
+            <div class="dalsa-total">Total de cajas <strong>{{ number_format($totalCajas,2) }}</strong></div>
         </div>
-        <div style="display:flex;gap:7px;flex-wrap:wrap;">
-            <select class="fselect" onchange="filtrarHist(this.value,'tipo')">
-                <option value="">Todos</option>
-                <option value="ENTRADA">⬆ Entradas</option>
-                <option value="SALIDA">⬇ Salidas</option>
-            </select>
-            <input class="finput" style="width:180px;"
-                   placeholder="Buscar mercadería..."
-                   oninput="filtrarHist(this.value,'nombre')">
+        <div class="dalsa-table-wrap">
+            <table class="dalsa-table">
+                <thead><tr><th>SKU</th><th>Producto</th><th>Tipo de mercadería</th><th class="dalsa-right">Stock (cajas)</th></tr></thead>
+                <tbody>
+                @forelse($stocks as $s)
+                    @php
+                        $tipoClass = match($s->tipo_mercaderia) {
+                            'NORMAL' => 'normal',
+                            'EXPORTACION' => 'export',
+                            'MATERIA_PRIMA' => 'raw',
+                            default => ''
+                        };
+                    @endphp
+                    <tr>
+                        <td><strong>{{ $s->product->sku ?? '—' }}</strong></td>
+                        <td>{{ $s->product->nombre ?? 'Producto no disponible' }}</td>
+                        <td><span class="dalsa-tag {{ $tipoClass }}">{{ str_replace('_',' ',$s->tipo_mercaderia) }}</span></td>
+                        <td class="dalsa-right"><strong>{{ number_format($s->cantidad_actual,2) }}</strong></td>
+                    </tr>
+                @empty
+                    <tr><td colspan="4" class="dalsa-empty">No hay stock confirmado en Dalsa.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
         </div>
-    </div>
-    <div class="ht" style="overflow-x:auto;">
-        <table>
-            <thead>
-                <tr>
-                    <th>Fecha</th>
-                    <th>Mercadería</th>
-                    <th>Proveedor</th>
-                    <th>Origen</th>
-                    <th>Tipo</th>
-                    <th>Cajas</th>
-                    <th>Saldo</th>
-                    <th>Motivo</th>
-                    <th>Destino</th>
-                </tr>
-            </thead>
-            <tbody id="histTbody">
-            @forelse($movimientos as $mov)
-            <tr data-tipo="{{ $mov->tipo }}"
-                data-nombre="{{ strtolower($mov->item->nombre ?? '') }}">
-                <td style="color:#94a3b8;white-space:nowrap;font-size:11px;">
-                    {{ \Carbon\Carbon::parse($mov->created_at)->format('d M Y H:i') }}
-                </td>
-                <td style="font-weight:600;color:var(--erp-ink);">
-                    {{ $mov->item->nombre ?? '—' }}
-                </td>
-                <td style="color:#64748b;font-size:11px;">
-                    {{ $mov->item->proveedor ?? '—' }}
-                </td>
-                <td>
-                    <span class="meta-tag tag-origen" style="font-size:10px;">
-                        🗺️ {{ $mov->item->origen ?? '—' }}
-                    </span>
-                </td>
-                <td>
-                    <span class="{{ $mov->tipo === 'ENTRADA' ? 'tipo-e' : 'tipo-s' }}">
-                        {{ $mov->tipo === 'ENTRADA' ? '⬆ ENTRADA' : '⬇ SALIDA' }}
-                    </span>
-                </td>
-                <td style="font-weight:700;font-family:var(--font-mono);
-                    color:{{ $mov->tipo === 'ENTRADA' ? 'var(--erp-ok)' : 'var(--erp-danger)' }};">
-                    {{ $mov->tipo === 'ENTRADA' ? '+' : '−' }}{{ number_format($mov->cantidad,0) }}
-                </td>
-                <td style="font-family:var(--font-mono);color:var(--erp-ink-muted);">
-                    {{ number_format($mov->saldo_post,0) }}
-                </td>
-                <td style="color:#475569;">{{ $mov->motivo ?? '—' }}</td>
-                <td style="color:#94a3b8;font-size:11px;">{{ $mov->destino ?? '—' }}</td>
-            </tr>
-            @empty
-            <tr>
-                <td colspan="9" style="text-align:center;color:#94a3b8;padding:2rem;">
-                    Sin movimientos registrados
-                </td>
-            </tr>
-            @endforelse
-            </tbody>
-        </table>
-    </div>
+    </section>
+
+    <section class="dalsa-card" id="historial-guias">
+        <div class="dalsa-card-head">
+            <div><h2>Historial de guías</h2><div class="dalsa-sub">Consulta el detalle o imprime un documento registrado</div></div>
+            <span class="dalsa-tag">{{ method_exists($guides,'total') ? $guides->total() : $guides->count() }} registros</span>
+        </div>
+        <div class="dalsa-table-wrap">
+            <table class="dalsa-table">
+                <thead><tr><th>Número</th><th>Fecha</th><th>Movimiento</th><th>Destino</th><th>Estado</th><th>Acción</th></tr></thead>
+                <tbody>
+                @forelse($guides as $g)
+                    <tr>
+                        <td><strong>{{ $g->numero }}</strong></td>
+                        <td>{{ \Illuminate\Support\Carbon::parse($g->fecha)->format('d/m/Y') }}</td>
+                        <td><span class="dalsa-tag {{ $g->tipo === 'ENTRADA' ? 'entrada' : 'salida' }}">{{ $g->tipo }}</span></td>
+                        <td>{{ $g->destino ?: '—' }}</td>
+                        <td><span class="dalsa-tag {{ $g->estado === 'CONFIRMADA' ? 'ok' : 'pending' }}">{{ $g->estado }}</span></td>
+                        <td><a class="dalsa-link" href="{{ route('dalsa.guides.show',$g) }}">Abrir guía →</a></td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" class="dalsa-empty">Todavía no hay guías registradas. Puedes crear la primera con los accesos de arriba.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if(method_exists($guides,'links'))
+            <div class="dalsa-pagination">{{ $guides->links() }}</div>
+        @endif
+    </section>
 </div>
-
-</div>
-</div>
-
-<script>
-var hFiltTipo='', hFiltNombre='';
-
-function filtrarCards(q) {
-    var texto  = typeof q === 'string' ? q.toLowerCase() : document.getElementById('filtQ').value.toLowerCase();
-    var origen = document.getElementById('filtOrigen').value.toLowerCase();
-    var cards  = document.querySelectorAll('#catalogGrid .item-card');
-    var visible = 0;
-    cards.forEach(function(c){
-        var mQ = !texto  || c.dataset.q.includes(texto);
-        var mO = !origen || c.dataset.origen === origen;
-        c.style.display = (mQ && mO) ? '' : 'none';
-        if (mQ && mO) visible++;
-    });
-    var cnt = document.getElementById('countVisible');
-    if(cnt) cnt.textContent = visible;
-}
-
-function filtrarHist(val, campo) {
-    if(campo === 'tipo')   hFiltTipo   = val;
-    if(campo === 'nombre') hFiltNombre = val.toLowerCase();
-    document.querySelectorAll('#histTbody tr[data-tipo]').forEach(function(tr){
-        var mT = !hFiltTipo   || tr.dataset.tipo   === hFiltTipo;
-        var mN = !hFiltNombre || tr.dataset.nombre.includes(hFiltNombre);
-        tr.style.display = (mT && mN) ? '' : 'none';
-    });
-}
-</script>
-
 @endsection
