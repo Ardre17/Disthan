@@ -44,7 +44,13 @@ class Product extends Model
 
         'activo'
     ];
-
+public function warehouseStocks()
+{
+    return $this->hasMany(
+        WarehouseStock::class,
+        'product_id'
+    );
+}
     public function supplyConfigurations(): HasMany
     {
         return $this->hasMany(ProductSupplyConfiguration::class);
