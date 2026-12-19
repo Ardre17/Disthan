@@ -1,75 +1,201 @@
+
 <?php
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\WarehouseLocation;
+use App\Models\WarehouseStock;
 use App\Models\Product;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class WarehouseController extends Controller
 {
     public function index()
     {
-        $locations = WarehouseLocation::with('product')->get();
+        $locations = WarehouseLocation::with([
+            'existencias.product'
+        ])->get();
 
         $racks = $locations->where('tipo', 'RACK')
-            ->keyBy(fn($l) => "{$l->nivel}-{$l->fila}-{$l->espacio}-{$l->slot}");
+            ->keyBy(fn ($l) => "{$l->nivel}-{$l->fila}-{$l->espacio}-{$l->slot}");
 
         $rotacion = $locations->where('tipo', 'ROTACION')
-            ->keyBy(fn($l) => "{$l->nivel}-{$l->espacio}");
+            ->keyBy(fn ($l) => "{$l->nivel}-{$l->espacio}");
 
         $products = Product::where('activo', true)
             ->orderBy('nombre')
-            ->get(['id', 'nombre', 'sku', 'stock', 'stock_minimo', 'lote', 'fecha_vencimiento', 'marca']);
+            ->get([
+                'id', 'nombre', 'sku', 'stock', 'stock_minimo',
+                'lote', 'fecha_vencimiento', 'marca'
+            ]);
 
-        $totalSlots        = $locations->count();
-        $ocupados          = $locations->whereNotNull('product_id')->count();
-        $libres            = $totalSlots - $ocupados;
-        $productosDistintos = $locations->pluck('product_id')->filter()->unique()->count();
+        $totalSlots = $locations->count();
+
+        $ocupados = $locations->filter(
+            fn ($location) => $location->existencias->contains(
+                fn ($item) => (float) $item->cantidad > 0
+            )
+        )->count();
+
+        $libres = $totalSlots - $ocupados;
+
+        $productosDistintos = $locations
+            ->flatMap(fn ($location) => $location->existencias->pluck('product_id'))
+            ->unique()
+            ->count();
+
+        $totalUbicado = $locations
+            ->flatMap(fn ($location) => $location->existencias)
+            ->sum(fn ($item) => (float) $item->cantidad);
 
         return view('warehouse.index', compact(
-            'racks', 'rotacion', 'products',
-            'totalSlots', 'ocupados', 'libres', 'productosDistintos'
+            'racks',
+            'rotacion',
+            'products',
+            'totalSlots',
+            'ocupados',
+            'libres',
+            'productosDistintos',
+            'totalUbicado'
         ));
     }
 
-    // Asignar producto — acepta form POST normal
+    /**
+     * Guarda las partidas de una ubicación.
+     * No modifica el stock global de products.
+     */
     public function assign(Request $request, WarehouseLocation $location)
-{
-    try {
-
-        $request->validate([
-            'product_id'    => 'nullable|exists:products,id',
-            'cantidad'      => 'nullable|numeric|min:0',
-            'observaciones' => 'nullable|string|max:500',
+    {
+        $validated = $request->validate([
+            'partidas' => ['required', 'array', 'min:1'],
+            'partidas.*.product_id' => [
+                'required',
+                'integer',
+                'distinct',
+                'exists:products,id'
+            ],
+            'partidas.*.cantidad' => [
+                'required',
+                'numeric',
+                'gt:0'
+            ],
+            'partidas.*.lote' => [
+                'nullable',
+                'string',
+                'max:100'
+            ],
+            'partidas.*.fecha_vencimiento' => [
+                'nullable',
+                'date'
+            ],
+            'partidas.*.observaciones' => [
+                'nullable',
+                'string',
+                'max:500'
+            ],
+            'observaciones' => [
+                'nullable',
+                'string',
+                'max:500'
+            ],
         ]);
 
-        $location->update([
-            'product_id'    => $request->product_id ?: null,
-            'cantidad'      => $request->cantidad ?? 0,
-            'observaciones' => $request->observaciones,
-        ]);
+        DB::transaction(function () use ($location, $validated) {
+            $location = WarehouseLocation::whereKey($location->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $location->load('product');
+            // Agrupar cantidades nuevas por producto.
+            $nuevasCantidades = collect($validated['partidas'])
+                ->groupBy('product_id')
+                ->map(fn ($items) => $items->sum(
+                    fn ($item) => (float) $item['cantidad']
+                ));
+
+            foreach ($nuevasCantidades as $productId => $cantidadNueva) {
+                $product = Product::whereKey($productId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // Cantidad actualmente ubicada fuera de esta ubicación.
+                $cantidadEnOtrasUbicaciones = WarehouseStock::where(
+                    'product_id',
+                    $productId
+                )
+                    ->where('ubicacion_id', '!=', $location->id)
+                    ->sum('cantidad');
+
+                $totalPropuesto = (float) $cantidadEnOtrasUbicaciones
+                    + (float) $cantidadNueva;
+
+                if ($totalPropuesto > (float) $product->stock) {
+                    throw ValidationException::withMessages([
+                        'partidas' =>
+                            "El producto {$product->nombre} tiene un stock global de "
+                            . "{$product->stock}, pero con esta asignación se ubicarían "
+                            . number_format($totalPropuesto, 2) . " unidades. "
+                            . "Verifica el stock antes de continuar."
+                    ]);
+                }
+            }
+
+            // Reemplazar las partidas de esta ubicación.
+            WarehouseStock::where('ubicacion_id', $location->id)->delete();
+
+            foreach ($validated['partidas'] as $partida) {
+                $product = Product::findOrFail($partida['product_id']);
+
+                WarehouseStock::create([
+                    'ubicacion_id' => $location->id,
+                    'product_id' => $product->id,
+                    'lote' => $partida['lote'] ?? $product->lote,
+                    'fecha_vencimiento' =>
+                        $partida['fecha_vencimiento']
+                        ?? $product->fecha_vencimiento,
+                    'cantidad' => $partida['cantidad'],
+                    'observaciones' => $partida['observaciones'] ?? null,
+                ]);
+            }
+
+            // Mantener los campos antiguos sin asignación para evitar
+            // que la aplicación siga interpretando una sola partida.
+            $location->update([
+                'product_id' => null,
+                'cantidad' => 0,
+                'observaciones' => $validated['observaciones'] ?? null,
+            ]);
+        });
 
         return response()->json([
             'success' => true,
-            'message' => 'Producto asignado correctamente.',
+            'message' => 'Partidas guardadas correctamente en la ubicación.',
         ]);
-
-    } catch (\Throwable $e) {
-
-        dd($e);
-
     }
-}
 
-    // Vaciar slot — acepta DELETE desde form con _method
+    /**
+     * Vacía una ubicación y elimina sus partidas.
+     * No modifica el stock global del producto.
+     */
     public function clear(WarehouseLocation $location)
     {
-        $location->update(['product_id' => null, 'cantidad' => 0, 'observaciones' => null]);
+        DB::transaction(function () use ($location) {
+            $location = WarehouseLocation::whereKey($location->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        return redirect()->route('warehouse.index')
-            ->with('success', 'Slot vaciado correctamente.');
+            WarehouseStock::where('ubicacion_id', $location->id)->delete();
+
+            $location->update([
+                'product_id' => null,
+                'cantidad' => 0,
+                'observaciones' => null,
+            ]);
+        });
+
+        return redirect()
+            ->route('warehouse.index')
+            ->with('success', 'Ubicación vaciada correctamente.');
     }
 }
