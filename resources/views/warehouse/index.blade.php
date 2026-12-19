@@ -8,6 +8,7 @@
     $filas    = ['A', 'B'];
     $espacios = [1, 2, 3, 4];
     $espaciosPorFila = ['A' => [1, 2, 3, 4, 5], 'B' => [1, 2, 3, 4]];
+    $slotsPorEspacio = ['A5' => [1, 2]];
     $slots    = [1, 2, 3, 4];
 
     $rotacionPorNivel = [1 => 10, 2 => 5];
@@ -331,6 +332,21 @@
         color:var(--wh-navy);
         text-align:center;
         padding:1px 0 5px;
+    }
+
+    .rack-block {
+        display:flex;
+        flex-direction:column;
+    }
+
+    .rack-mini .rack-slots {
+        flex:1;
+        grid-template-columns:1fr;
+        grid-template-rows:1fr 1fr;
+    }
+
+    .rack-mini .wh-slot {
+        aspect-ratio:auto;
     }
 
     .rack-slots {
@@ -1277,7 +1293,7 @@
 
                                         </div>
 
-                                        <div class="wh-racks" style="grid-template-columns:repeat({{ count($espaciosFila) }},minmax(0,1fr));">
+                                        <div class="wh-racks" style="grid-template-columns:{{ $fila === 'A' ? 'repeat(' . (count($espaciosFila) - 1) . ',minmax(0,1fr)) minmax(0,.5fr)' : 'repeat(' . count($espaciosFila) . ',minmax(0,1fr))' }};">
 
                                             @foreach($espaciosFila as $espacio)
 
@@ -1285,7 +1301,11 @@
                                                     $eLabel = $fila . $espacio;
                                                 @endphp
 
-                                                <div class="rack-block">
+                                                @php
+                                                    $slotsEspacio = $slotsPorEspacio[$eLabel] ?? $slots;
+                                                @endphp
+
+                                                <div class="rack-block {{ count($slotsEspacio) < count($slots) ? 'rack-mini' : '' }}">
 
                                                     <div class="rack-header">
                                                         {{ $eLabel }}
@@ -1293,7 +1313,7 @@
 
                                                     <div class="rack-slots">
 
-                                                        @foreach($slots as $slot)
+                                                        @foreach($slotsEspacio as $slot)
 
                                                             @php
                                                                 $cell = $racks->get("{$nivel}-{$fila}-{$espacio}-{$slot}");
