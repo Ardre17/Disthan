@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('content')
@@ -12,86 +11,252 @@
 
     $rotacionPorNivel = [1 => 10, 2 => 5];
 
-    $dotColor = [
-        'ok'    => '#52c41a',
-        'warn'  => '#faad14',
-        'crit'  => '#ff4d4f',
-        'empty' => '#d0d0d0',
-    ];
+    // Días de anticipación para marcar una partida como "por vencer"
+    $diasAlerta = 30;
+
+    $hoy          = now()->startOfDay();
+    $limiteAlerta = $hoy->copy()->addDays($diasAlerta);
+
+    // Estado visual de una ubicación según sus partidas: empty | ok | warn | crit
+    $estadoDe = function ($partidas) use ($hoy, $limiteAlerta) {
+        if ($partidas->isEmpty()) {
+            return 'empty';
+        }
+
+        $estado = 'ok';
+
+        foreach ($partidas as $item) {
+            if (!$item->fecha_vencimiento) {
+                continue;
+            }
+
+            $fecha = \Carbon\Carbon::parse($item->fecha_vencimiento)->startOfDay();
+
+            if ($fecha->lt($hoy)) {
+                return 'crit';
+            }
+
+            if ($fecha->lte($limiteAlerta)) {
+                $estado = 'warn';
+            }
+        }
+
+        return $estado;
+    };
+
+    // Partidas serializadas para el modal y el panel lateral
+    $mapPartidas = function ($partidas) {
+        return $partidas->map(function ($item) {
+            return [
+                'product_id'        => $item->product_id,
+                'product_nombre'    => optional($item->product)->nombre,
+                'product_sku'       => optional($item->product)->sku,
+                'product_stock'     => optional($item->product)->stock,
+                'cantidad'          => $item->cantidad,
+                'lote'              => $item->lote,
+                'fecha_vencimiento' => $item->fecha_vencimiento
+                    ? \Carbon\Carbon::parse($item->fecha_vencimiento)->format('Y-m-d')
+                    : '',
+                'observaciones'     => $item->observaciones,
+            ];
+        })->values()->toJson();
+    };
+
+    $alertas = $racks->filter(function ($c) use ($estadoDe) {
+            return in_array($estadoDe($c->existencias), ['warn', 'crit']);
+        })->count()
+        + $rotacion->filter(function ($c) use ($estadoDe) {
+            return in_array($estadoDe($c->existencias), ['warn', 'crit']);
+        })->count();
+
+    $pctOcupados = $totalSlots > 0 ? round(($ocupados / $totalSlots) * 100, 1) : 0;
+    $pctLibres   = $totalSlots > 0 ? round(($libres / $totalSlots) * 100, 1) : 0;
 @endphp
 
 <style>
+    :root {
+        --wh-navy:#1e3a5f;
+        --wh-blue:#2563eb;
+        --wh-blue-soft:#eff6ff;
+        --wh-ink:#0f172a;
+        --wh-text:#334155;
+        --wh-muted:#64748b;
+        --wh-line:#e2e8f0;
+        --wh-line-strong:#cbd5e1;
+        --wh-bg:#f4f6fa;
+    }
+
     .wh-page {
-        background:#f4f6f9;
+        background:var(--wh-bg);
         min-height:100vh;
-        padding:16px;
+        padding:18px;
         width:100%;
         box-sizing:border-box;
+        color:var(--wh-text);
     }
 
     .wh-card {
-        background:white;
-        border-radius:10px;
-        box-shadow:0 1px 4px rgba(0,0,0,.07);
+        background:#fff;
+        border:1px solid var(--wh-line);
+        border-radius:12px;
+        box-shadow:0 1px 2px rgba(15,23,42,.04);
         width:100%;
         box-sizing:border-box;
     }
 
+    /* ---------- Cabecera ---------- */
+
+    .wh-head {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:14px;
+        flex-wrap:wrap;
+        margin-bottom:14px;
+    }
+
+    .wh-head h1 {
+        font-size:22px;
+        font-weight:700;
+        margin:0;
+        color:var(--wh-navy);
+        letter-spacing:-.01em;
+    }
+
+    .wh-head p {
+        font-size:12px;
+        color:var(--wh-muted);
+        margin:3px 0 0;
+    }
+
+    .wh-head-tools {
+        display:flex;
+        align-items:center;
+        gap:10px;
+        flex-wrap:wrap;
+    }
+
+    .wh-tab-bar {
+        display:inline-flex;
+        padding:3px;
+        gap:2px;
+        background:#fff;
+        border:1px solid var(--wh-line);
+        border-radius:9px;
+    }
+
+    .wh-tab {
+        padding:6px 16px;
+        font-size:12.5px;
+        font-weight:600;
+        color:var(--wh-muted);
+        cursor:pointer;
+        border-radius:7px;
+        transition:background .15s, color .15s;
+        user-select:none;
+    }
+
+    .wh-tab:hover {
+        color:var(--wh-navy);
+    }
+
+    .wh-tab.active {
+        background:var(--wh-blue);
+        color:#fff;
+    }
+
+    .wh-select-sector {
+        padding:8px 30px 8px 12px;
+        border:1px solid var(--wh-line);
+        border-radius:9px;
+        background:#fff;
+        font-size:12.5px;
+        color:var(--wh-text);
+        outline:none;
+        cursor:pointer;
+    }
+
+    .wh-select-sector:focus {
+        border-color:var(--wh-blue);
+    }
+
+    .wh-clock {
+        font-size:12px;
+        color:var(--wh-muted);
+        font-variant-numeric:tabular-nums;
+    }
+
+    /* ---------- KPIs ---------- */
+
     .wh-kpi-grid {
         display:grid;
-        grid-template-columns:repeat(4,1fr);
-        gap:14px;
-        margin-bottom:18px;
+        grid-template-columns:repeat(5,minmax(0,1fr));
+        gap:12px;
+        margin-bottom:14px;
     }
 
     .wh-kpi {
-        padding:14px 18px;
-        border-radius:10px;
-        background:white;
-        box-shadow:0 1px 4px rgba(0,0,0,.07);
-        border-top:3px solid transparent;
-        transition:transform .15s;
+        display:flex;
+        align-items:center;
+        gap:12px;
+        padding:12px 14px;
+        border-radius:12px;
+        background:#fff;
+        border:1px solid var(--wh-line);
     }
 
-    .wh-kpi:hover {
-        transform:translateY(-2px);
+    .wh-kpi-ico {
+        width:38px;
+        height:38px;
+        border-radius:10px;
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        flex-shrink:0;
+    }
+
+    .wh-kpi-ico svg {
+        width:19px;
+        height:19px;
+        fill:none;
+        stroke:currentColor;
+        stroke-width:1.6;
+        stroke-linecap:round;
+        stroke-linejoin:round;
     }
 
     .wh-kpi-label {
-        font-size:11px;
-        text-transform:uppercase;
-        letter-spacing:.06em;
-        color:#8c8c8c;
+        font-size:11.5px;
+        color:var(--wh-muted);
         margin:0;
     }
 
     .wh-kpi-value {
-        font-size:22px;
+        font-size:20px;
         font-weight:700;
-        margin:4px 0 0;
+        margin:1px 0 0;
+        color:var(--wh-ink);
+        line-height:1.15;
+        font-variant-numeric:tabular-nums;
     }
 
-    .wh-tab-bar {
-        display:flex;
-        gap:2px;
-        border-bottom:2px solid #f0f0f0;
-        margin-bottom:20px;
+    .wh-kpi-sub {
+        font-size:10.5px;
+        color:var(--wh-muted);
+        margin:1px 0 0;
     }
 
-    .wh-tab {
-        padding:8px 20px;
-        font-size:13px;
-        font-weight:500;
-        color:#8c8c8c;
-        cursor:pointer;
-        border-bottom:2px solid transparent;
-        margin-bottom:-2px;
-        transition:color .15s;
+    /* ---------- Layout mapa + panel ---------- */
+
+    .wh-layout {
+        display:grid;
+        grid-template-columns:minmax(0,1fr) 330px;
+        gap:14px;
+        align-items:start;
     }
 
-    .wh-tab.active {
-        color:#1890ff;
-        border-bottom-color:#1890ff;
+    .wh-map-card {
+        padding:14px;
     }
 
     .wh-nivel {
@@ -102,206 +267,230 @@
         display:block;
     }
 
+    .wh-floor-scroll {
+        overflow-x:auto;
+        padding-bottom:2px;
+    }
+
+    .wh-floor {
+        display:grid;
+        grid-template-columns:minmax(0,1fr) 190px;
+        gap:12px;
+        min-width:760px;
+        background:#f8fafc;
+        border:1px solid var(--wh-line-strong);
+        border-radius:14px;
+        padding:14px;
+    }
+
+    .wh-main {
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+        min-width:0;
+    }
+
+    .wh-sector,
+    .zona-rot {
+        transition:opacity .2s, filter .2s;
+    }
+
+    .wh-sector.dim,
+    .zona-rot.dim {
+        opacity:.25;
+        filter:grayscale(.6);
+        pointer-events:none;
+    }
+
     .wh-fila-label {
         font-size:11px;
-        font-weight:700;
-        color:#8c8c8c;
-        text-transform:uppercase;
-        letter-spacing:.06em;
+        font-weight:600;
+        color:var(--wh-muted);
+        text-align:center;
         margin-bottom:6px;
+        letter-spacing:.02em;
     }
 
-    .wh-fila-scroll {
-        overflow-x:auto;
-        padding-bottom:4px;
-        margin-bottom:10px;
-        width:100%;
-    }
-
-    .wh-fila-row {
-        display:flex;
-        gap:12px;
-        align-items:flex-start;
-        flex-wrap:nowrap;
-        min-width:max-content;
-        width:100%;
+    .wh-racks {
+        display:grid;
+        gap:10px;
     }
 
     .rack-block {
-        border:1px solid #d7e0ec;
-        border-radius:9px;
-        background:#f8fafd;
-        overflow:hidden;
-        flex-shrink:0;
-        min-width:130px;
-        flex:1;
+        background:#fff;
+        border:1px solid var(--wh-line-strong);
+        border-radius:10px;
+        padding:6px;
+        min-width:0;
     }
 
     .rack-header {
-        background:#263f60;
-        color:white;
-        font-size:10px;
+        font-size:11px;
         font-weight:700;
+        color:var(--wh-navy);
         text-align:center;
-        padding:4px 0;
-        letter-spacing:.04em;
+        padding:1px 0 5px;
     }
 
     .rack-slots {
-        display:flex;
-        flex-direction:column;
-        gap:3px;
-        padding:5px;
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:4px;
     }
 
+    /* ---------- Ubicaciones (slots) ---------- */
+
     .wh-slot {
-        border-radius:5px;
-        border:1.5px solid transparent;
-        padding:5px 7px;
-        font-size:10px;
-        font-weight:500;
-        cursor:pointer;
-        transition:transform .1s, box-shadow .1s;
+        position:relative;
         display:flex;
+        flex-direction:column;
         align-items:center;
-        gap:5px;
-        min-height:28px;
+        justify-content:center;
+        min-height:38px;
+        aspect-ratio:1.3;
+        border-radius:6px;
+        border:1px solid transparent;
+        font-size:11px;
+        cursor:pointer;
+        transition:transform .12s, box-shadow .12s;
     }
 
     .wh-slot:hover {
-        transform:scale(1.04);
-        box-shadow:0 2px 8px rgba(0,0,0,.15);
+        transform:translateY(-1px);
+        box-shadow:0 3px 8px rgba(15,23,42,.12);
         z-index:2;
-        position:relative;
+    }
+
+    .wh-slot.selected {
+        outline:2px solid var(--wh-blue);
+        outline-offset:1px;
+        z-index:3;
+    }
+
+    .wh-slot .sn {
+        position:absolute;
+        top:2px;
+        left:5px;
+        font-size:9px;
+        font-weight:600;
+        opacity:.55;
+    }
+
+    .wh-slot .sq {
+        font-weight:700;
+        font-variant-numeric:tabular-nums;
     }
 
     .wh-slot.empty {
-        background:#f5f5f5;
-        border-color:#d0d0d0;
-        color:#bbb;
-        font-style:italic;
+        background:#f8fafc;
+        border:1px dashed var(--wh-line-strong);
+        color:#94a3b8;
     }
 
     .wh-slot.ok {
-        background:#edf8f1;
-        border-color:#8ac9a0;
-        color:#246b43;
+        background:#dcfce7;
+        border-color:#86efac;
+        color:#166534;
     }
 
     .wh-slot.warn {
-        background:#FFFBE6;
-        border-color:#faad14;
-        color:#ad6800;
+        background:#fef3c7;
+        border-color:#fcd34d;
+        color:#92400e;
     }
 
     .wh-slot.crit {
-        background:#FFF1F0;
-        border-color:#ff4d4f;
-        color:#a8071a;
+        background:#fee2e2;
+        border-color:#fca5a5;
+        color:#991b1b;
     }
 
-    .slot-dot {
-        width:7px;
-        height:7px;
-        border-radius:50%;
-        flex-shrink:0;
-    }
+    /* ---------- Pasillo ---------- */
 
     .wh-pasillo {
         display:flex;
         align-items:center;
         justify-content:center;
-        height:26px;
-        margin:4px 0 10px;
-        background:repeating-linear-gradient(
-            90deg,
-            #e8e8e8 0,
-            #e8e8e8 8px,
-            #f5f5f5 8px,
-            #f5f5f5 16px
-        );
-        border-radius:3px;
-        font-size:10px;
-        color:#8c8c8c;
+        gap:14px;
+        height:40px;
+        background:repeating-linear-gradient(90deg,#eef2f7 0,#eef2f7 10px,#f6f8fb 10px,#f6f8fb 20px);
+        border:1px dashed var(--wh-line-strong);
+        border-radius:8px;
+        font-size:11px;
         font-weight:600;
-        letter-spacing:.08em;
-        width:100%;
+        color:var(--wh-muted);
+        letter-spacing:.04em;
     }
 
+    .wh-pasillo span.arrow {
+        font-size:15px;
+        color:#94a3b8;
+    }
+
+    /* ---------- Zona de poca rotación ---------- */
+
     .zona-rot {
-        border:1px dashed #d9a44b;
-        border-radius:9px;
-        background:#fffaf1;
-        padding:8px 10px;
-        flex-shrink:0;
-        width:220px;
-        min-width:220px;
+        background:#fff8ef;
+        border:1px solid #fdba74;
+        border-radius:12px;
+        padding:10px;
+        align-self:stretch;
+        min-width:0;
     }
 
     .zona-rot-title {
-        font-size:10px;
-        color:#E65100;
+        font-size:11px;
         font-weight:700;
+        color:#c2410c;
         text-align:center;
-        margin-bottom:6px;
-        white-space:nowrap;
+        line-height:1.35;
+        margin-bottom:8px;
+    }
+
+    .zona-rot-title small {
+        display:block;
+        font-weight:500;
+        color:#9a3412;
+        opacity:.8;
     }
 
     .zona-rot-grid {
-        display:flex;
-        flex-wrap:wrap;
-        gap:4px;
-        width:204px;
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:5px;
     }
 
     .zona-slot {
-        border-radius:5px;
-        border:1.5px solid #FF9800;
-        background:#FFF3E0;
-        color:#E65100;
-        font-size:10px;
-        font-weight:500;
-        cursor:pointer;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        padding:4px 6px;
-        min-height:28px;
-        width:96px;
-        flex-shrink:0;
-        transition:transform .1s;
-        white-space:nowrap;
-        overflow:hidden;
+        aspect-ratio:auto;
+        min-height:42px;
+        font-size:11px;
     }
 
-    .zona-slot:hover {
-        transform:scale(1.05);
+    .zona-slot .sn {
+        position:static;
+        font-size:9.5px;
+        opacity:.7;
     }
 
-    .zona-slot.empty {
-        background:#f5f5f5;
-        border-color:#d0d0d0;
-        color:#bbb;
-        font-style:italic;
-    }
+    /* ---------- Leyenda ---------- */
 
     .wh-legend {
         display:flex;
-        gap:14px;
+        gap:16px;
         flex-wrap:wrap;
-        margin-top:16px;
-        padding:10px 14px;
-        background:#fafafa;
-        border-radius:8px;
-        border:0.5px solid #f0f0f0;
+        margin-top:12px;
+        padding:9px 12px;
+        background:#fafbfd;
+        border-radius:9px;
+        border:1px solid var(--wh-line);
     }
 
     .leg-item {
         display:flex;
         align-items:center;
-        gap:5px;
+        gap:6px;
         font-size:11px;
-        color:#595959;
+        color:var(--wh-text);
     }
 
     .leg-dot {
@@ -311,19 +500,214 @@
         flex-shrink:0;
     }
 
-    /* Modal */
+    /* ---------- Panel lateral ---------- */
+
+    .wh-panel {
+        position:sticky;
+        top:14px;
+        padding:16px;
+    }
+
+    .wh-panel-empty {
+        text-align:center;
+        padding:34px 12px;
+        color:var(--wh-muted);
+        font-size:12.5px;
+        line-height:1.6;
+    }
+
+    .wh-panel-empty .ico {
+        width:44px;
+        height:44px;
+        margin:0 auto 10px;
+        border-radius:12px;
+        background:var(--wh-blue-soft);
+        color:var(--wh-blue);
+        display:flex;
+        align-items:center;
+        justify-content:center;
+    }
+
+    .wh-panel-empty .ico svg {
+        width:22px;
+        height:22px;
+        fill:none;
+        stroke:currentColor;
+        stroke-width:1.6;
+        stroke-linecap:round;
+        stroke-linejoin:round;
+    }
+
+    .wh-panel-head {
+        display:flex;
+        align-items:flex-start;
+        justify-content:space-between;
+        gap:8px;
+    }
+
+    .wh-panel-title {
+        font-size:15px;
+        font-weight:700;
+        color:var(--wh-ink);
+        margin:0;
+        line-height:1.3;
+    }
+
+    .wh-badge {
+        display:inline-block;
+        margin-top:6px;
+        padding:2px 9px;
+        border-radius:20px;
+        font-size:10.5px;
+        font-weight:600;
+    }
+
+    .wh-badge.ok    { background:#dcfce7; color:#166534; }
+    .wh-badge.warn  { background:#fef3c7; color:#92400e; }
+    .wh-badge.crit  { background:#fee2e2; color:#991b1b; }
+    .wh-badge.empty { background:#f1f5f9; color:#64748b; }
+
+    .wh-x {
+        background:none;
+        border:none;
+        font-size:17px;
+        line-height:1;
+        cursor:pointer;
+        color:var(--wh-muted);
+        padding:2px 6px;
+        border-radius:6px;
+    }
+
+    .wh-x:hover {
+        background:#f1f5f9;
+        color:var(--wh-ink);
+    }
+
+    .wh-meta {
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:8px 12px;
+        margin:14px 0;
+        padding:11px 12px;
+        background:#f8fafc;
+        border:1px solid var(--wh-line);
+        border-radius:10px;
+    }
+
+    .wh-meta div span {
+        display:block;
+        font-size:10.5px;
+        color:var(--wh-muted);
+    }
+
+    .wh-meta div strong {
+        font-size:12.5px;
+        color:var(--wh-ink);
+        font-variant-numeric:tabular-nums;
+    }
+
+    .wh-panel-sec {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        font-size:12.5px;
+        font-weight:700;
+        color:var(--wh-ink);
+        margin-bottom:8px;
+    }
+
+    .wh-prod-list {
+        display:flex;
+        flex-direction:column;
+        gap:7px;
+        max-height:290px;
+        overflow-y:auto;
+        padding-right:2px;
+    }
+
+    .wh-prod {
+        display:flex;
+        gap:9px;
+        padding:9px 10px;
+        border:1px solid var(--wh-line);
+        border-radius:9px;
+        background:#fff;
+    }
+
+    .wh-prod .d {
+        width:8px;
+        height:8px;
+        border-radius:50%;
+        margin-top:5px;
+        flex-shrink:0;
+    }
+
+    .wh-prod .d.ok   { background:#22c55e; }
+    .wh-prod .d.warn { background:#f59e0b; }
+    .wh-prod .d.crit { background:#ef4444; }
+
+    .wh-prod .n {
+        font-size:12.5px;
+        font-weight:600;
+        color:var(--wh-ink);
+        line-height:1.3;
+    }
+
+    .wh-prod .l {
+        font-size:10.8px;
+        color:var(--wh-muted);
+        margin-top:2px;
+    }
+
+    .wh-prod .l b {
+        font-weight:600;
+        color:var(--wh-text);
+    }
+
+    .wh-prod .l .vc-warn { color:#b45309; font-weight:600; }
+    .wh-prod .l .vc-crit { color:#dc2626; font-weight:600; }
+
+    .wh-panel-total {
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        margin-top:10px;
+        padding:9px 12px;
+        background:#f0fdf4;
+        border:1px solid #bbf7d0;
+        border-radius:9px;
+        font-size:12px;
+    }
+
+    .wh-panel-cta {
+        width:100%;
+        margin-top:12px;
+        padding:11px 14px;
+        border:none;
+        border-radius:9px;
+        background:var(--wh-blue);
+        color:#fff;
+        font-size:13px;
+        font-weight:600;
+        cursor:pointer;
+        transition:background .15s;
+    }
+
+    .wh-panel-cta:hover {
+        background:#1d4ed8;
+    }
+
+    /* ---------- Modal ---------- */
 
     .wh-overlay {
         display:none;
         position:fixed;
         inset:0;
-        background:rgba(15,23,42,.48);
-        backdrop-filter:blur(2px);
-        -webkit-backdrop-filter:blur(2px);
-        z-index:99999 !important;
-        align-items:stretch;
-        justify-content:flex-end;
-        padding:0;
+        background:rgba(15,23,42,.45);
+        z-index:1000;
+        align-items:center;
+        justify-content:center;
+        padding:12px;
     }
 
     .wh-overlay.open {
@@ -332,57 +716,53 @@
 
     .wh-modal {
         background:#fff;
-        border-radius:18px 0 0 18px;
-        width:560px;
-        max-width:min(94vw, 560px);
-        height:100vh;
-        max-height:100vh;
+        border-radius:14px;
+        width:650px;
+        max-width:96vw;
+        max-height:92vh;
         overflow-y:auto;
-        box-shadow:-18px 0 55px rgba(15,23,42,.20);
-        border-left:1px solid rgba(255,255,255,.7);
-        animation:whDrawerIn .22s cubic-bezier(.2,.75,.25,1);
-        position:relative;
+        box-shadow:0 20px 50px rgba(15,23,42,.22);
+        animation:mIn .16s ease;
     }
 
-    @keyframes whDrawerIn {
-        from { transform:translateX(35px); opacity:.65; }
-        to { transform:translateX(0); opacity:1; }
+    @keyframes mIn {
+        from { transform:scale(.96); opacity:0; }
+        to   { transform:scale(1);   opacity:1; }
     }
 
     .wh-modal-hd {
-        padding:20px 22px;
-        border-bottom:1px solid #e8edf3;
+        padding:15px 20px;
+        border-bottom:1px solid var(--wh-line);
         display:flex;
         align-items:center;
         justify-content:space-between;
         position:sticky;
         top:0;
-        background:linear-gradient(135deg,#ffffff 0%,#f7f9fc 100%);
+        background:#fff;
         z-index:5;
     }
 
     .wh-modal-bd {
-        padding:20px 22px 26px;
+        padding:20px;
     }
 
     .wh-modal-ft {
-        padding:14px 22px;
-        border-top:1px solid #e8edf3;
+        padding:13px 20px;
+        border-top:1px solid var(--wh-line);
         display:flex;
         gap:8px;
         justify-content:flex-end;
         position:sticky;
         bottom:0;
-        background:rgba(255,255,255,.97);
+        background:#fff;
         z-index:5;
-        box-shadow:0 -8px 24px rgba(15,23,42,.04);
     }
 
     .wh-info-panel {
-        background:#f5f8fc;
-        border:1px solid #e7edf5;
-        border-radius:11px;
-        padding:14px;
+        background:#f8fafc;
+        border:1px solid var(--wh-line);
+        border-radius:10px;
+        padding:6px 12px;
         margin-bottom:16px;
     }
 
@@ -391,8 +771,8 @@
         justify-content:space-between;
         gap:10px;
         font-size:12px;
-        padding:5px 0;
-        border-bottom:1px solid #f0f0f0;
+        padding:7px 0;
+        border-bottom:1px solid var(--wh-line);
     }
 
     .wh-info-row:last-child {
@@ -400,19 +780,19 @@
     }
 
     .wh-info-label {
-        color:#8c8c8c;
+        color:var(--wh-muted);
     }
 
     .wh-info-val {
         font-weight:600;
-        color:#1a1a2e;
+        color:var(--wh-ink);
         text-align:right;
     }
 
     .m-label {
         font-size:11px;
         font-weight:600;
-        color:#595959;
+        color:var(--wh-text);
         display:block;
         margin:12px 0 4px;
     }
@@ -425,24 +805,24 @@
     .m-input {
         width:100%;
         padding:9px 11px;
-        border:1px solid #e2e8f0;
-        border-radius:7px;
+        border:1px solid var(--wh-line);
+        border-radius:8px;
         font-size:13px;
         outline:none;
-        background:white;
+        background:#fff;
         box-sizing:border-box;
     }
 
     .m-select:focus,
     .m-input:focus {
-        border-color:#1890ff;
+        border-color:var(--wh-blue);
     }
 
     .m-textarea {
         width:100%;
         padding:9px 11px;
-        border:1px solid #e2e8f0;
-        border-radius:7px;
+        border:1px solid var(--wh-line);
+        border-radius:8px;
         font-size:13px;
         outline:none;
         resize:vertical;
@@ -452,7 +832,7 @@
     .wh-btn {
         padding:9px 16px;
         border:none;
-        border-radius:7px;
+        border-radius:8px;
         font-size:13px;
         font-weight:600;
         cursor:pointer;
@@ -460,7 +840,7 @@
     }
 
     .wh-btn:hover {
-        opacity:.85;
+        opacity:.88;
     }
 
     .wh-btn:disabled {
@@ -468,34 +848,22 @@
         cursor:not-allowed;
     }
 
-    .wh-btn-primary {
-        background:#1890ff;
-        color:white;
-    }
-
-    .wh-btn-danger {
-        background:#ff4d4f;
-        color:white;
-    }
-
-    .wh-btn-ghost {
-        background:#f0f0f0;
-        color:#595959;
-    }
+    .wh-btn-primary { background:var(--wh-blue); color:#fff; }
+    .wh-btn-danger  { background:#ef4444; color:#fff; }
+    .wh-btn-ghost   { background:#f1f5f9; color:var(--wh-text); }
 
     .wh-btn-add {
-        background:#f0f7ff;
-        color:#1677ff;
-        border:1px solid #91caff;
+        background:var(--wh-blue-soft);
+        color:var(--wh-blue);
+        border:1px solid #bfdbfe;
     }
 
     .wh-partida {
-        border:1px solid #e5eaf1;
-        border-radius:11px;
-        padding:14px;
+        border:1px solid var(--wh-line);
+        border-radius:10px;
+        padding:13px;
         margin-top:10px;
         background:#fff;
-        box-shadow:0 2px 8px rgba(20,40,70,.035);
     }
 
     .wh-partida-header {
@@ -508,14 +876,14 @@
     .wh-partida-title {
         font-size:12px;
         font-weight:700;
-        color:#1a1a2e;
+        color:var(--wh-ink);
     }
 
     .wh-partida-remove {
         border:none;
-        background:#fff1f0;
-        color:#cf1322;
-        border-radius:5px;
+        background:#fef2f2;
+        color:#b91c1c;
+        border-radius:6px;
         padding:5px 9px;
         cursor:pointer;
         font-size:11px;
@@ -536,17 +904,17 @@
 
     .wh-stock-note {
         font-size:10px;
-        color:#8c8c8c;
+        color:var(--wh-muted);
         margin-top:4px;
     }
 
     .wh-empty-list {
-        background:#fafafa;
-        border:1px dashed #d9d9d9;
-        border-radius:8px;
+        background:#f8fafc;
+        border:1px dashed var(--wh-line-strong);
+        border-radius:9px;
         padding:15px;
         text-align:center;
-        color:#8c8c8c;
+        color:var(--wh-muted);
         font-size:12px;
     }
 
@@ -554,10 +922,10 @@
         display:flex;
         justify-content:space-between;
         align-items:center;
-        background:#f0f8f2;
-        border:1px solid #b8dcc3;
+        background:#f0fdf4;
+        border:1px solid #bbf7d0;
         padding:10px 13px;
-        border-radius:8px;
+        border-radius:9px;
         margin-top:12px;
         font-size:12px;
     }
@@ -566,12 +934,12 @@
         position:fixed;
         bottom:24px;
         right:24px;
-        background:#1a1a2e;
-        color:white;
+        background:var(--wh-ink);
+        color:#fff;
         padding:12px 20px;
-        border-radius:8px;
+        border-radius:9px;
         font-size:13px;
-        z-index:100000 !important;
+        z-index:2000;
         opacity:0;
         transform:translateY(10px);
         transition:all .25s;
@@ -584,9 +952,25 @@
         transform:translateY(0);
     }
 
-    @media (max-width:900px) {
+    /* ---------- Responsive ---------- */
+
+    @media (max-width:1200px) {
+        .wh-layout {
+            grid-template-columns:minmax(0,1fr);
+        }
+
+        .wh-panel {
+            position:static;
+        }
+
         .wh-kpi-grid {
-            grid-template-columns:repeat(2,1fr) !important;
+            grid-template-columns:repeat(3,minmax(0,1fr));
+        }
+    }
+
+    @media (max-width:700px) {
+        .wh-kpi-grid {
+            grid-template-columns:repeat(2,minmax(0,1fr));
         }
     }
 
@@ -596,63 +980,60 @@
             grid-template-columns:1fr;
         }
 
-        .wh-modal {
-            width:100%;
-            max-width:100%;
-            border-radius:0;
-        }
-
         .wh-modal-bd {
-            padding:16px;
+            padding:14px;
         }
 
         .wh-modal-ft {
             flex-wrap:wrap;
-            padding:12px 16px;
-        }
-
-        .wh-modal-ft .wh-btn {
-            flex:1 1 auto;
         }
     }
 </style>
 
 <div class="wh-page">
 
-    {{-- HEADER --}}
+    {{-- CABECERA --}}
 
-    <div class="wh-card" style="padding:16px 22px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;border-left:5px solid #1890ff;flex-wrap:wrap;gap:10px;">
-        <div style="display:flex;align-items:center;gap:14px;">
-            <div style="width:48px;height:48px;border-radius:12px;background:#e6f0ff;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">
-                🏭
-            </div>
-
-            <div>
-                <h1 style="font-size:20px;font-weight:700;margin:0;color:#1a1a2e;">
-                    Plano del Almacén
-                </h1>
-
-                <p style="font-size:12px;color:#8c8c8c;margin:2px 0 0;">
-                    Vista interactiva · Haz clic en cualquier ubicación para consultar o asignar partidas
-                </p>
-            </div>
+    <div class="wh-head">
+        <div>
+            <h1>Mapa del Almacén</h1>
+            <p>Haz clic en una ubicación para ver su contenido y asignar partidas</p>
         </div>
 
-        <span style="font-size:12px;color:#8c8c8c;">
-            🕒 {{ now()->format('d/m/Y H:i') }}
-        </span>
+        <div class="wh-head-tools">
+            <div class="wh-tab-bar">
+                @foreach($niveles as $n)
+                    <div
+                        class="wh-tab {{ $n === 1 ? 'active' : '' }}"
+                        onclick="showNivel({{ $n }}, this)"
+                    >
+                        Nivel {{ $n }}
+                    </div>
+                @endforeach
+            </div>
+
+            <select class="wh-select-sector" id="whSectorFilter" onchange="filterSector(this.value)">
+                <option value="all">Todos los sectores</option>
+                @foreach($filas as $fila)
+                    <option value="{{ $fila }}">Sector {{ $fila }}</option>
+                @endforeach
+                <option value="R">Poca rotación</option>
+            </select>
+
+            <span class="wh-clock">{{ now()->format('d/m/Y H:i') }}</span>
+        </div>
     </div>
 
     {{-- MENSAJES --}}
 
     @if(session('success'))
-        <div style="background:#f6ffed;border:1px solid #b7eb8f;border-radius:8px;padding:12px 18px;margin-bottom:16px;color:#237804;font-size:13px;font-weight:500;">
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;padding:11px 16px;margin-bottom:14px;color:#166534;font-size:13px;font-weight:500;">
             ✅ {{ session('success') }}
         </div>
     @endif
 
     @if(session('error'))
-        <div style="background:#fff2f0;border:1px solid #ffccc7;border-radius:8px;padding:12px 18px;margin-bottom:16px;color:#cf1322;font-size:13px;">
+        <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:9px;padding:11px 16px;margin-bottom:14px;color:#b91c1c;font-size:13px;">
             ❌ {{ session('error') }}
         </div>
     @endif
@@ -660,229 +1041,302 @@
     {{-- KPIs --}}
 
     <div class="wh-kpi-grid">
-        <div class="wh-kpi" style="border-top-color:#1890ff;">
-            <p class="wh-kpi-label">Total slots</p>
-            <p class="wh-kpi-value" style="color:#1890ff;">{{ $totalSlots }}</p>
+
+        <div class="wh-kpi">
+            <div class="wh-kpi-ico" style="background:#eff6ff;color:#2563eb;">
+                <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+            </div>
+            <div>
+                <p class="wh-kpi-label">Total slots</p>
+                <p class="wh-kpi-value">{{ $totalSlots }}</p>
+            </div>
         </div>
 
-        <div class="wh-kpi" style="border-top-color:#52c41a;">
-            <p class="wh-kpi-label">Ocupados</p>
-            <p class="wh-kpi-value" style="color:#52c41a;">{{ $ocupados }}</p>
+        <div class="wh-kpi">
+            <div class="wh-kpi-ico" style="background:#f0fdf4;color:#16a34a;">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+            </div>
+            <div>
+                <p class="wh-kpi-label">Ocupados</p>
+                <p class="wh-kpi-value">{{ $ocupados }}</p>
+                <p class="wh-kpi-sub">{{ $pctOcupados }} %</p>
+            </div>
         </div>
 
-        <div class="wh-kpi" style="border-top-color:#bfbfbf;">
-            <p class="wh-kpi-label">Libres</p>
-            <p class="wh-kpi-value" style="color:#bfbfbf;">{{ $libres }}</p>
+        <div class="wh-kpi">
+            <div class="wh-kpi-ico" style="background:#f1f5f9;color:#64748b;">
+                <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg>
+            </div>
+            <div>
+                <p class="wh-kpi-label">Libres</p>
+                <p class="wh-kpi-value">{{ $libres }}</p>
+                <p class="wh-kpi-sub">{{ $pctLibres }} %</p>
+            </div>
         </div>
 
-        <div class="wh-kpi" style="border-top-color:#722ed1;">
-            <p class="wh-kpi-label">Productos distintos</p>
-            <p class="wh-kpi-value" style="color:#722ed1;">{{ $productosDistintos }}</p>
+        <div class="wh-kpi">
+            <div class="wh-kpi-ico" style="background:#f5f3ff;color:#7c3aed;">
+                <svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><circle cx="7.5" cy="8.5" r="1"/></svg>
+            </div>
+            <div>
+                <p class="wh-kpi-label">Productos distintos</p>
+                <p class="wh-kpi-value">{{ $productosDistintos }}</p>
+            </div>
         </div>
+
+        <div class="wh-kpi">
+            <div class="wh-kpi-ico" style="background:#fef2f2;color:#dc2626;">
+                <svg viewBox="0 0 24 24"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18v.01"/></svg>
+            </div>
+            <div>
+                <p class="wh-kpi-label">Alertas</p>
+                <p class="wh-kpi-value">{{ $alertas }}</p>
+                <p class="wh-kpi-sub">Vencidas o por vencer</p>
+            </div>
+        </div>
+
     </div>
 
-    {{-- PLANO --}}
+    {{-- MAPA + PANEL --}}
 
-    <div class="wh-card" style="padding:20px;">
+    <div class="wh-layout">
 
-        <div class="wh-tab-bar">
-            @foreach($niveles as $n)
-                <div
-                    class="wh-tab {{ $n === 1 ? 'active' : '' }}"
-                    onclick="showNivel({{ $n }}, this)"
-                >
-                    Nivel {{ $n }}
-                </div>
-            @endforeach
-        </div>
+        <div class="wh-card wh-map-card">
 
-        @foreach($niveles as $nivel)
+            @foreach($niveles as $nivel)
 
-            <div class="wh-nivel {{ $nivel === 1 ? 'active' : '' }}" id="nivel{{ $nivel }}">
+                <div class="wh-nivel {{ $nivel === 1 ? 'active' : '' }}" id="nivel{{ $nivel }}">
 
-                @foreach($filas as $fila)
+                    <div class="wh-floor-scroll">
+                        <div class="wh-floor">
 
-                    <div class="wh-fila-label">
-                        Fila {{ $fila }}
-                    </div>
+                            {{-- SECTORES / RACKS --}}
 
-                    <div class="wh-fila-scroll">
-                        <div class="wh-fila-row">
+                            <div class="wh-main">
 
-                            {{-- RACKS --}}
+                                @foreach($filas as $fila)
 
-                            @foreach($espacios as $espacio)
+                                    <div class="wh-sector" data-sector-key="{{ $fila }}">
 
-                                @php
-                                    $eLabel = $fila . $espacio;
-                                @endphp
+                                        <div class="wh-fila-label">
+                                            Sector {{ $fila }} · Racks
+                                        </div>
 
-                                <div class="rack-block">
+                                        <div class="wh-racks" style="grid-template-columns:repeat({{ count($espacios) }},minmax(0,1fr));">
 
-                                    <div class="rack-header">
-                                        Espacio {{ $eLabel }}
+                                            @foreach($espacios as $espacio)
+
+                                                @php
+                                                    $eLabel = $fila . $espacio;
+                                                @endphp
+
+                                                <div class="rack-block">
+
+                                                    <div class="rack-header">
+                                                        {{ $eLabel }}
+                                                    </div>
+
+                                                    <div class="rack-slots">
+
+                                                        @foreach($slots as $slot)
+
+                                                            @php
+                                                                $cell = $racks->get("{$nivel}-{$fila}-{$espacio}-{$slot}");
+
+                                                                $partidas = $cell
+                                                                    ? $cell->existencias
+                                                                    : collect();
+
+                                                                $ocupada = $partidas->isNotEmpty();
+
+                                                                $estado = $estadoDe($partidas);
+
+                                                                $cantidadTotal = $partidas->sum('cantidad');
+
+                                                                $etiq = $ocupada
+                                                                    ? $partidas->count() . ' partidas · ' . number_format((float)$cantidadTotal, 2) . ' u.'
+                                                                    : '— libre';
+
+                                                                $cid = $cell ? $cell->id : '';
+                                                            @endphp
+
+                                                            <div
+                                                                class="wh-slot {{ $estado }}"
+                                                                id="slot-{{ $cid }}"
+                                                                data-id="{{ $cid }}"
+                                                                data-label="Nivel {{ $nivel }} · Esp. {{ $eLabel }} · Slot {{ $slot }}"
+                                                                data-sector="Sector {{ $fila }}"
+                                                                data-nivel="{{ $nivel }}"
+                                                                data-estado="{{ $estado }}"
+                                                                data-partidas="{{ $mapPartidas($partidas) }}"
+                                                                title="{{ $eLabel }} · Slot {{ $slot }} — {{ $etiq }}"
+                                                                onclick="selectSlot(this)"
+                                                            >
+                                                                <span class="sn">{{ $slot }}</span>
+                                                                <span class="sq">{{ $ocupada ? number_format((float)$cantidadTotal, 0) : '' }}</span>
+                                                            </div>
+
+                                                        @endforeach
+
+                                                    </div>
+                                                </div>
+
+                                            @endforeach
+
+                                        </div>
                                     </div>
 
-                                    <div class="rack-slots">
+                                    @if(!$loop->last)
+                                        <div class="wh-pasillo">
+                                            <span class="arrow">←</span>
+                                            Pasillo principal
+                                            <span class="arrow">→</span>
+                                        </div>
+                                    @endif
 
-                                        @foreach($slots as $slot)
+                                @endforeach
 
-                                            @php
-                                                $cell = $racks->get("{$nivel}-{$fila}-{$espacio}-{$slot}");
-
-                                                $partidas = $cell
-                                                    ? $cell->existencias
-                                                    : collect();
-
-                                                $ocupada = $partidas->isNotEmpty();
-
-                                                $estado = $ocupada ? 'ok' : 'empty';
-
-                                                $cantidadTotal = $partidas->sum('cantidad');
-
-                                                $etiq = $ocupada
-                                                    ? $partidas->count() . ' partidas · ' . number_format((float)$cantidadTotal, 2) . ' u.'
-                                                    : '— libre';
-
-                                                $cid = $cell ? $cell->id : '';
-
-                                                $dot = $dotColor[$estado] ?? '#d0d0d0';
-                                            @endphp
-
-                                            <div
-                                                class="wh-slot {{ $estado }}"
-                                                id="slot-{{ $cid }}"
-                                                data-id="{{ $cid }}"
-                                                data-label="Nivel {{ $nivel }} · Esp. {{ $eLabel }} · Slot {{ $slot }}"
-                                                data-partidas="{{ $partidas->map(function($item) {
-                                                    return [
-                                                        'product_id' => $item->product_id,
-                                                        'product_nombre' => optional($item->product)->nombre,
-                                                        'product_sku' => optional($item->product)->sku,
-                                                        'product_stock' => optional($item->product)->stock,
-                                                        'cantidad' => $item->cantidad,
-                                                        'lote' => $item->lote,
-                                                        'fecha_vencimiento' => $item->fecha_vencimiento
-                                                            ? \Carbon\Carbon::parse($item->fecha_vencimiento)->format('Y-m-d')
-                                                            : '',
-                                                        'observaciones' => $item->observaciones,
-                                                    ];
-                                                })->toJson() }}"
-                                                onclick="openModal(this)"
-                                            >
-                                                <div class="slot-dot" style="background:{{ $dot }};"></div>
-
-                                                <span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:115px;">
-                                                    {{ $etiq }}
-                                                </span>
-                                            </div>
-
-                                        @endforeach
-
-                                    </div>
-                                </div>
-
-                            @endforeach
+                            </div>
 
                             {{-- ZONA DE POCA ROTACIÓN --}}
 
-                            @if($fila === 'A')
+                            @php
+                                $totalRot = $rotacionPorNivel[$nivel];
+                            @endphp
 
-                                @php
-                                    $totalRot = $rotacionPorNivel[$nivel];
-                                @endphp
+                            <div class="zona-rot" data-sector-key="R">
 
-                                <div class="zona-rot">
-
-                                    <div class="zona-rot-title">
-                                        🟠 Poca rotación · N{{ $nivel }} ({{ $totalRot }})
-                                    </div>
-
-                                    <div class="zona-rot-grid">
-
-                                        @for($rSlot = 1; $rSlot <= $totalRot; $rSlot++)
-
-                                            @php
-                                                $rCell = $rotacion->get("{$nivel}-{$rSlot}");
-
-                                                $rPartidas = $rCell
-                                                    ? $rCell->existencias
-                                                    : collect();
-
-                                                $rOcupada = $rPartidas->isNotEmpty();
-
-                                                $rCantidad = $rPartidas->sum('cantidad');
-
-                                                $rEtiqueta = $rOcupada
-                                                    ? 'ZR' . $rSlot . ' · ' . number_format((float)$rCantidad, 0) . ' u.'
-                                                    : 'ZR' . $rSlot . ' · libre';
-                                            @endphp
-
-                                            <div
-                                                class="zona-slot {{ $rOcupada ? '' : 'empty' }}"
-                                                data-id="{{ $rCell ? $rCell->id : '' }}"
-                                                data-label="Rotación N{{ $nivel }} · Espacio {{ $rSlot }}"
-                                                data-partidas="{{ $rPartidas->map(function($item) {
-                                                    return [
-                                                        'product_id' => $item->product_id,
-                                                        'product_nombre' => optional($item->product)->nombre,
-                                                        'product_sku' => optional($item->product)->sku,
-                                                        'product_stock' => optional($item->product)->stock,
-                                                        'cantidad' => $item->cantidad,
-                                                        'lote' => $item->lote,
-                                                        'fecha_vencimiento' => $item->fecha_vencimiento
-                                                            ? \Carbon\Carbon::parse($item->fecha_vencimiento)->format('Y-m-d')
-                                                            : '',
-                                                        'observaciones' => $item->observaciones,
-                                                    ];
-                                                })->toJson() }}"
-                                                onclick="openModal(this)"
-                                            >
-                                                {{ $rEtiqueta }}
-                                            </div>
-
-                                        @endfor
-
-                                    </div>
+                                <div class="zona-rot-title">
+                                    Poca rotación
+                                    <small>Nivel {{ $nivel }} · {{ $totalRot }} espacios</small>
                                 </div>
 
-                            @endif
+                                <div class="zona-rot-grid">
+
+                                    @for($rSlot = 1; $rSlot <= $totalRot; $rSlot++)
+
+                                        @php
+                                            $rCell = $rotacion->get("{$nivel}-{$rSlot}");
+
+                                            $rPartidas = $rCell
+                                                ? $rCell->existencias
+                                                : collect();
+
+                                            $rOcupada = $rPartidas->isNotEmpty();
+
+                                            $rEstado = $estadoDe($rPartidas);
+
+                                            $rCantidad = $rPartidas->sum('cantidad');
+                                        @endphp
+
+                                        <div
+                                            class="wh-slot zona-slot {{ $rEstado }}"
+                                            data-id="{{ $rCell ? $rCell->id : '' }}"
+                                            data-label="Rotación N{{ $nivel }} · Espacio {{ $rSlot }}"
+                                            data-sector="Poca rotación"
+                                            data-nivel="{{ $nivel }}"
+                                            data-estado="{{ $rEstado }}"
+                                            data-partidas="{{ $mapPartidas($rPartidas) }}"
+                                            title="ZR{{ $rSlot }} — {{ $rOcupada ? number_format((float)$rCantidad, 0) . ' u.' : 'libre' }}"
+                                            onclick="selectSlot(this)"
+                                        >
+                                            <span class="sn">ZR{{ $rSlot }}</span>
+                                            <span class="sq">{{ $rOcupada ? number_format((float)$rCantidad, 0) : '' }}</span>
+                                        </div>
+
+                                    @endfor
+
+                                </div>
+                            </div>
 
                         </div>
                     </div>
 
-                    @if(!$loop->last)
-                        <div class="wh-pasillo">
-                            ← &nbsp; PASILLO CENTRAL &nbsp; →
-                        </div>
-                    @endif
+                </div>
 
-                @endforeach
+            @endforeach
 
-            </div>
+            {{-- LEYENDA --}}
 
-        @endforeach
+            <div class="wh-legend">
 
-        {{-- LEYENDA --}}
+                <div class="leg-item">
+                    <div class="leg-dot" style="background:#dcfce7;border:1px solid #86efac;"></div>
+                    Ocupada
+                </div>
 
-        <div class="wh-legend">
+                <div class="leg-item">
+                    <div class="leg-dot" style="background:#fef3c7;border:1px solid #fcd34d;"></div>
+                    Por vencer (≤ {{ $diasAlerta }} días)
+                </div>
 
-            <div class="leg-item">
-                <div class="leg-dot" style="background:#EAFBEA;border:1.5px solid #52c41a;"></div>
-                Ubicación ocupada
-            </div>
+                <div class="leg-item">
+                    <div class="leg-dot" style="background:#fee2e2;border:1px solid #fca5a5;"></div>
+                    Vencida
+                </div>
 
-            <div class="leg-item">
-                <div class="leg-dot" style="background:#FFF3E0;border:1.5px solid #FF9800;"></div>
-                Poca rotación
-            </div>
+                <div class="leg-item">
+                    <div class="leg-dot" style="background:#f8fafc;border:1px dashed #cbd5e1;"></div>
+                    Libre
+                </div>
 
-            <div class="leg-item">
-                <div class="leg-dot" style="background:#f5f5f5;border:1.5px solid #d0d0d0;"></div>
-                Libre
+                <div class="leg-item">
+                    <div class="leg-dot" style="background:#fff8ef;border:1px solid #fdba74;"></div>
+                    Zona de poca rotación
+                </div>
+
             </div>
 
         </div>
+
+        {{-- PANEL LATERAL --}}
+
+        <aside class="wh-card wh-panel" id="whPanel">
+
+            <div class="wh-panel-empty" id="pEmpty">
+                <div class="ico">
+                    <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                </div>
+                Selecciona una ubicación del mapa<br>para ver los productos que contiene.
+            </div>
+
+            <div id="pBody" style="display:none;">
+
+                <div class="wh-panel-head">
+                    <div>
+                        <p class="wh-panel-title" id="pTitle"></p>
+                        <span class="wh-badge" id="pBadge"></span>
+                    </div>
+
+                    <button type="button" class="wh-x" onclick="closePanel()" aria-label="Cerrar panel">✕</button>
+                </div>
+
+                <div class="wh-meta">
+                    <div><span>Sector</span><strong id="pSector">—</strong></div>
+                    <div><span>Nivel</span><strong id="pNivel">—</strong></div>
+                    <div><span>Partidas</span><strong id="pCount">0</strong></div>
+                    <div><span>Cantidad</span><strong id="pQty">0 u.</strong></div>
+                </div>
+
+                <div class="wh-panel-sec">
+                    <span>Productos</span>
+                    <span style="font-size:11px;font-weight:500;color:var(--wh-muted);" id="pProdCount"></span>
+                </div>
+
+                <div class="wh-prod-list" id="pList"></div>
+
+                <div class="wh-panel-total">
+                    <span>Total en la ubicación</span>
+                    <strong id="pTotal">0.00 u.</strong>
+                </div>
+
+                <button type="button" class="wh-panel-cta" id="pCta" onclick="openSelected()">
+                    Ver detalle
+                </button>
+
+            </div>
+
+        </aside>
 
     </div>
 </div>
@@ -897,19 +1351,19 @@
 
             <div>
                 <p
-                    style="font-weight:700;font-size:15px;margin:0;color:#1a1a2e;"
+                    style="font-weight:700;font-size:15px;margin:0;color:#0f172a;"
                     id="mTitle"
                 ></p>
 
                 <p
-                    style="font-size:12px;color:#8c8c8c;margin:2px 0 0;"
+                    style="font-size:12px;color:#64748b;margin:2px 0 0;"
                     id="mSub"
                 ></p>
             </div>
 
             <button
                 onclick="closeModal()"
-                style="background:none;border:none;font-size:20px;cursor:pointer;color:#8c8c8c;padding:2px 6px;"
+                style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748b;padding:2px 6px;"
             >
                 ✕
             </button>
@@ -943,11 +1397,11 @@
 
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:10px;">
 
-                <div style="font-size:13px;font-weight:700;color:#1a1a2e;">
+                <div style="font-size:13px;font-weight:700;color:#0f172a;">
                     Partidas en esta ubicación
                 </div>
 
-                <span style="font-size:10px;color:#8c8c8c;">
+                <span style="font-size:10px;color:#64748b;">
                     Producto · Lote · Vencimiento · Cantidad
                 </span>
 
@@ -967,11 +1421,11 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-top:22px;gap:10px;">
 
                     <div>
-                        <div style="font-size:13px;font-weight:700;color:#1a1a2e;">
+                        <div style="font-size:13px;font-weight:700;color:#0f172a;">
                             Administrar partidas
                         </div>
 
-                        <div style="font-size:11px;color:#8c8c8c;margin-top:3px;">
+                        <div style="font-size:11px;color:#64748b;margin-top:3px;">
                             Puedes agregar varios productos y lotes en una misma ubicación.
                         </div>
                     </div>
@@ -1048,19 +1502,16 @@
 </script>
 
 <script>
-// El modal se mueve directamente al body para evitar que los contenedores
-// del layout creen un contexto de apilamiento por debajo del menú principal.
-const whOverlayElement = document.getElementById('whOverlay');
-if (whOverlayElement && whOverlayElement.parentElement !== document.body) {
-    document.body.appendChild(whOverlayElement);
-}
-
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
 let currentEl = null;
+let selectedEl = null;
 let partidaCounter = 0;
 
 const IS_ADMIN = @json($role == 'admin');
+const DIAS_ALERTA = @json($diasAlerta);
+
+/* ---------- Niveles y filtro de sector ---------- */
 
 function showNivel(n, el) {
     document.querySelectorAll('.wh-nivel').forEach(d => {
@@ -1074,7 +1525,132 @@ function showNivel(n, el) {
     document.getElementById('nivel' + n).classList.add('active');
 
     el.classList.add('active');
+
+    closePanel();
 }
+
+function filterSector(value) {
+    document.querySelectorAll('[data-sector-key]').forEach(node => {
+        const oculto = value !== 'all' && node.dataset.sectorKey !== value;
+        node.classList.toggle('dim', oculto);
+    });
+}
+
+/* ---------- Panel lateral ---------- */
+
+function venceInfo(fecha) {
+    if (!fecha) return { estado: 'ok', texto: 'Sin vencimiento' };
+
+    const f = new Date(fecha + 'T00:00:00');
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+
+    const dias = Math.round((f - hoy) / 86400000);
+
+    if (dias < 0) return { estado: 'crit', texto: formatDate(fecha) };
+    if (dias <= DIAS_ALERTA) return { estado: 'warn', texto: formatDate(fecha) };
+
+    return { estado: 'ok', texto: formatDate(fecha) };
+}
+
+function selectSlot(el) {
+    if (selectedEl) {
+        selectedEl.classList.remove('selected');
+    }
+
+    selectedEl = el;
+    el.classList.add('selected');
+
+    renderPanel(el);
+}
+
+function renderPanel(el) {
+    let partidas = [];
+
+    try {
+        partidas = JSON.parse(el.dataset.partidas || '[]');
+    } catch (e) {
+        console.error('No se pudieron leer las partidas:', e);
+    }
+
+    const estado = el.dataset.estado || 'empty';
+
+    const badges = {
+        ok: 'Ocupada',
+        warn: 'Por vencer',
+        crit: 'Vencida',
+        empty: 'Libre'
+    };
+
+    const cantidadTotal = partidas.reduce((total, p) => total + Number(p.cantidad || 0), 0);
+
+    document.getElementById('pTitle').textContent = el.dataset.label || 'Ubicación';
+
+    const badge = document.getElementById('pBadge');
+    badge.className = 'wh-badge ' + estado;
+    badge.textContent = badges[estado] || 'Libre';
+
+    document.getElementById('pSector').textContent = el.dataset.sector || '—';
+    document.getElementById('pNivel').textContent = el.dataset.nivel || '—';
+    document.getElementById('pCount').textContent = partidas.length;
+    document.getElementById('pQty').textContent = cantidadTotal.toFixed(2) + ' u.';
+    document.getElementById('pTotal').textContent = cantidadTotal.toFixed(2) + ' u.';
+    document.getElementById('pProdCount').textContent = partidas.length ? '(' + partidas.length + ')' : '';
+
+    const list = document.getElementById('pList');
+
+    if (!partidas.length) {
+        list.innerHTML = `
+            <div class="wh-empty-list">
+                Esta ubicación está libre.
+            </div>
+        `;
+    } else {
+        list.innerHTML = partidas.map(p => {
+            const v = venceInfo(p.fecha_vencimiento);
+            const cls = v.estado === 'ok' ? '' : 'vc-' + v.estado;
+
+            return `
+                <div class="wh-prod">
+                    <span class="d ${v.estado}"></span>
+                    <div>
+                        <div class="n">${escapeHtml(p.product_nombre || 'Producto no disponible')}</div>
+                        <div class="l">
+                            SKU: <b>${escapeHtml(p.product_sku || '—')}</b> &nbsp;·&nbsp; Lote: <b>${escapeHtml(p.lote || '—')}</b>
+                        </div>
+                        <div class="l">
+                            Cant.: <b>${Number(p.cantidad || 0).toFixed(2)} u.</b> &nbsp;·&nbsp;
+                            Vence: <span class="${cls}">${escapeHtml(v.texto)}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    document.getElementById('pCta').textContent = IS_ADMIN ? 'Asignar mercadería' : 'Ver detalle';
+
+    document.getElementById('pEmpty').style.display = 'none';
+    document.getElementById('pBody').style.display = 'block';
+}
+
+function closePanel() {
+    if (selectedEl) {
+        selectedEl.classList.remove('selected');
+        selectedEl = null;
+    }
+
+    document.getElementById('pBody').style.display = 'none';
+    document.getElementById('pEmpty').style.display = 'block';
+}
+
+function openSelected() {
+    if (selectedEl) {
+        openModal(selectedEl);
+    }
+}
+
+/* ---------- Modal de ubicación ---------- */
 
 function getPartidasActuales() {
     if (!currentEl) return [];
@@ -1147,38 +1723,38 @@ function renderPartidasExistentes(partidas) {
         const cantidad = Number(p.cantidad || 0).toFixed(2);
 
         return `
-            <div class="wh-partida" style="background:#fafafa;">
+            <div class="wh-partida" style="background:#f8fafc;">
                 <div class="wh-partida-header">
                     <span class="wh-partida-title">
                         Partida ${index + 1}
                     </span>
-                    <span style="font-size:11px;font-weight:700;color:#237804;">
+                    <span style="font-size:11px;font-weight:700;color:#166534;">
                         ${cantidad} u.
                     </span>
                 </div>
 
-                <div style="font-size:12px;font-weight:600;color:#1a1a2e;">
+                <div style="font-size:12px;font-weight:600;color:#0f172a;">
                     ${escapeHtml(p.product_nombre || 'Producto no disponible')}
                 </div>
 
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;">
 
                     <div>
-                        <div style="font-size:10px;color:#8c8c8c;">SKU</div>
+                        <div style="font-size:10px;color:#64748b;">SKU</div>
                         <div style="font-size:11px;font-weight:600;">
                             ${escapeHtml(p.product_sku || '—')}
                         </div>
                     </div>
 
                     <div>
-                        <div style="font-size:10px;color:#8c8c8c;">Lote</div>
+                        <div style="font-size:10px;color:#64748b;">Lote</div>
                         <div style="font-size:11px;font-weight:600;">
                             ${escapeHtml(p.lote || '—')}
                         </div>
                     </div>
 
                     <div>
-                        <div style="font-size:10px;color:#8c8c8c;">Vencimiento</div>
+                        <div style="font-size:10px;color:#64748b;">Vencimiento</div>
                         <div style="font-size:11px;font-weight:600;">
                             ${escapeHtml(formatDate(p.fecha_vencimiento))}
                         </div>
@@ -1494,6 +2070,12 @@ function closeOnOverlay(event) {
         closeModal();
     }
 }
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+        closeModal();
+    }
+});
 
 function showToast(message) {
     const toast = document.getElementById('whToast');
