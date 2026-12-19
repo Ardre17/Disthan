@@ -1,8 +1,10 @@
+
 <?php
 
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class WarehouseLocation extends Model
@@ -20,11 +22,19 @@ class WarehouseLocation extends Model
         'observaciones',
     ];
 
-    public function product()
+    /**
+     * Relación legacy: producto asociado directamente a la ubicación.
+     * Se conserva por compatibilidad con código anterior.
+     */
+    public function product(): BelongsTo
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(Product::class, 'product_id');
     }
 
+    /**
+     * Existencias reales de esta ubicación.
+     * Una ubicación puede contener varios productos y lotes.
+     */
     public function existencias(): HasMany
     {
         return $this->hasMany(
@@ -33,45 +43,60 @@ class WarehouseLocation extends Model
         )->with('product');
     }
 
+    /**
+     * Indica si la ubicación tiene al menos una partida.
+     */
     public function getOcupadaAttribute(): bool
     {
         if ($this->relationLoaded('existencias')) {
-            return $this->existencias->contains(
-                fn ($item) => (float) $item->cantidad > 0
-            );
+            return $this->existencias->isNotEmpty();
         }
 
-        return $this->existencias()
-            ->where('cantidad', '>', 0)
-            ->exists() || !is_null($this->product_id);
+        return $this->existencias()->exists();
     }
 
+    /**
+     * Cantidad total ubicada, sumando todas sus partidas.
+     */
     public function getCantidadUbicadaAttribute(): float
     {
         if ($this->relationLoaded('existencias')) {
-            return (float) $this->existencias->sum('cantidad');
+            return (float) $this->existencias->sum(
+                fn ($existencia) => (float) $existencia->cantidad
+            );
         }
 
         return (float) $this->existencias()->sum('cantidad');
     }
 
+    /**
+     * Estado visual de la ubicación.
+     */
     public function getColorEstadoAttribute(): string
     {
-        if (!$this->ocupada) {
-            return 'empty';
-        }
-
-        return 'ok';
+        return $this->ocupada ? 'ok' : 'empty';
     }
 
+    /**
+     * Etiqueta resumida para mostrar en el plano.
+     */
     public function getEtiquetaAttribute(): string
     {
         if (!$this->ocupada) {
             return '— libre';
         }
 
-        $cantidad = $this->cantidad_ubicada;
+        $cantidadPartidas = $this->relationLoaded('existencias')
+            ? $this->existencias->count()
+            : $this->existencias()->count();
 
-        return number_format($cantidad, 0) . ' u.';
+        $cantidad = number_format(
+            $this->cantidad_ubicada,
+            2,
+            '.',
+            ''
+        );
+
+        return "{$cantidadPartidas} partidas · {$cantidad} u.";
     }
 }
