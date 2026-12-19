@@ -7,6 +7,7 @@
     $niveles  = [1, 2];
     $filas    = ['A', 'B'];
     $espacios = [1, 2, 3, 4];
+    $espaciosPorFila = ['A' => [1, 2, 3, 4, 5], 'B' => [1, 2, 3, 4]];
     $slots    = [1, 2, 3, 4];
 
     $rotacionPorNivel = [1 => 10, 2 => 5];
@@ -276,7 +277,7 @@
         display:grid;
         grid-template-columns:minmax(0,1fr) 190px;
         gap:12px;
-        min-width:760px;
+        min-width:1000px;
         background:#f8fafc;
         border:1px solid var(--wh-line-strong);
         border-radius:14px;
@@ -470,6 +471,130 @@
         position:static;
         font-size:9.5px;
         opacity:.7;
+    }
+
+    /* ---------- Zonas de apoyo ---------- */
+
+    .wh-row {
+        display:flex;
+        gap:10px;
+        align-items:stretch;
+    }
+
+    .wh-row .wh-racks {
+        flex:1;
+        min-width:0;
+    }
+
+    .wh-aux-col {
+        flex:0 0 118px;
+        display:flex;
+        flex-direction:column;
+        gap:8px;
+    }
+
+    .wh-aux {
+        flex:1;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        justify-content:center;
+        text-align:center;
+        gap:3px;
+        padding:8px;
+        border:1px dashed var(--wh-line-strong);
+        border-radius:10px;
+        background:#f8fafc;
+        color:var(--wh-muted);
+        font-size:10.5px;
+        line-height:1.3;
+    }
+
+    .wh-aux strong {
+        font-size:11.5px;
+        color:var(--wh-navy);
+    }
+
+    .wh-aux svg {
+        width:22px;
+        height:22px;
+        fill:none;
+        stroke:currentColor;
+        stroke-width:1.5;
+        stroke-linecap:round;
+        stroke-linejoin:round;
+        margin-bottom:2px;
+    }
+
+    .wh-aux.armado {
+        background:var(--wh-blue-soft);
+        border-color:#93c5fd;
+        color:#2563eb;
+    }
+
+    .wh-side {
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+        min-width:0;
+    }
+
+    .zona-c {
+        flex:1;
+        background:#f1f5f9;
+        border:1px solid var(--wh-line-strong);
+    }
+
+    .zona-c .zona-rot-title {
+        color:var(--wh-navy);
+    }
+
+    .zona-c .zona-rot-title small {
+        color:var(--wh-muted);
+        opacity:1;
+    }
+
+    .zona-picking {
+        flex:0 0 26%;
+        min-height:110px;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        justify-content:center;
+        text-align:center;
+        gap:3px;
+        padding:10px;
+        background:#fff8ef;
+        border:1px solid #fdba74;
+        border-radius:12px;
+        color:#c2410c;
+        font-size:10.5px;
+        transition:opacity .2s, filter .2s;
+    }
+
+    .zona-picking strong {
+        font-size:12px;
+    }
+
+    .zona-picking svg {
+        width:22px;
+        height:22px;
+        fill:none;
+        stroke:currentColor;
+        stroke-width:1.5;
+        stroke-linecap:round;
+        stroke-linejoin:round;
+    }
+
+    .zona-picking.dim {
+        opacity:.25;
+        filter:grayscale(.6);
+        pointer-events:none;
+    }
+
+    .wh-panel-cta:disabled {
+        background:#cbd5e1;
+        cursor:not-allowed;
     }
 
     /* ---------- Leyenda ---------- */
@@ -1017,7 +1142,8 @@
                 @foreach($filas as $fila)
                     <option value="{{ $fila }}">Sector {{ $fila }}</option>
                 @endforeach
-                <option value="R">Poca rotación</option>
+                <option value="R">Sector C (poca rotación)</option>
+                <option value="P">Zona de picking</option>
             </select>
 
             <span class="wh-clock">{{ now()->format('d/m/Y H:i') }}</span>
@@ -1116,15 +1242,44 @@
 
                                 @foreach($filas as $fila)
 
+                                    @php
+                                        $espaciosFila = $espaciosPorFila[$fila] ?? $espacios;
+                                    @endphp
+
                                     <div class="wh-sector" data-sector-key="{{ $fila }}">
 
                                         <div class="wh-fila-label">
                                             Sector {{ $fila }} · Racks
                                         </div>
 
-                                        <div class="wh-racks" style="grid-template-columns:repeat({{ count($espacios) }},minmax(0,1fr));">
+                                        <div class="wh-row">
 
-                                            @foreach($espacios as $espacio)
+                                        <div class="wh-aux-col">
+
+                                            @if($fila === 'A')
+                                                <div class="wh-aux armado">
+                                                    <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+                                                    <strong>Zona de armado</strong>
+                                                    de pedidos<br>Uso temporal
+                                                </div>
+                                            @else
+                                                <div class="wh-aux">
+                                                    <svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="4" rx="1"/><path d="M6 13v6M18 13v6"/></svg>
+                                                    <strong>Mesa de empaque</strong>
+                                                    (Encomiendas)
+                                                </div>
+
+                                                <div class="wh-aux">
+                                                    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></svg>
+                                                    <strong>Oficina</strong>
+                                                </div>
+                                            @endif
+
+                                        </div>
+
+                                        <div class="wh-racks" style="grid-template-columns:repeat({{ count($espaciosFila) }},minmax(0,1fr));">
+
+                                            @foreach($espaciosFila as $espacio)
 
                                                 @php
                                                     $eLabel = $fila . $espacio;
@@ -1184,6 +1339,8 @@
                                             @endforeach
 
                                         </div>
+
+                                        </div>{{-- /wh-row --}}
                                     </div>
 
                                     @if(!$loop->last)
@@ -1198,55 +1355,65 @@
 
                             </div>
 
-                            {{-- ZONA DE POCA ROTACIÓN --}}
+                            {{-- COLUMNA DERECHA: SECTOR C (POCA ROTACIÓN) + ZONA DE PICKING --}}
 
                             @php
                                 $totalRot = $rotacionPorNivel[$nivel];
                             @endphp
 
-                            <div class="zona-rot" data-sector-key="R">
+                            <div class="wh-side">
 
-                                <div class="zona-rot-title">
-                                    Poca rotación
-                                    <small>Nivel {{ $nivel }} · {{ $totalRot }} espacios</small>
+                                <div class="zona-rot zona-c" data-sector-key="R">
+
+                                    <div class="zona-rot-title">
+                                        Sector C
+                                        <small>Poca rotación · Nivel {{ $nivel }} · {{ $totalRot }} espacios</small>
+                                    </div>
+
+                                    <div class="zona-rot-grid">
+
+                                        @for($rSlot = 1; $rSlot <= $totalRot; $rSlot++)
+
+                                            @php
+                                                $rCell = $rotacion->get("{$nivel}-{$rSlot}");
+
+                                                $rPartidas = $rCell
+                                                    ? $rCell->existencias
+                                                    : collect();
+
+                                                $rOcupada = $rPartidas->isNotEmpty();
+
+                                                $rEstado = $estadoDe($rPartidas);
+
+                                                $rCantidad = $rPartidas->sum('cantidad');
+                                            @endphp
+
+                                            <div
+                                                class="wh-slot zona-slot {{ $rEstado }}"
+                                                data-id="{{ $rCell ? $rCell->id : '' }}"
+                                                data-label="Rotación N{{ $nivel }} · Espacio {{ $rSlot }}"
+                                                data-sector="Sector C · Poca rotación"
+                                                data-nivel="{{ $nivel }}"
+                                                data-estado="{{ $rEstado }}"
+                                                data-partidas="{{ $mapPartidas($rPartidas) }}"
+                                                title="ZR{{ $rSlot }} — {{ $rOcupada ? number_format((float)$rCantidad, 0) . ' u.' : 'libre' }}"
+                                                onclick="selectSlot(this)"
+                                            >
+                                                <span class="sn">ZR{{ $rSlot }}</span>
+                                                <span class="sq">{{ $rOcupada ? number_format((float)$rCantidad, 0) : '' }}</span>
+                                            </div>
+
+                                        @endfor
+
+                                    </div>
                                 </div>
 
-                                <div class="zona-rot-grid">
-
-                                    @for($rSlot = 1; $rSlot <= $totalRot; $rSlot++)
-
-                                        @php
-                                            $rCell = $rotacion->get("{$nivel}-{$rSlot}");
-
-                                            $rPartidas = $rCell
-                                                ? $rCell->existencias
-                                                : collect();
-
-                                            $rOcupada = $rPartidas->isNotEmpty();
-
-                                            $rEstado = $estadoDe($rPartidas);
-
-                                            $rCantidad = $rPartidas->sum('cantidad');
-                                        @endphp
-
-                                        <div
-                                            class="wh-slot zona-slot {{ $rEstado }}"
-                                            data-id="{{ $rCell ? $rCell->id : '' }}"
-                                            data-label="Rotación N{{ $nivel }} · Espacio {{ $rSlot }}"
-                                            data-sector="Poca rotación"
-                                            data-nivel="{{ $nivel }}"
-                                            data-estado="{{ $rEstado }}"
-                                            data-partidas="{{ $mapPartidas($rPartidas) }}"
-                                            title="ZR{{ $rSlot }} — {{ $rOcupada ? number_format((float)$rCantidad, 0) . ' u.' : 'libre' }}"
-                                            onclick="selectSlot(this)"
-                                        >
-                                            <span class="sn">ZR{{ $rSlot }}</span>
-                                            <span class="sq">{{ $rOcupada ? number_format((float)$rCantidad, 0) : '' }}</span>
-                                        </div>
-
-                                    @endfor
-
+                                <div class="zona-picking" data-sector-key="P">
+                                    <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+                                    <strong>Zona de picking</strong>
+                                    (Almacenamiento libre)
                                 </div>
+
                             </div>
 
                         </div>
@@ -1282,7 +1449,7 @@
 
                 <div class="leg-item">
                     <div class="leg-dot" style="background:#fff8ef;border:1px solid #fdba74;"></div>
-                    Zona de poca rotación
+                    Zona de picking
                 </div>
 
             </div>
@@ -1628,7 +1795,13 @@ function renderPanel(el) {
         }).join('');
     }
 
-    document.getElementById('pCta').textContent = IS_ADMIN ? 'Asignar mercadería' : 'Ver detalle';
+    const cta = document.getElementById('pCta');
+    const sinId = !el.dataset.id;
+
+    cta.disabled = sinId;
+    cta.textContent = sinId
+        ? 'Ubicación no registrada'
+        : (IS_ADMIN ? 'Asignar mercadería' : 'Ver detalle');
 
     document.getElementById('pEmpty').style.display = 'none';
     document.getElementById('pBody').style.display = 'block';
