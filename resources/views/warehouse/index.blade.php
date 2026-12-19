@@ -317,8 +317,8 @@
         display:none;
         position:fixed;
         inset:0;
-        background:rgba(0,0,0,.45);
-        z-index:1000;
+        background:rgba(0,0,0,.55);
+        z-index:99999 !important;
         align-items:center;
         justify-content:center;
         padding:12px;
@@ -569,7 +569,7 @@
         padding:12px 20px;
         border-radius:8px;
         font-size:13px;
-        z-index:2000;
+        z-index:100000 !important;
         opacity:0;
         transform:translateY(10px);
         transition:all .25s;
@@ -1035,6 +1035,13 @@
 </script>
 
 <script>
+// El modal se mueve directamente al body para evitar que los contenedores
+// del layout creen un contexto de apilamiento por debajo del menú principal.
+const whOverlayElement = document.getElementById('whOverlay');
+if (whOverlayElement && whOverlayElement.parentElement !== document.body) {
+    document.body.appendChild(whOverlayElement);
+}
+
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
 
 let currentEl = null;
