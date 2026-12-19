@@ -3,14 +3,21 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class WarehouseLocation extends Model
 {
     protected $table = 'almacen_ubicaciones';
 
     protected $fillable = [
-        'nivel', 'tipo', 'fila', 'espacio', 'slot',
-        'product_id', 'cantidad', 'observaciones',
+        'nivel',
+        'tipo',
+        'fila',
+        'espacio',
+        'slot',
+        'product_id',
+        'cantidad',
+        'observaciones',
     ];
 
     public function product()
@@ -18,34 +25,53 @@ class WarehouseLocation extends Model
         return $this->belongsTo(Product::class);
     }
 
-    /** ¿La celda tiene producto? */
-    public function getOcupadaAttribute(): bool
+    public function existencias(): HasMany
     {
-        return !is_null($this->product_id);
+        return $this->hasMany(
+            WarehouseStock::class,
+            'ubicacion_id'
+        )->with('product');
     }
 
-    /**
-     * Color de estado para el plano.
-     * Compara stock global del producto contra su stock_minimo.
-     */
+    public function getOcupadaAttribute(): bool
+    {
+        if ($this->relationLoaded('existencias')) {
+            return $this->existencias->contains(
+                fn ($item) => (float) $item->cantidad > 0
+            );
+        }
+
+        return $this->existencias()
+            ->where('cantidad', '>', 0)
+            ->exists() || !is_null($this->product_id);
+    }
+
+    public function getCantidadUbicadaAttribute(): float
+    {
+        if ($this->relationLoaded('existencias')) {
+            return (float) $this->existencias->sum('cantidad');
+        }
+
+        return (float) $this->existencias()->sum('cantidad');
+    }
+
     public function getColorEstadoAttribute(): string
     {
-        if (!$this->ocupada) return 'empty';
+        if (!$this->ocupada) {
+            return 'empty';
+        }
 
-        $stock  = optional($this->product)->stock ?? 0;
-        $minimo = optional($this->product)->stock_minimo ?? 0;
-
-        if ($stock <= 0)       return 'crit';
-        if ($stock <= $minimo) return 'warn';
         return 'ok';
     }
 
-    /** Etiqueta corta para mostrar en el plano */
     public function getEtiquetaAttribute(): string
     {
-        if (!$this->ocupada) return '— libre';
-        $nombre = \Str::limit(optional($this->product)->nombre ?? '', 12);
-        $stock  = optional($this->product)->stock ?? 0;
-        return "{$nombre} · {$stock}u";
+        if (!$this->ocupada) {
+            return '— libre';
+        }
+
+        $cantidad = $this->cantidad_ubicada;
+
+        return number_format($cantidad, 0) . ' u.';
     }
 }
