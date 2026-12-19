@@ -22,7 +22,7 @@
 
 <style>
     .wh-page {
-        background:#f0f2f5;
+        background:#f4f6f9;
         min-height:100vh;
         padding:16px;
         width:100%;
@@ -128,9 +128,9 @@
     }
 
     .rack-block {
-        border:2px solid #3B5BDB;
-        border-radius:7px;
-        background:#f0f4ff;
+        border:1px solid #d7e0ec;
+        border-radius:9px;
+        background:#f8fafd;
         overflow:hidden;
         flex-shrink:0;
         min-width:130px;
@@ -138,7 +138,7 @@
     }
 
     .rack-header {
-        background:#3B5BDB;
+        background:#263f60;
         color:white;
         font-size:10px;
         font-weight:700;
@@ -183,9 +183,9 @@
     }
 
     .wh-slot.ok {
-        background:#EAFBEA;
-        border-color:#52c41a;
-        color:#237804;
+        background:#edf8f1;
+        border-color:#8ac9a0;
+        color:#246b43;
     }
 
     .wh-slot.warn {
@@ -229,9 +229,9 @@
     }
 
     .zona-rot {
-        border:2px dashed #FF9800;
-        border-radius:8px;
-        background:#FFF8F0;
+        border:1px dashed #d9a44b;
+        border-radius:9px;
+        background:#fffaf1;
         padding:8px 10px;
         flex-shrink:0;
         width:220px;
@@ -317,11 +317,13 @@
         display:none;
         position:fixed;
         inset:0;
-        background:rgba(0,0,0,.55);
+        background:rgba(15,23,42,.48);
+        backdrop-filter:blur(2px);
+        -webkit-backdrop-filter:blur(2px);
         z-index:99999 !important;
-        align-items:center;
-        justify-content:center;
-        padding:12px;
+        align-items:stretch;
+        justify-content:flex-end;
+        padding:0;
     }
 
     .wh-overlay.open {
@@ -329,59 +331,58 @@
     }
 
     .wh-modal {
-        background:white;
-        border-radius:14px;
-        width:650px;
-        max-width:96vw;
-        max-height:92vh;
+        background:#fff;
+        border-radius:18px 0 0 18px;
+        width:560px;
+        max-width:min(94vw, 560px);
+        height:100vh;
+        max-height:100vh;
         overflow-y:auto;
-        box-shadow:0 20px 60px rgba(0,0,0,.2);
-        animation:mIn .16s ease;
+        box-shadow:-18px 0 55px rgba(15,23,42,.20);
+        border-left:1px solid rgba(255,255,255,.7);
+        animation:whDrawerIn .22s cubic-bezier(.2,.75,.25,1);
+        position:relative;
     }
 
-    @keyframes mIn {
-        from {
-            transform:scale(.95);
-            opacity:0;
-        }
-        to {
-            transform:scale(1);
-            opacity:1;
-        }
+    @keyframes whDrawerIn {
+        from { transform:translateX(35px); opacity:.65; }
+        to { transform:translateX(0); opacity:1; }
     }
 
     .wh-modal-hd {
-        padding:16px 20px;
-        border-bottom:1px solid #f0f0f0;
+        padding:20px 22px;
+        border-bottom:1px solid #e8edf3;
         display:flex;
         align-items:center;
         justify-content:space-between;
         position:sticky;
         top:0;
-        background:white;
+        background:linear-gradient(135deg,#ffffff 0%,#f7f9fc 100%);
         z-index:5;
     }
 
     .wh-modal-bd {
-        padding:20px;
+        padding:20px 22px 26px;
     }
 
     .wh-modal-ft {
-        padding:14px 20px;
-        border-top:1px solid #f0f0f0;
+        padding:14px 22px;
+        border-top:1px solid #e8edf3;
         display:flex;
         gap:8px;
         justify-content:flex-end;
         position:sticky;
         bottom:0;
-        background:white;
+        background:rgba(255,255,255,.97);
         z-index:5;
+        box-shadow:0 -8px 24px rgba(15,23,42,.04);
     }
 
     .wh-info-panel {
-        background:#f8faff;
-        border-radius:8px;
-        padding:12px;
+        background:#f5f8fc;
+        border:1px solid #e7edf5;
+        border-radius:11px;
+        padding:14px;
         margin-bottom:16px;
     }
 
@@ -489,11 +490,12 @@
     }
 
     .wh-partida {
-        border:1px solid #e8e8e8;
-        border-radius:9px;
-        padding:13px;
+        border:1px solid #e5eaf1;
+        border-radius:11px;
+        padding:14px;
         margin-top:10px;
         background:#fff;
+        box-shadow:0 2px 8px rgba(20,40,70,.035);
     }
 
     .wh-partida-header {
@@ -552,8 +554,8 @@
         display:flex;
         justify-content:space-between;
         align-items:center;
-        background:#f6ffed;
-        border:1px solid #b7eb8f;
+        background:#f0f8f2;
+        border:1px solid #b8dcc3;
         padding:10px 13px;
         border-radius:8px;
         margin-top:12px;
@@ -594,12 +596,23 @@
             grid-template-columns:1fr;
         }
 
+        .wh-modal {
+            width:100%;
+            max-width:100%;
+            border-radius:0;
+        }
+
         .wh-modal-bd {
-            padding:14px;
+            padding:16px;
         }
 
         .wh-modal-ft {
             flex-wrap:wrap;
+            padding:12px 16px;
+        }
+
+        .wh-modal-ft .wh-btn {
+            flex:1 1 auto;
         }
     }
 </style>
