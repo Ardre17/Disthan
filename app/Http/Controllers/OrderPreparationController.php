@@ -374,11 +374,11 @@ class OrderPreparationController extends Controller
                     continue;
                 }
 
-                if (!$detail->informacion_confirmada_at) {
-                    throw ValidationException::withMessages([
-                        'reserva' => "Debes confirmar lote y fechas del producto del detalle {$detail->id} antes de reservar.",
-                    ]);
-                }
+                // La reserva FEFO utiliza lote, vencimiento y ubicación de cada
+                // existencia física. La confirmación administrativa de información
+                // histórica no es requisito para líneas armadas al 100 %.
+                // Las líneas parciales siguen protegidas por la validación admin
+                // comprobada arriba.
 
                 if ($prepared > $requested + 0.000001) {
                     throw ValidationException::withMessages([
