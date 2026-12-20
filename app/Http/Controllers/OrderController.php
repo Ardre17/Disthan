@@ -1066,6 +1066,75 @@ public function pdfEncomienda(Order $order)
     }
 }
 
+
+/** Existencias ubicadas disponibles para asignación manual en pedidos LOCAL. */
+public function localReservationStocks(OrderDetail $detail)
+{
+    abort_unless(strtoupper(trim((string) $detail->order->tipo_orden)) === 'LOCAL', 404);
+    abort_unless(strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin', 403);
+
+    $stocks = DB::table('almacen_existencias as ae')
+        ->leftJoin('almacen_ubicaciones as au', 'au.id', '=', 'ae.ubicacion_id')
+        ->where('ae.product_id', $detail->product_id)
+        ->where('ae.cantidad', '>', 0)
+        ->orderByRaw('CASE WHEN ae.fecha_vencimiento IS NULL THEN 1 ELSE 0 END')
+        ->orderBy('ae.fecha_vencimiento')->orderBy('ae.id')
+        ->select('ae.id', 'ae.lote', 'ae.fecha_vencimiento', 'ae.cantidad', 'ae.ubicacion_id', 'au.nivel', 'au.tipo', 'au.fila', 'au.espacio', 'au.slot')
+        ->get();
+
+    $reserved = DB::table('order_stock_reservations')->whereIn('almacen_existencia_id', $stocks->pluck('id'))
+        ->where('estado', 'ACTIVA')->select('almacen_existencia_id', DB::raw('SUM(cantidad) total'))
+        ->groupBy('almacen_existencia_id')->pluck('total', 'almacen_existencia_id');
+
+    $own = DB::table('order_stock_reservations')->where('order_detail_id', $detail->id)->where('estado', 'ACTIVA')
+        ->select('almacen_existencia_id', DB::raw('SUM(cantidad) total'))->groupBy('almacen_existencia_id')->pluck('total', 'almacen_existencia_id');
+
+    return response()->json(['stocks' => $stocks->map(function ($s) use ($reserved, $own) {
+        $location = collect([$s->nivel, $s->tipo, $s->fila, $s->espacio, $s->slot])->filter(fn($v) => $v !== null && trim((string)$v) !== '')->implode(' · ');
+        $all = (float)($reserved[$s->id] ?? 0); $mine = (float)($own[$s->id] ?? 0);
+        return ['id'=>$s->id, 'ubicacion_id'=>$s->ubicacion_id, 'ubicacion'=>$location ?: ('Ubicación #'.$s->ubicacion_id), 'lote'=>$s->lote ?: 'SIN-LOTE', 'fecha_vencimiento'=>$s->fecha_vencimiento, 'cantidad_fisica'=>(float)$s->cantidad, 'reservado_pedido'=>$mine, 'disponible'=>max(0,(float)$s->cantidad-$all+$mine)];
+    })]);
+}
+
+/** Guarda la asignación manual de partidas sin descontar inventario. */
+public function saveLocalReservations(Request $request, OrderDetail $detail)
+{
+    abort_unless(strtoupper(trim((string) $detail->order->tipo_orden)) === 'LOCAL', 404);
+    abort_unless(strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin', 403);
+    $data = $request->validate(['partidas'=>'required|array','partidas.*.existencia_id'=>'required|integer|exists:almacen_existencias,id','partidas.*.cantidad'=>'required|numeric|gt:0']);
+
+    DB::transaction(function () use ($detail, $data) {
+        $order = Order::whereKey($detail->order_id)->lockForUpdate()->firstOrFail();
+        $line = OrderDetail::whereKey($detail->id)->lockForUpdate()->firstOrFail();
+        $product = Product::whereKey($line->product_id)->lockForUpdate()->firstOrFail();
+        $picked = (float) DB::table('order_reservation_pickings')->where('order_detail_id',$line->id)->sum('cantidad');
+        $requested = (float)($line->cantidad_solicitada ?? 0);
+        if ($picked > $requested + 0.000001) throw ValidationException::withMessages(['partidas'=>'Los retiros registrados superan la cantidad solicitada.']);
+
+        $active = DB::table('order_stock_reservations')->where('order_detail_id',$line->id)->where('estado','ACTIVA')->lockForUpdate()->get();
+        if ($active->contains(fn($r) => (float)($r->cantidad_retirada ?? 0) > 0)) {
+            throw ValidationException::withMessages(['partidas'=>'Esta línea tiene retiros registrados. No se pueden reemplazar sus reservas desde aquí.']);
+        }
+        DB::table('order_stock_reservations')->where('order_detail_id',$line->id)->where('estado','ACTIVA')->update(['estado'=>'LIBERADA','released_at'=>now(),'updated_at'=>now()]);
+
+        $seen=[]; $total=0.0;
+        foreach ($data['partidas'] as $part) {
+            $id=(int)$part['existencia_id']; $qty=(float)$part['cantidad'];
+            if (isset($seen[$id])) throw ValidationException::withMessages(['partidas'=>'No repitas una misma partida; suma su cantidad en una sola línea.']);
+            $seen[$id]=true;
+            $stock=DB::table('almacen_existencias')->where('id',$id)->where('product_id',$line->product_id)->lockForUpdate()->first();
+            if (!$stock) throw ValidationException::withMessages(['partidas'=>'Una partida seleccionada no corresponde al producto de esta línea.']);
+            $reserved=(float)DB::table('order_stock_reservations')->where('almacen_existencia_id',$id)->where('estado','ACTIVA')->sum('cantidad');
+            if ($qty > (float)$stock->cantidad-$reserved+0.000001) throw ValidationException::withMessages(['partidas'=>'La cantidad solicitada supera el stock libre de una de las partidas.']);
+            DB::table('order_stock_reservations')->insert(['order_id'=>$order->id,'order_detail_id'=>$line->id,'almacen_existencia_id'=>$id,'cantidad'=>$qty,'cantidad_retirada'=>0,'estado'=>'ACTIVA','reserved_by'=>auth()->id(),'created_at'=>now(),'updated_at'=>now()]);
+            $total += $qty;
+        }
+        $pending=max(0,$requested-$picked);
+        if ($total > $pending+0.000001) throw ValidationException::withMessages(['partidas'=>'La suma asignada supera la cantidad pendiente de retiro.']);
+    }, 3);
+    return response()->json(['success'=>true,'message'=>'Asignación manual guardada. El inventario no ha sido descontado.']);
+}
+
 public function updateDetail(Request $request, OrderDetail $detail)
 {
     // En supermercados, la edición queda reservada al perfil admin.
@@ -1263,33 +1332,19 @@ public function updateDetail(Request $request, OrderDetail $detail)
                 ]);
             }
 
-            // Un retiro registrado desde Mobile ya descontó inventario,
-            // aunque cantidad_despachada todavía sea cero. En ese caso se
-            // conserva el detalle para no perder la trazabilidad del retiro.
-            $tieneRetiros = DB::table('order_reservation_pickings')
+            // Las reservas, incluso liberadas o consumidas, conservan historial
+            // y tienen FK hacia el detalle. Por seguridad no se elimina el detalle.
+            $tieneReservas = DB::table('order_stock_reservations')
                 ->where('order_detail_id', $lockedDetail->id)
                 ->exists();
 
-            if ($tieneRetiros) {
+            if ($tieneReservas) {
                 throw ValidationException::withMessages([
-                    'detalle' => 'No se puede eliminar este producto porque ya registra retiros físicos desde preparación móvil. Debe conservarse para mantener la trazabilidad del inventario.',
+                    'detalle' => 'No se puede eliminar este producto porque tiene historial de reservas FEFO. Conserva el detalle para mantener la trazabilidad.',
                 ]);
             }
 
-            // Protección adicional ante una inconsistencia: si la reserva
-            // indica unidades retiradas, tampoco se permite eliminar el detalle.
-            $tieneCantidadRetirada = DB::table('order_stock_reservations')
-                ->where('order_detail_id', $lockedDetail->id)
-                ->where('cantidad_retirada', '>', 0)
-                ->exists();
-
-            if ($tieneCantidadRetirada) {
-                throw ValidationException::withMessages([
-                    'detalle' => 'No se puede eliminar este producto porque sus reservas registran cantidades retiradas.',
-                ]);
-            }
-
-            // Un despacho confirmado también conserva la trazabilidad física.
+            // Verificación adicional de movimientos de despacho asociados.
             $tieneDespachos = DB::table('order_dispatch_details')
                 ->where('order_detail_id', $lockedDetail->id)
                 ->exists();
@@ -1299,13 +1354,6 @@ public function updateDetail(Request $request, OrderDetail $detail)
                     'detalle' => 'No se puede eliminar este producto porque tiene movimientos de despacho registrados.',
                 ]);
             }
-
-            // Si solo existen reservas administrativas y todavía no hubo
-            // retiro físico, se eliminan junto con el detalle. Al no haberse
-            // descontado inventario, no corresponde devolver stock.
-            DB::table('order_stock_reservations')
-                ->where('order_detail_id', $lockedDetail->id)
-                ->delete();
 
             $consumos = DB::table('order_detail_supplies')
                 ->where('order_detail_id', $lockedDetail->id)
