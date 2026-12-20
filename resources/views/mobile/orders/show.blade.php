@@ -74,6 +74,7 @@
     @if($errors->any())<div class="flash error">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
 
     @php
+        $usaRetiroPorReserva = in_array(strtoupper(trim((string) ($order->tipo_orden ?? ''))), ['LOCAL', 'ENCOMIENDA'], true);
         $totalProductos = $order->details->count();
         $totalSolicitado = (float) $order->details->sum('cantidad_solicitada');
         $totalArmado = 0; $completos = 0; $parciales = 0; $pendientes = 0;
@@ -235,6 +236,7 @@
                         <div class="stat left"><b>{{ rtrim(rtrim(number_format($faltante,3,'.',''), '0'), '.') }}</b><span>Falta</span></div>
                     </div>
                     <div class="progress"><i style="width:{{ $pct }}%;background:{{ $pct>=100 ? 'var(--green)' : ($pct>0 ? '#d69a25' : '#d04b4b') }}"></i></div>
+                    @unless($usaRetiroPorReserva)
                     <div class="distan-confirm-box" data-confirm-url="{{ route('preparation.confirmInformation', $detail) }}" data-migrate-url="{{ route('preparation.migrateConfirmedInformation', $detail) }}" data-csrf="{{ csrf_token() }}" data-requested="{{ $solicitado }}" data-prepared="{{ $armado }}">
                         @if($detail->informacion_confirmada_at)
                             <div><span class="dcb-ok">✓ Información verificada</span> · {{ \Carbon\Carbon::parse($detail->informacion_confirmada_at)->format('d/m/Y H:i') }} · Armado por: {{ $ultimoUsuario }}</div>
@@ -250,6 +252,7 @@
                             <span class="dcb-wait">Pendiente: disponible al completar el 100 % del armado.</span>
                         @endif
                     </div>
+                    @endunless
                     @php
                         $ubicacionesFisicas = $physicalStockLocations[$detail->product_id] ?? collect();
                         $retirosFefo = $pickingAssignments[$detail->id] ?? collect();
@@ -283,31 +286,83 @@
                             <span class="badge {{ $retirosFefo->isNotEmpty() ? 'green' : 'amber' }}">{{ $retirosFefo->count() }} {{ $retirosFefo->count() === 1 ? 'partida' : 'partidas' }}</span>
                         </div>
                         @if($retirosFefo->isNotEmpty())
-                            <div class="picking-list">
-                                @foreach($retirosFefo as $retiro)
-                                    <div class="picking-row">
-                                        <div>
-                                            <div class="picking-location">
-                                                {{ $retiro->nivel ?: 'Sin nivel' }} · {{ $retiro->fila ?: 'Sin fila' }} ·
-                                                {{ $retiro->espacio ?: ($retiro->slot ?: 'Sin espacio') }}
+                            @if($usaRetiroPorReserva && $faltante > 0)
+                                <form class="entry picking-entry" method="POST" action="{{ route('mobile.orders.prepare', [$order,$detail]) }}">
+                                    @csrf
+                                    <input type="hidden" name="idempotency_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
+                                    <div class="picking-list" style="width:100%">
+                                        @foreach($retirosFefo as $retiro)
+                                            @php
+                                                $cantidadAsignada = (float) ($retiro->cantidad_asignada ?? 0);
+                                                $cantidadRetirada = (float) ($retiro->cantidad_retirada ?? 0);
+                                                $saldoAsignado = max(0, $cantidadAsignada - $cantidadRetirada);
+                                            @endphp
+                                            <div class="picking-row" style="grid-template-columns:minmax(0,1fr) minmax(95px,120px)">
+                                                <div>
+                                                    <div class="picking-location">
+                                                        {{ $retiro->nivel ?: 'Sin nivel' }} · {{ $retiro->fila ?: 'Sin fila' }} ·
+                                                        {{ $retiro->espacio ?: ($retiro->slot ?: 'Sin espacio') }}
+                                                    </div>
+                                                    <div class="picking-meta">
+                                                        Lote: <b>{{ $retiro->lote ?: 'SIN LOTE' }}</b>
+                                                        · Vence:
+                                                        <b>{{ $retiro->fecha_vencimiento ? \Carbon\Carbon::parse($retiro->fecha_vencimiento)->format('d/m/Y') : 'Sin fecha' }}</b>
+                                                    </div>
+                                                    <div class="picking-meta">
+                                                        Asignado: <b>{{ rtrim(rtrim(number_format($cantidadAsignada,3,'.',''), '0'), '.') }}</b>
+                                                        · Ya retirado: <b>{{ rtrim(rtrim(number_format($cantidadRetirada,3,'.',''), '0'), '.') }}</b>
+                                                        · Pendiente: <b>{{ rtrim(rtrim(number_format($saldoAsignado,3,'.',''), '0'), '.') }}</b>
+                                                    </div>
+                                                    <span class="picking-state {{ $saldoAsignado <= 0.000001 ? 'consumed' : '' }}">
+                                                        {{ $saldoAsignado <= 0.000001 ? 'RETIRO COMPLETO' : 'ASIGNADO PARA RETIRO' }}
+                                                    </span>
+                                                </div>
+                                                <label style="font-size:10px;color:var(--muted);font-weight:800">
+                                                    Retirar ahora
+                                                    <input type="number"
+                                                           name="retiros[{{ $retiro->reservation_id }}]"
+                                                           min="0"
+                                                           max="{{ $saldoAsignado }}"
+                                                           step="0.001"
+                                                           inputmode="decimal"
+                                                           value="0"
+                                                           data-reservation-qty
+                                                           style="display:block;width:100%;margin-top:5px;border:1px solid #d7e0ec;border-radius:9px;padding:10px;font-size:15px;font-weight:800;color:var(--ink)"
+                                                           {{ $saldoAsignado <= 0.000001 ? 'disabled' : '' }}>
+                                                </label>
                                             </div>
-                                            <div class="picking-meta">
-                                                Lote: <b>{{ $retiro->lote ?: 'SIN LOTE' }}</b>
-                                                · Vence:
-                                                <b>{{ $retiro->fecha_vencimiento ? \Carbon\Carbon::parse($retiro->fecha_vencimiento)->format('d/m/Y') : 'Sin fecha' }}</b>
-                                            </div>
-                                            <span class="picking-state {{ strtoupper($retiro->estado_reserva) === 'CONSUMIDA' ? 'consumed' : '' }}">
-                                                {{ strtoupper($retiro->estado_reserva) === 'CONSUMIDA' ? 'RETIRADO / DESPACHADO' : 'ASIGNADO PARA RETIRO' }}
-                                            </span>
-                                        </div>
-                                        <div class="picking-qty">
-                                            {{ rtrim(rtrim(number_format((float)$retiro->cantidad_asignada,3,'.',''), '0'), '.') }}
-                                            <div class="picking-meta">unidades</div>
-                                        </div>
+                                        @endforeach
                                     </div>
-                                @endforeach
-                            </div>
-                            <div class="hint">Retira únicamente las partidas y cantidades indicadas. Respeta el orden FEFO: primero el lote con vencimiento más próximo.</div>
+                                    <div class="hint">Registra únicamente lo que retiraste físicamente de cada lote. Puedes guardar cantidades parciales; el saldo pendiente seguirá asignado y no se descontará hasta retirarlo.</div>
+                                    <button class="btn" type="submit" style="width:100%" {{ $retirosFefo->sum(fn($r) => max(0, (float)($r->cantidad_asignada ?? 0) - (float)($r->cantidad_retirada ?? 0))) <= 0.000001 ? 'disabled' : '' }}>Guardar retiros y actualizar inventario</button>
+                                </form>
+                            @else
+                                <div class="picking-list">
+                                    @foreach($retirosFefo as $retiro)
+                                        <div class="picking-row">
+                                            <div>
+                                                <div class="picking-location">
+                                                    {{ $retiro->nivel ?: 'Sin nivel' }} · {{ $retiro->fila ?: 'Sin fila' }} ·
+                                                    {{ $retiro->espacio ?: ($retiro->slot ?: 'Sin espacio') }}
+                                                </div>
+                                                <div class="picking-meta">
+                                                    Lote: <b>{{ $retiro->lote ?: 'SIN LOTE' }}</b>
+                                                    · Vence:
+                                                    <b>{{ $retiro->fecha_vencimiento ? \Carbon\Carbon::parse($retiro->fecha_vencimiento)->format('d/m/Y') : 'Sin fecha' }}</b>
+                                                </div>
+                                                <span class="picking-state {{ strtoupper($retiro->estado_reserva) === 'CONSUMIDA' ? 'consumed' : '' }}">
+                                                    {{ strtoupper($retiro->estado_reserva) === 'CONSUMIDA' ? 'RETIRADO / DESPACHADO' : 'ASIGNADO PARA RETIRO' }}
+                                                </span>
+                                            </div>
+                                            <div class="picking-qty">
+                                                {{ rtrim(rtrim(number_format((float)$retiro->cantidad_asignada,3,'.',''), '0'), '.') }}
+                                                <div class="picking-meta">unidades</div>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <div class="hint">Retira únicamente las partidas y cantidades indicadas. Respeta el orden FEFO: primero el lote con vencimiento más próximo.</div>
+                            @endif
                         @else
                             <div class="warning amber" style="margin:0">Todavía no hay partidas FEFO reservadas para este producto. No selecciones lotes por cuenta propia; solicita la asignación al encargado.</div>
                         @endif
@@ -329,12 +384,14 @@
                         @else
                             <div class="warning red">Pendiente de armado. Aún no se han registrado unidades.</div>
                         @endif
-                        @if(!$sinStock)
+                        @if(!$sinStock && !$usaRetiroPorReserva)
                             <form class="entry" method="POST" action="{{ route('mobile.orders.prepare', [$order,$detail]) }}">
                                 @csrf
                                 <label>Cantidad armada ahora<input type="number" name="cantidad_armada" min="0.001" max="{{ $maximoArmable }}" step="0.001" required inputmode="decimal" {{ $stockActual <= 0 ? "disabled" : "" }} placeholder="Máximo {{ $maximoArmable }}"></label>
                                 <button class="btn" type="submit">Guardar avance</button>
                             </form>
+                        @elseif($usaRetiroPorReserva && $faltante > 0 && $retirosFefo->isEmpty())
+                            <div class="warning amber">El producto no tiene asignaciones activas. Solicita al administrador que asigne el lote y la cantidad antes de retirar.</div>
                         @endif
                     @else
                         <div class="warning green">✓ Cantidad solicitada completamente armada.</div>
@@ -414,7 +471,9 @@
                             </details>
                         @endif
                     </div>
+                    @unless($usaRetiroPorReserva)
                     <div class="actions"><button class="btn ghost" type="button" onclick="abrirLote({{ $detail->id }}, @js($lote), @js($vence ? \Carbon\Carbon::parse($vence)->format('Y-m-d') : ''), @js($produccion ? \Carbon\Carbon::parse($produccion)->format('Y-m-d') : ''))">Editar lote / vencimiento</button></div>
+                    @endunless
                     @php
                         $logs = $preparationLogs[$detail->id] ?? collect();
                     @endphp
@@ -446,7 +505,13 @@
             @forelse($order->pallets as $pallet)<div class="product"><h3>{{ $pallet->nombre ?? ('Paleta #'.$pallet->id) }}</h3><div class="small muted">Detalles registrados: {{ $pallet->detalles->count() }}</div></div>@empty<div class="empty">No hay paletas registradas.</div>@endforelse
         </section>
     @endif
-    <div class="small muted" style="text-align:center;padding:5px 0 18px">El armado se registra por separado. No modifica cantidades despachadas ni descuenta stock.</div>
+    <div class="small muted" style="text-align:center;padding:5px 0 18px">
+        @if($usaRetiroPorReserva)
+            Los retiros guardados descuentan inventario por lote y ubicación. Las cantidades no retiradas permanecen pendientes.
+        @else
+            El armado se registra por separado. No modifica cantidades despachadas ni descuenta stock.
+        @endif
+    </div>
 </main>
 
 <div class="modal" id="modalProductos">
@@ -552,7 +617,7 @@
             document.getElementById('octProducto').textContent=nombre;
             await mostrarAlerta('modalOctogonos');
         }
-        const qty=card.querySelector('input[name="cantidad_armada"]');
+        const qty=card.querySelector('input[data-reservation-qty]:not(:disabled)') || card.querySelector('input[name="cantidad_armada"]');
         if(qty && !qty.disabled){setTimeout(()=>{qty.focus();qty.select()},150);}
         else if(pendiente<=0){toast('Este producto ya tiene el armado completo.');}
         else if(stock<=0){toast('⛔ Sin stock: casilla de armado bloqueada.');}
