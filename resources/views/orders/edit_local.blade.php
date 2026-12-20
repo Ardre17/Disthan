@@ -69,6 +69,32 @@
         tag.textContent='Armado: '+fmt(prepared)+' / '+fmt(requested)+' · '+status;
         tag.title='Pendiente de armado: '+fmt(item.pending);
 
+        // Sincronizar columnas comerciales con lo migrado desde Mobile.
+        const cells=row.children;
+        const dispatched=Number(item.dispatched)||0;
+        const pending=Math.max(0,requested-dispatched);
+        const unitPrice=Number(item.unit_price ?? row.querySelector('.pre-in')?.value ?? 0)||0;
+        const subtotal=Number((dispatched*unitPrice).toFixed(2));
+        const loss=(item.dispatch_confirmed || item.migrated_at)?Number((pending*unitPrice).toFixed(2)):0;
+        const dispatchInput=row.querySelector('.des-in');
+        if(dispatchInput) dispatchInput.value=dispatched;
+        if(cells[5]){cells[5].textContent=fmt(pending);cells[5].style.color=pending>0?'#f59e0b':'#16a34a';}
+        if(cells[6]){
+          const bar=cells[6].querySelector('.lc-bar > div');
+          const pctLabel=cells[6].querySelector('b');
+          const pct=requested>0?Math.min(100,(dispatched/requested)*100):0;
+          if(bar){bar.style.width=pct+'%';bar.style.background=pct>=100?'#22c55e':(pct>0?'#f59e0b':'#ef4444');}
+          if(pctLabel){pctLabel.textContent=Math.round(pct)+'%';pctLabel.style.color=pct>=100?'#16a34a':(pct>0?'#d97706':'#dc2626');}
+        }
+        const migratedLot=item.lot||item.confirmed_lote||'';
+        const migratedExpiry=item.expiry||item.confirmed_vencimiento||'';
+        if(cells[7] && migratedLot) cells[7].textContent=migratedLot;
+        if(cells[8] && migratedExpiry){const d=new Date(migratedExpiry+'T00:00:00');cells[8].textContent=isNaN(d)?migratedExpiry:d.toLocaleDateString('es-PE');}
+        if(cells[10] && dispatched>0) cells[10].textContent=new Date().toLocaleString('es-PE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+        if(cells[12]){const value=cells[12].querySelector('.lc-num');if(value)value.textContent='S/ '+subtotal.toFixed(2);}
+        if(cells[13]){cells[13].textContent='S/ '+loss.toFixed(2);cells[13].style.color=loss>0?'#dc2626':'#94a3b8';cells[13].style.background=loss>0?'#fff1f2':'transparent';}
+        row.dataset.sub=subtotal.toFixed(2);row.dataset.perdida=loss.toFixed(2);
+
         // Mostrar el detalle real de retiros FEFO registrados desde Mobile.
         const fefoRow=document.querySelector('[data-fefo-detail=\"'+item.id+'\"]');
         if(fefoRow){
@@ -123,11 +149,11 @@
           const isComplete=requested>0 && prepared+0.000001>=requested;
           if(item.confirmed_at){
             const migrated=!!item.migrated_at && Number(item.dispatched||0)+0.000001>=Number(item.prepared||0);
-            confirmBox.innerHTML='<div><span class="dcb-ok">✓ Información verificada</span>'+(item.confirmed_user?' · '+String(item.confirmed_user).replace(/[<>]/g,''):'')+' · '+new Date(item.confirmed_at).toLocaleString('es-PE')+(item.prepared_user?' · Armado por: '+String(item.prepared_user).replace(/[<>]/g,''):'')+'</div>'+(migrated?'<div class="dcb-ok" style="margin-top:6px">✓ Datos migrados a los campos del pedido</div>':'<div class="dcb-actions"><button type="button" class="dcb-migrate">Migrar confirmación</button><span>Copiará lote y fechas, registrará la cantidad preparada como despachada y actualizará el stock.</span></div>');
+            confirmBox.innerHTML='<div><span class="dcb-ok">✓ Información verificada</span>'+(item.confirmed_user?' · '+String(item.confirmed_user).replace(/[<>]/g,''):'')+' · '+new Date(item.confirmed_at).toLocaleString('es-PE')+(item.prepared_user?' · Armado por: '+String(item.prepared_user).replace(/[<>]/g,''):'')+'</div>'+(migrated?'<div class="dcb-ok" style="margin-top:6px">✓ Datos migrados a los campos del pedido</div>':'<div class="dcb-actions"><button type="button" class="dcb-migrate">Migrar confirmación</button><span>Copiará lote y fechas y registrará el retiro real. El inventario ya fue descontado desde Mobile.</span></div>');
             const migrateBtn=confirmBox.querySelector('.dcb-migrate');
             if(migrateBtn){migrateBtn.onclick=async()=>{migrateBtn.disabled=true;migrateBtn.textContent='Migrando…';try{const res=await fetch(confirmBox.dataset.migrateUrl,{method:'POST',headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':confirmBox.dataset.csrf}});const body=await res.json();if(!res.ok)throw new Error(body.message||Object.values(body.errors||{}).flat().join(' '));window.location.reload();}catch(err){alert(err.message||'No se pudo migrar la información.');migrateBtn.disabled=false;migrateBtn.textContent='Migrar confirmación';}};}
-          }else if(isComplete){
-            confirmBox.innerHTML='<button type="button" class="dcb-btn">Confirmar lote y fechas</button><div style="margin-top:4px">Revisa lote, producción y vencimiento antes de confirmar.</div>';
+          }else if(isComplete || (prepared>0 && Array.isArray(item.pickings) && item.pickings.length>0)){
+            confirmBox.innerHTML='<button type="button" class="dcb-btn">'+(isComplete?'Confirmar lote y fechas':'Confirmar armado parcial y lote/fechas')+'</button><div style="margin-top:4px">Revisa lote, producción y vencimiento antes de confirmar.</div>';
             const btn=confirmBox.querySelector('button');
             btn.onclick=async()=>{
               btn.disabled=true;btn.textContent='Confirmando…';
@@ -139,7 +165,7 @@
               }catch(err){alert(err.message||'No se pudo confirmar la información.');btn.disabled=false;btn.textContent='Confirmar lote y fechas';}
             };
           }else{
-            confirmBox.innerHTML='<span class="dcb-wait">Pendiente: confirma cuando el armado llegue al 100 %.</span>';
+            confirmBox.innerHTML='<span class="dcb-wait">Pendiente: registra el retiro desde Mobile. Si el armado queda parcial, el administrador puede confirmar el retiro real.</span>';
           }
         }
       });
@@ -802,7 +828,7 @@ hr.dv{border-top-color:#e8eef6;}
     foreach ($order->details as $detallePerdida) {
         $stockActualPerdida = $detallePerdida->product->stock ?? null;
         $sinStockPerdida = $stockActualPerdida !== null && (float) $stockActualPerdida <= 0;
-        $perdidaConfirmada = (bool) ($detallePerdida->despacho_confirmado ?? false);
+        $perdidaConfirmada = (bool) ($detallePerdida->despacho_confirmado ?? false) || !empty($detallePerdida->informacion_migrada_at);
         if ($perdidaConfirmada || ($sinStockPerdida && (float) $detallePerdida->cantidad_solicitada > (float) $detallePerdida->cantidad_despachada)) {
             $lcMontoPerdidaOrden += max(
                 (float) $detallePerdida->cantidad_solicitada - (float) $detallePerdida->cantidad_despachada,
@@ -1139,7 +1165,7 @@ hr.dv{border-top-color:#e8eef6;}
                 $lcSubt   = $item->subtotal ?? ($item->cantidad_despachada * $item->precio_unitario);
                 $lcStockRaw = $item->product->stock ?? null;
                 $lcStockCero = $lcStockRaw !== null && (float) $lcStockRaw <= 0;
-                $lcPerdidaItem = ((bool) ($item->despacho_confirmado ?? false) || ($lcStockCero && $lcPend > 0))
+                $lcPerdidaItem = ((bool) ($item->despacho_confirmado ?? false) || !empty($item->informacion_migrada_at) || ($lcStockCero && $lcPend > 0))
                     ? round($lcPend * (float) $item->precio_unitario, 2)
                     : 0;
 
@@ -1299,7 +1325,7 @@ hr.dv{border-top-color:#e8eef6;}
                 </tr>
                 <tr class="lc-confirm-row" data-order-detail="{{ $item->id }}">
                     <td colspan="14" style="padding:0 12px 10px;border-bottom:1px solid #e2e8f0;">
-                        <div class="distan-confirm-box" data-confirm-url="{{ route('preparation.confirmInformation', $item) }}" data-migrate-url="{{ route('preparation.migrateConfirmedInformation', $item) }}" data-csrf="{{ csrf_token() }}" data-requested="{{ $item->cantidad_solicitada }}" data-prepared="{{ $item->cantidad_preparada ?? 0 }}"></div>
+                        <div class="distan-confirm-box" data-confirm-url="{{ route('preparation.confirmInformation', $item) }}" data-migrate-url="{{ route('preparation.migrateConfirmedInformation', $item) }}" data-csrf="{{ csrf_token() }}" data-requested="{{ $item->cantidad_solicitada }}" data-prepared="{{ $item->cantidad_preparada ?? 0 }}" data-is-admin="{{ $lcEsAdmin ? '1' : '0' }}"></div>
                     </td>
                 </tr>
                 @php
