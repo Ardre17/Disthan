@@ -309,6 +309,11 @@ public function etiqueta(OrderDetail $item)
         }
 
         $lockedOrder->estado = 'COMPLETO';
+
+        // Registrar la fecha real del primer cierre sin sobrescribirla
+        // si el pedido ya tenía una fecha de cierre.
+        $lockedOrder->fecha_cierre = $lockedOrder->fecha_cierre ?? now();
+
         $lockedOrder->save();
     }, 3);
 
@@ -772,42 +777,45 @@ public function pdfEncomienda(Order $order)
 
     public function index(Request $request)
 {
+    // Pedidos activos: se conserva el filtro actual por fecha de pedido.
     $query = Order::with('client')
-    ->where('estado', '!=', 'COMPLETO');
+        ->where('estado', '!=', 'COMPLETO');
 
     if ($request->filled('fecha_inicio')) {
-
-        $query->whereDate(
-            'fecha_pedido',
-            '>=',
-            $request->fecha_inicio
-        );
+        $query->whereDate('fecha_pedido', '>=', $request->fecha_inicio);
     }
 
     if ($request->filled('fecha_fin')) {
-
-        $query->whereDate(
-            'fecha_pedido',
-            '<=',
-            $request->fecha_fin
-        );
+        $query->whereDate('fecha_pedido', '<=', $request->fecha_fin);
     }
 
     if ($request->filled('estado')) {
-
-        $query->where(
-            'estado',
-            $request->estado
-        );
+        $query->where('estado', $request->estado);
     }
 
     $orders = $query
         ->latest()
-        ->paginate(20);
+        ->paginate(20, ['*'], 'pagina_activos')
+        ->withQueryString();
+
+    // Pedidos cerrados: solo los que registraron su cierre en el día elegido.
+    $fechaCierre = $request->input('fecha_cierre', now()->toDateString());
+
+    if (!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', (string) $fechaCierre)
+        || !\Illuminate\Support\Carbon::hasFormat($fechaCierre, 'Y-m-d')) {
+        $fechaCierre = now()->toDateString();
+    }
+
+    $ordersCompletados = Order::with('client')
+        ->where('estado', 'COMPLETO')
+        ->whereDate('fecha_cierre', $fechaCierre)
+        ->orderByDesc('fecha_cierre')
+        ->paginate(20, ['*'], 'pagina_completados')
+        ->withQueryString();
 
     return view(
         'orders.index',
-        compact('orders')
+        compact('orders', 'ordersCompletados', 'fechaCierre')
     );
 }
 
