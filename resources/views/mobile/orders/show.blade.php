@@ -33,6 +33,22 @@
 .product-heading{display:flex;align-items:center;gap:11px;min-width:0}.product-photo{width:66px;height:66px;flex:0 0 66px;object-fit:contain;border:1px solid var(--line);border-radius:11px;background:#fff;padding:4px}.product-photo-placeholder{width:66px;height:66px;flex:0 0 66px;display:flex;align-items:center;justify-content:center;border:1px dashed #cbd5e1;border-radius:11px;background:#f8fafc;color:#94a3b8;font-size:10px;text-align:center}.products-modal-dialog{width:min(100%,620px);max-height:88vh;display:flex;flex-direction:column}.products-modal-list{overflow:auto;display:grid;gap:8px;margin-top:10px}.products-modal-item{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--line);border-radius:11px;background:#fff}.products-modal-item img{width:48px;height:48px;flex:0 0 48px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff}.products-modal-item .pm-info{min-width:0;flex:1}.products-modal-item .pm-name{font-weight:800;font-size:12px;line-height:1.3}.products-modal-item .pm-meta{font-size:10px;color:var(--muted);margin-top:4px}.products-modal-item .pm-state{font-size:10px;font-weight:800;white-space:nowrap;padding:5px 7px;border-radius:99px}.pm-state.complete{background:var(--green-bg);color:var(--green)}.pm-state.partial{background:var(--amber-bg);color:var(--amber)}.pm-state.pending{background:var(--red-bg);color:var(--red)}.products-modal-search{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;margin:8px 0 2px}.distan-confirm-box{display:block;width:100%;margin:10px 0 12px;padding:12px 14px;border:1px solid #dbe5f0;border-radius:10px;background:#f8fbff;font-size:12px;line-height:1.55}.dcb-ok{color:#166534;font-weight:800}.dcb-wait{color:#92400e;font-weight:750}.dcb-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.dcb-actions .btn{flex:0 0 auto}
 
         .picking-panel{margin:12px 0;padding:12px;border:1px solid #cfe0f4;border-radius:12px;background:#f7faff}
+        /* El formulario FEFO debe apilar sus elementos; no heredar las columnas de .entry */
+        .entry.picking-entry{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0;gap:10px}
+        .entry.picking-entry>.picking-list,
+        .entry.picking-entry>.hint,
+        .entry.picking-entry>.btn{width:100%;min-width:0;max-width:100%}
+        .entry.picking-entry>.picking-list{display:grid;grid-template-columns:minmax(0,1fr)}
+        .entry.picking-entry .picking-row{grid-template-columns:minmax(0,1fr) minmax(105px,130px);width:100%;min-width:0}
+        .entry.picking-entry .picking-row>div{min-width:0}
+        .entry.picking-entry .picking-row label{display:block;min-width:0;overflow-wrap:anywhere}
+        .entry.picking-entry .picking-row input{max-width:100%;min-width:0}
+        .entry.picking-entry>.hint{line-height:1.5}
+        .entry.picking-entry>.btn{min-height:48px;white-space:normal;text-align:center}
+        @media(max-width:480px){
+            .entry.picking-entry .picking-row{grid-template-columns:minmax(0,1fr) minmax(100px,112px);gap:8px;padding:10px}
+            .entry.picking-entry .picking-row label{font-size:10px!important}
+        }
         .picking-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
         .picking-title strong{font-size:12px;color:#123d72}
         .picking-list{display:grid;gap:7px}
