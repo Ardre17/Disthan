@@ -500,6 +500,136 @@ class OrderPreparationController extends Controller
                 ];
             }
 
+            // LOCAL y ENCOMIENDA: Mobile ya descontó físicamente cada retiro.
+            // Aquí solo se formaliza el despacho y se vinculan los pickings para
+            // impedir que una misma retirada vuelva a contabilizarse.
+            $tipoOrden = strtoupper(trim((string) ($lockedOrder->tipo_orden ?? '')));
+            if (in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true)) {
+                if (!Schema::hasTable('order_reservation_pickings')
+                    || !Schema::hasColumn('order_dispatch_details', 'picking_id')) {
+                    throw ValidationException::withMessages([
+                        'despacho' => 'Falta la estructura de trazabilidad de retiros Mobile. Verifica la actualización SQL antes de confirmar.',
+                    ]);
+                }
+
+                $pickings = DB::table('order_reservation_pickings')
+                    ->where('order_id', $lockedOrder->id)
+                    ->whereNotExists(function ($query) {
+                        $query->select(DB::raw(1))
+                            ->from('order_dispatch_details as odd')
+                            ->whereColumn('odd.picking_id', 'order_reservation_pickings.id');
+                    })
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($pickings->isEmpty()) {
+                    throw ValidationException::withMessages([
+                        'despacho' => 'No hay retiros Mobile pendientes de confirmar. Registra primero las cantidades retiradas desde el móvil.',
+                    ]);
+                }
+
+                $dispatchId = DB::table('order_dispatches')->insertGetId([
+                    'order_id' => $lockedOrder->id,
+                    'confirmation_key' => $data['confirmation_key'],
+                    'confirmed_by' => Auth::id(),
+                    'confirmed_at' => now(),
+                    'observation' => $data['observation'] ?? null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $detailTotals = [];
+                $dispatchLines = [];
+                foreach ($pickings as $picking) {
+                    $stockRow = DB::table('almacen_existencias')
+                        ->where('id', $picking->almacen_existencia_id)
+                        ->first();
+                    $currentPhysical = (float) ($stockRow->cantidad ?? 0);
+
+                    DB::table('order_dispatch_details')->insert([
+                        'order_dispatch_id' => $dispatchId,
+                        'picking_id' => $picking->id,
+                        'order_detail_id' => $picking->order_detail_id,
+                        'almacen_existencia_id' => $picking->almacen_existencia_id,
+                        'product_id' => $picking->product_id,
+                        'ubicacion_id' => $picking->ubicacion_id,
+                        'lote' => $picking->lote,
+                        'fecha_vencimiento' => $picking->fecha_vencimiento,
+                        'cantidad' => $picking->cantidad,
+                        // El movimiento físico ya quedó registrado al guardar Mobile.
+                        // Se conserva el saldo observado al confirmar, sin otro descuento.
+                        'stock_before' => $currentPhysical,
+                        'stock_after' => $currentPhysical,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    $detailId = (int) $picking->order_detail_id;
+                    $detailTotals[$detailId] = ($detailTotals[$detailId] ?? 0) + (float) $picking->cantidad;
+                    $dispatchLines[] = [
+                        'picking_id' => $picking->id,
+                        'detail_id' => $detailId,
+                        'product_id' => (int) $picking->product_id,
+                        'quantity' => (float) $picking->cantidad,
+                        'lot' => $picking->lote,
+                        'expiration' => $picking->fecha_vencimiento,
+                        'location_id' => (int) $picking->ubicacion_id,
+                    ];
+                }
+
+                $details = OrderDetail::query()
+                    ->where('order_id', $lockedOrder->id)
+                    ->lockForUpdate()
+                    ->get();
+                foreach ($details as $detail) {
+                    $sentNow = (float) ($detailTotals[$detail->id] ?? 0);
+                    if ($sentNow <= 0) continue;
+
+                    $newDispatched = (float) ($detail->cantidad_despachada ?? 0) + $sentNow;
+                    $requested = (float) ($detail->cantidad_solicitada ?? 0);
+                    if ($newDispatched > $requested + 0.000001) {
+                        throw ValidationException::withMessages([
+                            'despacho' => "Los retiros registrados superan la cantidad solicitada del detalle {$detail->id}.",
+                        ]);
+                    }
+                    $detail->forceFill([
+                        'cantidad_despachada' => $newDispatched,
+                        'despacho_confirmado' => true,
+                        'subtotal' => round($newDispatched * (float) ($detail->precio_unitario ?? 0), 2),
+                        'estado_item' => $newDispatched + 0.000001 >= $requested ? 'COMPLETO' : 'PARCIAL',
+                    ])->save();
+                }
+
+                $lockedOrder->refresh();
+                $orderDetails = OrderDetail::query()->where('order_id', $lockedOrder->id)->get();
+                $lockedOrder->subtotal = (float) $orderDetails->sum('subtotal');
+                $lockedOrder->igv = round($lockedOrder->subtotal * 0.18, 2);
+                $lockedOrder->total = $lockedOrder->subtotal + $lockedOrder->igv;
+                $totalRequested = (float) $orderDetails->sum('cantidad_solicitada');
+                $totalDispatched = (float) $orderDetails->sum('cantidad_despachada');
+                if ($totalDispatched <= 0) {
+                    $lockedOrder->estado = 'INCOMPLETO';
+                } elseif ($totalDispatched + 0.000001 >= $totalRequested) {
+                    $lockedOrder->estado = 'COMPLETO';
+                    $lockedOrder->fecha_cierre = now();
+                } else {
+                    $lockedOrder->estado = 'PARCIAL';
+                    if ($lockedOrder->getOriginal('estado') === 'COMPLETO') $lockedOrder->fecha_cierre = null;
+                }
+                $lockedOrder->save();
+
+                return [
+                    'success' => true,
+                    'duplicate' => false,
+                    'dispatch_id' => $dispatchId,
+                    'order_id' => $lockedOrder->id,
+                    'dispatched' => $dispatchLines,
+                    'message' => 'Despacho confirmado a partir de los retiros Mobile. No se volvió a descontar inventario.',
+                ];
+            }
+
+            // SUPERMERCADO y EXPORTACIÓN conservan el flujo anterior.
             $requestedQuantities = $data['quantities'] ?? [];
 
             $reservations = DB::table('order_stock_reservations as r')
