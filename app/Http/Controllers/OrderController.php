@@ -921,7 +921,7 @@ public function pdfEncomienda(Order $order)
         ));
     }
 
-    if ($tipo == 'LOCAL') {
+    if (in_array($tipo, ['LOCAL', 'ENCOMIENDA'], true)) {
         // Existencias reales por lote y ubicación para mostrar la ruta FEFO
         // en la vista local. Esta consulta es informativa: no reserva ni
         // descuenta inventario.
@@ -1043,11 +1043,8 @@ public function pdfEncomienda(Order $order)
             }
         }
 
-        return view('orders.edit_local', compact('order', 'products', 'fefoPorDetalle'));
-    }
-
-    if ($tipo == 'ENCOMIENDA') {
-        return view('orders.edit_encomienda', compact('order','products'));
+        $vista = $tipo === 'LOCAL' ? 'orders.edit_local' : 'orders.edit_encomienda';
+        return view($vista, compact('order', 'products', 'fefoPorDetalle'));
     }
 
     if ($tipo == 'EXPORTACION') {
@@ -1064,10 +1061,10 @@ public function pdfEncomienda(Order $order)
 }
 
 
-/** Existencias ubicadas disponibles para asignación manual en pedidos LOCAL. */
+/** Existencias ubicadas disponibles para asignación manual en pedidos LOCAL y ENCOMIENDA. */
 public function localReservationStocks(OrderDetail $detail)
 {
-    abort_unless(strtoupper(trim((string) $detail->order->tipo_orden)) === 'LOCAL', 404);
+    abort_unless(in_array(strtoupper(trim((string) $detail->order->tipo_orden)), ['LOCAL', 'ENCOMIENDA'], true), 404);
     abort_unless(strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin', 403);
 
     $stocks = DB::table('almacen_existencias as ae')
@@ -1093,10 +1090,10 @@ public function localReservationStocks(OrderDetail $detail)
     })]);
 }
 
-/** Guarda la asignación manual de partidas sin descontar inventario. */
+/** Guarda la asignación manual de partidas sin descontar inventario (LOCAL y ENCOMIENDA). */
 public function saveLocalReservations(Request $request, OrderDetail $detail)
 {
-    abort_unless(strtoupper(trim((string) $detail->order->tipo_orden)) === 'LOCAL', 404);
+    abort_unless(in_array(strtoupper(trim((string) $detail->order->tipo_orden)), ['LOCAL', 'ENCOMIENDA'], true), 404);
     abort_unless(strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin', 403);
     $data = $request->validate(['partidas'=>'required|array','partidas.*.existencia_id'=>'required|integer|exists:almacen_existencias,id','partidas.*.cantidad'=>'required|numeric|gt:0']);
 
