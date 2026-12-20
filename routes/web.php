@@ -790,6 +790,16 @@ Route::prefix('preparation')
         Route::post('/detail/{detail}/migrate-confirmed-information', 'migrateConfirmedInformation')
             ->name('migrateConfirmedInformation');
 
+        // Reservar existencias por lote y ubicación siguiendo FEFO.
+        Route::post('/{order}/reserve', 'reserveOrder')
+            ->whereNumber('order')
+            ->name('reserve');
+
+        // Confirmar la salida física del pedido y descontar las existencias.
+        Route::post('/{order}/confirm-dispatch', 'confirmDispatch')
+            ->whereNumber('order')
+            ->name('confirmDispatch');
+
         Route::post('/detail/{detail}/save', 'save')
             ->name('save');
 
