@@ -71,23 +71,47 @@ class OrderPreparationController extends Controller
             'prepared' => $prepared,
             'pending' => max(0, $requested - $prepared),
             'percent' => $requested > 0 ? min(100, round(($prepared / $requested) * 100, 1)) : 0,
-            'details' => $details->map(fn ($d) => [
-                'id' => $d->id,
-                'requested' => (float) $d->cantidad_solicitada,
-                'prepared' => (float) ($d->cantidad_preparada ?? 0),
-                'dispatched' => (float) ($d->cantidad_despachada ?? 0),
-                'pending' => max(0, (float) $d->cantidad_solicitada - (float) ($d->cantidad_preparada ?? 0)),
-                'confirmed_at' => $d->informacion_confirmada_at,
-                'confirmed_by' => $d->informacion_confirmada_por,
-                'confirmed_lote' => $d->informacion_confirmada_lote,
-                'confirmed_produccion' => $d->informacion_confirmada_produccion,
-                'confirmed_vencimiento' => $d->informacion_confirmada_vencimiento,
-                'migrated_at' => $d->informacion_migrada_at ?? null,
-                'confirmed_user' => $d->informacion_confirmada_por ? DB::table('users')->where('id', $d->informacion_confirmada_por)->value('name') : null,
-                'prepared_by' => $d->preparado_por,
-                'prepared_user' => $d->preparado_por ? DB::table('users')->where('id', $d->preparado_por)->value('name') : null,
-                'prepared_at' => $d->fecha_preparacion,
-            ])->values(),
+            'details' => $details->map(function ($d) {
+                // Retiros físicos ya registrados desde Mobile: fuente real del detalle FEFO.
+                $pickings = DB::table('order_reservation_pickings as p')
+                    ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
+                    ->leftJoin('almacen_ubicaciones as a', 'a.id', '=', 'p.ubicacion_id')
+                    ->where('p.order_detail_id', $d->id)
+                    ->orderBy('p.created_at')
+                    ->orderBy('p.id')
+                    ->get([
+                        'p.id', 'p.ubicacion_id', 'p.lote', 'p.fecha_vencimiento',
+                        'p.cantidad', 'p.created_at', 'u.name as user_name',
+                        DB::raw("CONCAT_WS('-', a.nivel, a.fila, COALESCE(a.espacio::text, a.slot::text)) as ubicacion_nombre"),
+                    ]);
+
+                return [
+                    'id' => $d->id,
+                    'requested' => (float) $d->cantidad_solicitada,
+                    'prepared' => (float) ($d->cantidad_preparada ?? 0),
+                    'dispatched' => (float) ($d->cantidad_despachada ?? 0),
+                    'pending' => max(0, (float) $d->cantidad_solicitada - (float) ($d->cantidad_preparada ?? 0)),
+                    'pickings' => $pickings->map(fn ($p) => [
+                        'id' => $p->id,
+                        'location' => $p->ubicacion_nombre ?: ('Ubicación #' . $p->ubicacion_id),
+                        'lot' => $p->lote ?: 'SIN-LOTE',
+                        'expiry' => $p->fecha_vencimiento,
+                        'quantity' => (float) $p->cantidad,
+                        'user' => $p->user_name,
+                        'created_at' => $p->created_at,
+                    ])->values(),
+                    'confirmed_at' => $d->informacion_confirmada_at,
+                    'confirmed_by' => $d->informacion_confirmada_por,
+                    'confirmed_lote' => $d->informacion_confirmada_lote,
+                    'confirmed_produccion' => $d->informacion_confirmada_produccion,
+                    'confirmed_vencimiento' => $d->informacion_confirmada_vencimiento,
+                    'migrated_at' => $d->informacion_migrada_at ?? null,
+                    'confirmed_user' => $d->informacion_confirmada_por ? DB::table('users')->where('id', $d->informacion_confirmada_por)->value('name') : null,
+                    'prepared_by' => $d->preparado_por,
+                    'prepared_user' => $d->preparado_por ? DB::table('users')->where('id', $d->preparado_por)->value('name') : null,
+                    'prepared_at' => $d->fecha_preparacion,
+                ];
+            })->values(),
         ]);
     }
 
@@ -95,17 +119,13 @@ class OrderPreparationController extends Controller
     public function confirmInformation(OrderDetail $detail)
     {
         $result = DB::transaction(function () use ($detail) {
-            $locked = OrderDetail::query()->with(['product', 'order'])->whereKey($detail->id)->lockForUpdate()->firstOrFail();
+            $locked = OrderDetail::query()->with('product')->whereKey($detail->id)->lockForUpdate()->firstOrFail();
             $requested = (float) ($locked->cantidad_solicitada ?? 0);
             $prepared = (float) ($locked->cantidad_preparada ?? 0);
 
-            $tipoOrden = strtoupper(trim((string) ($locked->order?->tipo_orden ?? '')));
-            $isLocalFlow = in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true);
-            if ($requested <= 0 || $prepared <= 0 || (!$isLocalFlow && $prepared + 0.000001 < $requested)) {
+            if ($requested <= 0 || $prepared + 0.000001 < $requested) {
                 throw ValidationException::withMessages([
-                    'confirmacion' => $isLocalFlow
-                        ? 'No se puede confirmar: la línea no tiene retiros registrados.'
-                        : 'No se puede confirmar: el producto todavía no tiene el 100 % del armado registrado.',
+                    'confirmacion' => 'No se puede confirmar: el producto todavía no tiene el 100 % del armado registrado.',
                 ]);
             }
 
@@ -333,28 +353,6 @@ class OrderPreparationController extends Controller
                 ]);
             }
 
-            // LOCAL y ENCOMIENDA usan exclusivamente las asignaciones manuales
-            // del administrador. No regenerar ni ampliar reservas automáticamente.
-            $tipoOrden = strtoupper(trim((string) ($lockedOrder->tipo_orden ?? '')));
-            if (in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true)) {
-                $manualReservations = DB::table('order_stock_reservations')
-                    ->where('order_id', $lockedOrder->id)
-                    ->where('estado', 'ACTIVA')
-                    ->get();
-
-                return [
-                    'success' => true,
-                    'order_id' => $lockedOrder->id,
-                    'reservations' => $manualReservations->map(fn ($r) => [
-                        'order_detail_id' => $r->order_detail_id,
-                        'existencia_id' => $r->almacen_existencia_id,
-                        'cantidad' => (float) $r->cantidad,
-                    ])->values()->all(),
-                    'reserved_total' => (float) $manualReservations->sum('cantidad'),
-                    'message' => 'Se conservaron las asignaciones manuales del pedido. No se generaron reservas automáticas.',
-                ];
-            }
-
             // Recalcular reservas desde cero para este pedido, sin tocar reservas de otros pedidos.
             DB::table('order_stock_reservations')
                 ->where('order_id', $lockedOrder->id)
@@ -549,8 +547,12 @@ class OrderPreparationController extends Controller
                     ->lockForUpdate()
                     ->get();
 
-                    // Se permite cerrar el pedido aunque no haya retiros o el retiro
-                // sea parcial: el faltante queda reflejado en el estado INCOMPLETO.
+                if ($pickings->isEmpty()) {
+                    throw ValidationException::withMessages([
+                        'despacho' => 'No hay retiros Mobile pendientes de confirmar. Registra primero las cantidades retiradas desde el móvil.',
+                    ]);
+                }
+
                 $dispatchId = DB::table('order_dispatches')->insertGetId([
                     'order_id' => $lockedOrder->id,
                     'confirmation_key' => $data['confirmation_key'],
@@ -630,14 +632,15 @@ class OrderPreparationController extends Controller
                 $lockedOrder->total = $lockedOrder->subtotal + $lockedOrder->igv;
                 $totalRequested = (float) $orderDetails->sum('cantidad_solicitada');
                 $totalDispatched = (float) $orderDetails->sum('cantidad_despachada');
-                if ($totalDispatched + 0.000001 >= $totalRequested) {
-                    $lockedOrder->estado = 'COMPLETO';
-                } else {
-                    // LOCAL/ENCOMIENDA pueden cerrarse con faltante. Solo se
-                    // contabiliza lo retirado y confirmado; no se fuerza el 100 %.
+                if ($totalDispatched <= 0) {
                     $lockedOrder->estado = 'INCOMPLETO';
+                } elseif ($totalDispatched + 0.000001 >= $totalRequested) {
+                    $lockedOrder->estado = 'COMPLETO';
+                    $lockedOrder->fecha_cierre = now();
+                } else {
+                    $lockedOrder->estado = 'PARCIAL';
+                    if ($lockedOrder->getOriginal('estado') === 'COMPLETO') $lockedOrder->fecha_cierre = null;
                 }
-                $lockedOrder->fecha_cierre = now();
                 $lockedOrder->save();
 
                 return [
