@@ -221,28 +221,223 @@ public function etiqueta(OrderDetail $item)
 
     public function cerrar(Order $order)
 {
-    // 🔥 SOLO cerrar si es encomienda
-    if ($order->tipo_orden == 'ENCOMIENDA') {
-        $order->estado = 'COMPLETO';
-    } else {
-        // comportamiento normal
-        $order->estado = 'COMPLETO';
-    }
+    $esAdmin = strtolower(trim((string) auth()->user()->role)) === 'admin';
 
-    $order->save();
+    DB::transaction(function () use ($order, $esAdmin) {
+        $lockedOrder = Order::whereKey($order->id)
+            ->lockForUpdate()
+            ->firstOrFail();
 
-    return redirect('/pedidos')->with('success', 'Orden cerrada correctamente');
+        $details = OrderDetail::where('order_id', $lockedOrder->id)
+            ->lockForUpdate()
+            ->get();
+
+        if ($details->isEmpty()) {
+            throw ValidationException::withMessages([
+                'order' => 'No se puede cerrar un pedido sin productos.',
+            ]);
+        }
+
+        $pendientes = $details->filter(function ($detail) {
+            return (float) $detail->cantidad_despachada
+                < (float) $detail->cantidad_solicitada;
+        });
+
+        $totalDespachado = (float) $details->sum(
+            fn ($detail) => (float) $detail->cantidad_despachada
+        );
+
+        $tieneDespacho = DB::table('order_dispatches')
+            ->where('order_id', $lockedOrder->id)
+            ->exists();
+
+        if ($totalDespachado <= 0 || !$tieneDespacho) {
+            throw ValidationException::withMessages([
+                'order' => 'No se puede cerrar el pedido porque todavía no existe un despacho físico confirmado.',
+            ]);
+        }
+
+        // El cierre con cantidades pendientes es una excepción administrativa.
+        if ($pendientes->isNotEmpty() && !$esAdmin) {
+            $resumen = $pendientes->map(function ($detail) {
+                $faltante = max(
+                    0,
+                    (float) $detail->cantidad_solicitada
+                        - (float) $detail->cantidad_despachada
+                );
+
+                return 'Detalle #' . $detail->id . ': faltan '
+                    . number_format($faltante, 2, '.', '') . ' unidades';
+            })->implode('; ');
+
+            throw ValidationException::withMessages([
+                'order' => 'El pedido tiene cantidades pendientes. Solo un administrador puede cerrarlo con faltantes. ' . $resumen,
+            ]);
+        }
+
+        // Al cerrar, liberar cualquier saldo reservado que no llegó a despacharse.
+        DB::table('order_stock_reservations')
+            ->where('order_id', $lockedOrder->id)
+            ->where('estado', 'ACTIVA')
+            ->update([
+                'estado' => 'LIBERADA',
+                'released_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        if ($pendientes->isNotEmpty()) {
+            $resumen = $pendientes->map(function ($detail) {
+                $solicitada = (float) $detail->cantidad_solicitada;
+                $despachada = (float) $detail->cantidad_despachada;
+                $faltante = max(0, $solicitada - $despachada);
+
+                return 'Detalle #' . $detail->id
+                    . ': solicitado ' . number_format($solicitada, 2, '.', '')
+                    . ', despachado ' . number_format($despachada, 2, '.', '')
+                    . ', faltante ' . number_format($faltante, 2, '.', '');
+            })->implode('; ');
+
+            $notaCierre = '[CIERRE ADMINISTRATIVO CON FALTANTES - '
+                . now()->format('Y-m-d H:i:s') . '] '
+                . 'Usuario: ' . (auth()->user()->name ?? auth()->id())
+                . '. ' . $resumen;
+
+            $observacionesActuales = trim((string) $lockedOrder->observaciones);
+            $lockedOrder->observaciones = $observacionesActuales === ''
+                ? $notaCierre
+                : $observacionesActuales . "\n" . $notaCierre;
+        }
+
+        $lockedOrder->estado = 'COMPLETO';
+        $lockedOrder->save();
+    }, 3);
+
+    return redirect('/pedidos')->with(
+        'success',
+        'Pedido cerrado correctamente. Las cantidades no despachadas se conservaron como faltantes y no se descontaron del inventario.'
+    );
 }
 
     public function destroy(Order $order)
 {
-    // eliminar detalles primero (si no tienes cascade)
-    $order->details()->delete();
+    DB::transaction(function () use ($order) {
+        // Bloquear el pedido para evitar que se elimine mientras otro proceso
+        // registra reservas o confirma un despacho.
+        $lockedOrder = Order::whereKey($order->id)
+            ->lockForUpdate()
+            ->firstOrFail();
 
-    $order->delete();
+        // Un pedido con cualquier historial FEFO o de despacho se conserva
+        // para no romper las relaciones ni la trazabilidad física.
+        $tieneReservas = DB::table('order_stock_reservations')
+            ->where('order_id', $lockedOrder->id)
+            ->exists();
+
+        if ($tieneReservas) {
+            throw ValidationException::withMessages([
+                'order' => 'No se puede eliminar este pedido porque tiene historial de reservas FEFO. Conserva el pedido para mantener la trazabilidad.',
+            ]);
+        }
+
+        $tieneDespachos = DB::table('order_dispatches')
+            ->where('order_id', $lockedOrder->id)
+            ->exists();
+
+        if ($tieneDespachos) {
+            throw ValidationException::withMessages([
+                'order' => 'No se puede eliminar este pedido porque tiene confirmaciones o movimientos de despacho registrados.',
+            ]);
+        }
+
+        // No eliminar automáticamente registros auxiliares cuya información
+        // debe conservarse o cuya devolución requiere un flujo independiente.
+        if ($lockedOrder->bultos()->exists()) {
+            throw ValidationException::withMessages([
+                'order' => 'No se puede eliminar este pedido porque tiene bultos registrados. Retira o gestiona los bultos antes de eliminarlo.',
+            ]);
+        }
+
+        if ($lockedOrder->pallets()->exists()) {
+            throw ValidationException::withMessages([
+                'order' => 'No se puede eliminar este pedido porque tiene pallets asociados.',
+            ]);
+        }
+
+        if ($lockedOrder->validations()->exists()) {
+            throw ValidationException::withMessages([
+                'order' => 'No se puede eliminar este pedido porque tiene validaciones registradas.',
+            ]);
+        }
+
+        $details = OrderDetail::where('order_id', $lockedOrder->id)
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($details as $detail) {
+            if ($detail->rechazos()->exists()) {
+                throw ValidationException::withMessages([
+                    'order' => 'No se puede eliminar el pedido porque uno de sus productos tiene registros de rechazo.',
+                ]);
+            }
+
+            if ($detail->palletDetails()->exists()) {
+                throw ValidationException::withMessages([
+                    'order' => 'No se puede eliminar el pedido porque uno de sus productos está asociado a pallets.',
+                ]);
+            }
+
+            if ($detail->validations()->exists()) {
+                throw ValidationException::withMessages([
+                    'order' => 'No se puede eliminar el pedido porque uno de sus productos tiene validaciones registradas.',
+                ]);
+            }
+        }
+
+        // Devolver a Caja los suministros consumidos por cada detalle antes
+        // de eliminarlo. La operación completa se revierte si ocurre un error.
+        foreach ($details as $detail) {
+            $consumos = DB::table('order_detail_supplies')
+                ->where('order_detail_id', $detail->id)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($consumos as $consumo) {
+                $material = Caja::whereKey($consumo->caja_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$material) {
+                    throw ValidationException::withMessages([
+                        'order' => 'No se puede eliminar el pedido porque no se encontró un suministro de Caja asociado a uno de sus detalles.',
+                    ]);
+                }
+
+                $nuevoSaldo = (float) $material->stock_actual
+                    + (float) $consumo->cantidad;
+
+                CajaMovement::create([
+                    'caja_id' => $material->id,
+                    'tipo' => 'ENTRADA',
+                    'cantidad' => $consumo->cantidad,
+                    'motivo' => 'Devolución por eliminación de pedido',
+                    'referencia' => 'Orden ' . $lockedOrder->id
+                        . ' / Detalle ' . $detail->id
+                        . ' / ' . $consumo->tipo_material,
+                    'saldo_post' => $nuevoSaldo,
+                ]);
+
+                $material->stock_actual = $nuevoSaldo;
+                $material->save();
+            }
+
+            $detail->delete();
+        }
+
+        $lockedOrder->delete();
+    }, 3);
 
     return redirect()->route('orders.index')
-        ->with('success', 'Orden eliminada correctamente');
+        ->with('success', 'Pedido eliminado correctamente. Los suministros asociados fueron devueltos a Caja.');
 }
 
     public function eliminarDeBulto(\App\Models\BultoDetalle $detalle)
@@ -885,43 +1080,111 @@ public function updateDetail(Request $request, OrderDetail $detail)
 
     public function destroyDetail(OrderDetail $detail)
 {
-    $order = $detail->order;
+    $orderId = $detail->order_id;
 
-    DB::transaction(function () use ($detail, $order) {
-        $consumos = DB::table('order_detail_supplies')
-            ->where('order_detail_id', $detail->id)
-            ->lockForUpdate()
-            ->get();
+    try {
+        DB::transaction(function () use ($detail, $orderId) {
+            // Mantener el mismo orden de bloqueos que el flujo de reservas:
+            // primero pedido y luego detalle.
+            $order = Order::whereKey($orderId)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        foreach ($consumos as $consumo) {
-            $material = Caja::whereKey($consumo->caja_id)->lockForUpdate()->first();
-            if (!$material) continue;
-            $nuevoSaldo = (float) $material->stock_actual + (float) $consumo->cantidad;
-            CajaMovement::create([
-                'caja_id' => $material->id,
-                'tipo' => 'ENTRADA',
-                'cantidad' => $consumo->cantidad,
-                'motivo' => 'Devolución por eliminación de detalle',
-                'referencia' => 'Orden ' . $order->id . ' / Detalle ' . $detail->id . ' / ' . $consumo->tipo_material,
-                'saldo_post' => $nuevoSaldo,
-            ]);
-            $material->stock_actual = $nuevoSaldo;
-            $material->save();
-        }
+            $lockedDetail = OrderDetail::whereKey($detail->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $detail->delete();
-        $order->subtotal = $order->details()->sum('subtotal');
-        $order->igv = round($order->subtotal * 0.18, 2);
-        $order->total = $order->subtotal + $order->igv;
-        $items = $order->details()->get();
-        if ($items->isEmpty()) $order->estado = 'INCOMPLETO';
-        elseif ($items->every(fn ($i) => $i->estado_item === 'COMPLETO')) $order->estado = 'COMPLETO';
-        elseif ($items->contains(fn ($i) => $i->estado_item === 'PARCIAL')) $order->estado = 'PARCIAL';
-        else $order->estado = 'INCOMPLETO';
-        $order->save();
-    });
+            // Un detalle con despacho físico forma parte de la trazabilidad
+            // y no debe eliminarse.
+            if ((float) $lockedDetail->cantidad_despachada > 0) {
+                throw ValidationException::withMessages([
+                    'detalle' => 'No se puede eliminar este producto porque ya registra cantidad despachada. Corrige el pedido mediante un proceso de devolución o ajuste.',
+                ]);
+            }
 
-    return back()->with('success', 'Producto eliminado y suministros devueltos al inventario.');
+            // Las reservas, incluso liberadas o consumidas, conservan historial
+            // y tienen FK hacia el detalle. Por seguridad no se elimina el detalle.
+            $tieneReservas = DB::table('order_stock_reservations')
+                ->where('order_detail_id', $lockedDetail->id)
+                ->exists();
+
+            if ($tieneReservas) {
+                throw ValidationException::withMessages([
+                    'detalle' => 'No se puede eliminar este producto porque tiene historial de reservas FEFO. Conserva el detalle para mantener la trazabilidad.',
+                ]);
+            }
+
+            // Verificación adicional de movimientos de despacho asociados.
+            $tieneDespachos = DB::table('order_dispatch_details')
+                ->where('order_detail_id', $lockedDetail->id)
+                ->exists();
+
+            if ($tieneDespachos) {
+                throw ValidationException::withMessages([
+                    'detalle' => 'No se puede eliminar este producto porque tiene movimientos de despacho registrados.',
+                ]);
+            }
+
+            $consumos = DB::table('order_detail_supplies')
+                ->where('order_detail_id', $lockedDetail->id)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($consumos as $consumo) {
+                $material = Caja::whereKey($consumo->caja_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$material) {
+                    continue;
+                }
+
+                $nuevoSaldo = (float) $material->stock_actual
+                    + (float) $consumo->cantidad;
+
+                CajaMovement::create([
+                    'caja_id' => $material->id,
+                    'tipo' => 'ENTRADA',
+                    'cantidad' => $consumo->cantidad,
+                    'motivo' => 'Devolución por eliminación de detalle',
+                    'referencia' => 'Orden ' . $order->id
+                        . ' / Detalle ' . $lockedDetail->id
+                        . ' / ' . $consumo->tipo_material,
+                    'saldo_post' => $nuevoSaldo,
+                ]);
+
+                $material->stock_actual = $nuevoSaldo;
+                $material->save();
+            }
+
+            $lockedDetail->delete();
+
+            $order->subtotal = $order->details()->sum('subtotal');
+            $order->igv = round($order->subtotal * 0.18, 2);
+            $order->total = $order->subtotal + $order->igv;
+
+            $items = $order->details()->get();
+
+            if ($items->isEmpty()) {
+                $order->estado = 'INCOMPLETO';
+            } elseif ($items->every(fn ($item) => $item->estado_item === 'COMPLETO')) {
+                $order->estado = 'COMPLETO';
+            } elseif ($items->contains(fn ($item) => $item->estado_item === 'PARCIAL')) {
+                $order->estado = 'PARCIAL';
+            } else {
+                $order->estado = 'INCOMPLETO';
+            }
+
+            $order->save();
+        }, 3);
+    } catch (ValidationException $exception) {
+        throw $exception;
+    }
+
+    return back()->with(
+        'success',
+        'Producto eliminado y suministros devueltos al inventario.'
+    );
 }
 
     public function importCsv(
