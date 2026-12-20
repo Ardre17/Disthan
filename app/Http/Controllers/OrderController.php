@@ -718,7 +718,8 @@ public function updateDetail(Request $request, OrderDetail $detail)
 
     $validated = $request->validate([
         'cantidad_solicitada' => 'required|numeric|min:0',
-        'cantidad_despachada' => 'required|numeric|min:0',
+        // Compatibilidad con formularios existentes; no modifica el despacho físico.
+        'cantidad_despachada' => 'sometimes|numeric|min:0',
         'precio_unitario' => 'required|numeric|min:0',
         'caja_id' => 'nullable|integer|exists:cajas,id',
         'caja_cantidad' => 'nullable|integer|min:1|required_with:caja_id',
@@ -734,7 +735,16 @@ public function updateDetail(Request $request, OrderDetail $detail)
     ]);
 
     $cantidadSolicitada = (float) $validated['cantidad_solicitada'];
-    $cantidadDespachada = (float) $validated['cantidad_despachada'];
+
+    // La cantidad despachada solo cambia al confirmar la salida física.
+    $cantidadDespachada = (float) $detail->cantidad_despachada;
+
+    if ($cantidadSolicitada < $cantidadDespachada) {
+        throw ValidationException::withMessages([
+            'cantidad_solicitada' => 'La cantidad solicitada no puede ser menor que la cantidad ya despachada (' . $cantidadDespachada . ').',
+        ]);
+    }
+
     $precio = (float) $validated['precio_unitario'];
     $subtotal = $cantidadDespachada * $precio;
     $estado = $cantidadDespachada <= 0 ? 'INCOMPLETO'
@@ -795,21 +805,9 @@ public function updateDetail(Request $request, OrderDetail $detail)
     DB::transaction(function () use (
         $detail, $updateData, $cantidadDespachada, $nuevoConsumo, $estado
     ) {
-        // Control del stock del producto terminado con bloqueo para concurrencia.
-        $producto = \App\Models\Product::whereKey($detail->product_id)->lockForUpdate()->firstOrFail();
-        $diferenciaProducto = $cantidadDespachada - (float) $detail->cantidad_despachada;
-        if ($diferenciaProducto > 0) {
-            if ((float) $producto->stock < $diferenciaProducto) {
-                throw ValidationException::withMessages([
-                    'cantidad_despachada' => 'Stock insuficiente. Disponible: ' . $producto->stock . ' | Faltante: ' . ($diferenciaProducto - (float) $producto->stock),
-                ]);
-            }
-            $producto->stock -= $diferenciaProducto;
-            $producto->save();
-        } elseif ($diferenciaProducto < 0) {
-            $producto->stock += abs($diferenciaProducto);
-            $producto->save();
-        }
+        // Este método edita datos comerciales y suministros, no realiza movimientos
+        // de producto terminado. El stock se modifica al confirmar el despacho físico
+        // mediante OrderPreparationController::confirmDispatch().
 
         // Consumo previamente registrado para este producto de la orden.
         $anteriores = DB::table('order_detail_supplies')
