@@ -32,6 +32,16 @@
         .mobile-oct span{display:block}
 .product-heading{display:flex;align-items:center;gap:11px;min-width:0}.product-photo{width:66px;height:66px;flex:0 0 66px;object-fit:contain;border:1px solid var(--line);border-radius:11px;background:#fff;padding:4px}.product-photo-placeholder{width:66px;height:66px;flex:0 0 66px;display:flex;align-items:center;justify-content:center;border:1px dashed #cbd5e1;border-radius:11px;background:#f8fafc;color:#94a3b8;font-size:10px;text-align:center}.products-modal-dialog{width:min(100%,620px);max-height:88vh;display:flex;flex-direction:column}.products-modal-list{overflow:auto;display:grid;gap:8px;margin-top:10px}.products-modal-item{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid var(--line);border-radius:11px;background:#fff}.products-modal-item img{width:48px;height:48px;flex:0 0 48px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff}.products-modal-item .pm-info{min-width:0;flex:1}.products-modal-item .pm-name{font-weight:800;font-size:12px;line-height:1.3}.products-modal-item .pm-meta{font-size:10px;color:var(--muted);margin-top:4px}.products-modal-item .pm-state{font-size:10px;font-weight:800;white-space:nowrap;padding:5px 7px;border-radius:99px}.pm-state.complete{background:var(--green-bg);color:var(--green)}.pm-state.partial{background:var(--amber-bg);color:var(--amber)}.pm-state.pending{background:var(--red-bg);color:var(--red)}.products-modal-search{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;margin:8px 0 2px}.distan-confirm-box{display:block;width:100%;margin:10px 0 12px;padding:12px 14px;border:1px solid #dbe5f0;border-radius:10px;background:#f8fbff;font-size:12px;line-height:1.55}.dcb-ok{color:#166534;font-weight:800}.dcb-wait{color:#92400e;font-weight:750}.dcb-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.dcb-actions .btn{flex:0 0 auto}
 
+        .picking-panel{margin:12px 0;padding:12px;border:1px solid #cfe0f4;border-radius:12px;background:#f7faff}
+        .picking-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+        .picking-title strong{font-size:12px;color:#123d72}
+        .picking-list{display:grid;gap:7px}
+        .picking-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px;background:#fff;border:1px solid #e1eaf5;border-radius:9px}
+        .picking-location{font-size:11px;font-weight:850;color:#234b77}
+        .picking-meta{font-size:10px;color:#64748b;margin-top:3px;overflow-wrap:anywhere}
+        .picking-qty{text-align:right;font-size:13px;font-weight:900;color:#166534;white-space:nowrap}
+        .picking-state{display:inline-block;margin-top:4px;font-size:9px;font-weight:850;border-radius:99px;padding:3px 7px;background:#dcfce7;color:#166534}
+        .picking-state.consumed{background:#e2e8f0;color:#475569}
         .timer-panel{margin-top:12px;padding:12px;border:1px solid #cfe0f4;border-radius:12px;background:#f5f9ff;display:grid;gap:9px}
         .timer-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
         .timer-state{font-size:9px;font-weight:900;padding:5px 8px;border-radius:99px}
@@ -240,6 +250,44 @@
                             <span class="dcb-wait">Pendiente: disponible al completar el 100 % del armado.</span>
                         @endif
                     </div>
+                    @php
+                        $retirosFefo = $pickingAssignments[$detail->id] ?? collect();
+                    @endphp
+                    <section class="picking-panel" aria-label="Asignación FEFO de retiro">
+                        <div class="picking-title">
+                            <strong>▤ Lotes asignados para retiro (FEFO)</strong>
+                            <span class="badge {{ $retirosFefo->isNotEmpty() ? 'green' : 'amber' }}">{{ $retirosFefo->count() }} {{ $retirosFefo->count() === 1 ? 'partida' : 'partidas' }}</span>
+                        </div>
+                        @if($retirosFefo->isNotEmpty())
+                            <div class="picking-list">
+                                @foreach($retirosFefo as $retiro)
+                                    <div class="picking-row">
+                                        <div>
+                                            <div class="picking-location">
+                                                {{ $retiro->nivel ?: 'Sin nivel' }} · {{ $retiro->fila ?: 'Sin fila' }} ·
+                                                {{ $retiro->espacio ?: ($retiro->slot ?: 'Sin espacio') }}
+                                            </div>
+                                            <div class="picking-meta">
+                                                Lote: <b>{{ $retiro->lote ?: 'SIN LOTE' }}</b>
+                                                · Vence:
+                                                <b>{{ $retiro->fecha_vencimiento ? \Carbon\Carbon::parse($retiro->fecha_vencimiento)->format('d/m/Y') : 'Sin fecha' }}</b>
+                                            </div>
+                                            <span class="picking-state {{ strtoupper($retiro->estado_reserva) === 'CONSUMIDA' ? 'consumed' : '' }}">
+                                                {{ strtoupper($retiro->estado_reserva) === 'CONSUMIDA' ? 'RETIRADO / DESPACHADO' : 'ASIGNADO PARA RETIRO' }}
+                                            </span>
+                                        </div>
+                                        <div class="picking-qty">
+                                            {{ rtrim(rtrim(number_format((float)$retiro->cantidad_asignada,3,'.',''), '0'), '.') }}
+                                            <div class="picking-meta">unidades</div>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="hint">Retira únicamente las partidas y cantidades indicadas. Respeta el orden FEFO: primero el lote con vencimiento más próximo.</div>
+                        @else
+                            <div class="warning amber" style="margin:0">Todavía no hay partidas FEFO reservadas para este producto. No selecciones lotes por cuenta propia; solicita la asignación al encargado.</div>
+                        @endif
+                    </section>
                     <div class="data-grid">
                         <div class="data-cell"><span class="label">Stock actual</span><b>{{ rtrim(rtrim(number_format($stockActual,3,'.',''), '0'), '.') }}</b></div>
                         <div class="data-cell"><span class="label">Lote</span><b>{{ $lote ?: '—' }}</b></div>
