@@ -642,102 +642,134 @@ public function pdfEncomienda(Order $order)
     );
 }
 
-    public function addProduct(
-    Request $request,
-    Order $order,
-    
-)
-{
-    $product = Product::findOrFail(
-        $request->product_id
-    );
-    OrderDetail::create([
+    public function addProduct(Request $request, Order $order)
+    {
+        $data = $request->validate([
+            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'cantidad_solicitada' => ['required', 'numeric', 'gt:0'],
+            'precio_unitario' => ['required', 'numeric', 'min:0'],
+        ]);
 
-        'order_id' => $order->id,
+        DB::transaction(function () use ($data, $order) {
+            $lockedOrder = Order::whereKey($order->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        'product_id' => $product->id,
-
-        'cantidad_solicitada' =>
-            $request->cantidad_solicitada,
-
-        'cantidad_despachada' => 0,
-
-        'precio_unitario' =>
-            $request->precio_unitario,
-
-        'subtotal' => 0,
-
-        'estado_item' =>
-            'INCOMPLETO',
-
-        // 🔥 Snapshot del lote/vencimiento del producto al momento de agregarlo
-        'lote' => $product->lote,
-        'fecha_vencimiento' => $product->fecha_vencimiento,
-    ]);
-
-    return back()->with(
-        'success',
-        'Producto agregado'
-    );
-}
-public function stockPedidos()
-{
-    $detalles = OrderDetail::with('product')
-        ->whereHas('order', function ($query) {
-            $query->where('estado', '!=', 'COMPLETO');
-        })
-        ->get();
-
-    $productos = $detalles
-        ->groupBy('product_id')
-        ->map(function ($items) {
-
-            $producto = $items->first()->product;
-
-            $solicitado = $items->sum(function ($item) {
-                return (float) $item->cantidad_solicitada;
-            });
-
-            $despachado = $items->sum(function ($item) {
-                return (float) $item->cantidad_despachada;
-            });
-
-            $pendiente = max(0, $solicitado - $despachado);
-
-            $stock = (float) ($producto->stock ?? 0);
-
-            $faltante = max(0, $pendiente - $stock);
-
-            if ($pendiente <= 0) {
-                $estado = 'SIN PENDIENTE';
-            } elseif ($stock >= $pendiente) {
-                $estado = 'STOCK SUFICIENTE';
-            } elseif ($stock > 0) {
-                $estado = 'STOCK PARCIAL';
-            } else {
-                $estado = 'SOLICITAR PRODUCCIÓN';
+            if ($lockedOrder->estado === 'COMPLETO') {
+                throw ValidationException::withMessages([
+                    'order' => 'No se pueden agregar productos a un pedido cerrado.',
+                ]);
             }
 
-            return [
-                'id'          => $producto->id,
-                'codigo'      => $producto->sku ?? $producto->barcode ?? '—',
-                'nombre'      => $producto->nombre,
-                'solicitado'  => $solicitado,
-                'despachado'  => $despachado,
-                'pendiente'   => $pendiente,
-                'stock'       => $stock,
-                'faltante'    => $faltante,
-                'estado'      => $estado,
-            ];
-        })
-        ->filter(function ($producto) {
-            return $producto['pendiente'] > 0;
-        })
-        ->sortByDesc('faltante')
-        ->values();
+            $product = Product::whereKey($data['product_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
 
-    return response()->json($productos);
-}
+            OrderDetail::create([
+                'order_id' => $lockedOrder->id,
+                'product_id' => $product->id,
+                'cantidad_solicitada' => $data['cantidad_solicitada'],
+                'cantidad_despachada' => 0,
+                'precio_unitario' => $data['precio_unitario'],
+                'subtotal' => 0,
+                'estado_item' => 'INCOMPLETO',
+
+                // El lote y vencimiento se asignan al reservar por FEFO,
+                // no desde el registro general del producto.
+                'lote' => null,
+                'fecha_vencimiento' => null,
+            ]);
+        }, 3);
+
+        return back()->with(
+            'success',
+            'Producto agregado al pedido. El lote y la ubicación se asignarán mediante FEFO al reservar.'
+        );
+    }
+
+    public function stockPedidos()
+    {
+        $detalles = OrderDetail::with('product')
+            ->whereHas('order', function ($query) {
+                $query->where('estado', '!=', 'COMPLETO');
+            })
+            ->get();
+
+        $productos = $detalles
+            ->filter(fn ($item) => $item->product !== null)
+            ->groupBy('product_id')
+            ->map(function ($items) {
+                $producto = $items->first()->product;
+
+                $solicitado = (float) $items->sum(
+                    fn ($item) => (float) $item->cantidad_solicitada
+                );
+
+                $despachado = (float) $items->sum(
+                    fn ($item) => (float) $item->cantidad_despachada
+                );
+
+                $pendiente = max(0, $solicitado - $despachado);
+
+                // Stock físico ubicado en partidas/lotes.
+                $ubicado = (float) DB::table('almacen_existencias')
+                    ->where('product_id', $producto->id)
+                    ->sum('cantidad');
+
+                // Reservas activas de todos los pedidos, sin descontarlas
+                // del stock físico.
+                $reservado = (float) DB::table('order_stock_reservations as r')
+                    ->join(
+                        'almacen_existencias as ae',
+                        'ae.id',
+                        '=',
+                        'r.almacen_existencia_id'
+                    )
+                    ->where('ae.product_id', $producto->id)
+                    ->where('r.estado', 'ACTIVA')
+                    ->sum('r.cantidad');
+
+                $disponible = max(0, $ubicado - $reservado);
+                $stockGlobal = (float) ($producto->stock ?? 0);
+                $faltante = max(0, $pendiente - $disponible);
+
+                if ($pendiente <= 0) {
+                    $estado = 'SIN PENDIENTE';
+                } elseif ($disponible >= $pendiente) {
+                    $estado = 'STOCK SUFICIENTE';
+                } elseif ($disponible > 0) {
+                    $estado = 'STOCK PARCIAL';
+                } else {
+                    $estado = 'SOLICITAR PRODUCCIÓN';
+                }
+
+                return [
+                    'id' => $producto->id,
+                    'codigo' => $producto->sku ?? $producto->barcode ?? '—',
+                    'nombre' => $producto->nombre,
+                    'solicitado' => $solicitado,
+                    'despachado' => $despachado,
+                    'pendiente' => $pendiente,
+
+                    // Compatibilidad con consumidores actuales del endpoint.
+                    'stock' => $stockGlobal,
+
+                    // Desglose real de inventario para planificar pedidos.
+                    'stock_global' => $stockGlobal,
+                    'ubicado' => $ubicado,
+                    'reservado' => $reservado,
+                    'disponible' => $disponible,
+                    'faltante' => $faltante,
+                    'estado' => $estado,
+                ];
+            })
+            ->filter(fn ($producto) => $producto['pendiente'] > 0)
+            ->sortByDesc('faltante')
+            ->values();
+
+        return response()->json($productos);
+    }
+
     public function index(Request $request)
 {
     $query = Order::with('client')
