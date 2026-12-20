@@ -3,10 +3,6 @@
 
 @section('content')
 
-@php
-    $poEsAdmin = strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin';
-@endphp
-
 
 <style>
 *{box-sizing:border-box;}
@@ -129,15 +125,8 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
 .po-lim{display:inline-flex;align-items:center;padding:9px 14px;border-radius:9px;font-size:12.5px;font-weight:700;background:#eef2f7;color:#334155;text-decoration:none;}
 
 /* Layout */
-.po-grid{display:grid;grid-template-columns:minmax(250px,27fr) minmax(0,73fr);gap:14px;align-items:stretch;min-height:calc(100vh - 245px);}
-.po-grid > div:first-child{min-width:0;}
-.po-tsi-panel{min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid var(--po-line);border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(15,23,42,.04);height:calc(100vh - 245px);min-height:620px;}
-.po-tsi-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--po-line);background:#f8fafc;}
-.po-tsi-head strong{font-size:13px;color:#1e293b;}
-.po-tsi-head a{font-size:12px;font-weight:700;color:var(--po-blue);text-decoration:none;white-space:nowrap;}
-.po-tsi-frame{display:block;width:100%;height:100%;flex:1;border:0;background:#fff;}
-@media(max-width:1180px){.po-grid{grid-template-columns:minmax(230px,30fr) minmax(0,70fr);}}
-@media(max-width:760px){.po-grid{grid-template-columns:1fr;min-height:0}.po-tsi-panel{height:72vh;min-height:480px;}.po-grid > div:first-child{order:1}.po-tsi-panel{order:2;}}
+.po-grid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:14px;align-items:start;}
+@media(max-width:1180px){.po-grid{grid-template-columns:1fr;}}
 .po-side{position:sticky;top:calc(var(--tn-h,176px) + 12px);display:flex;flex-direction:column;gap:12px;}
 @media(max-width:1180px){.po-side{position:static;}}
 
@@ -240,18 +229,6 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
 .po-actions .po-btn{padding:12px 20px;}
 @media(max-width:620px){.po-actions .po-btn{flex:1;justify-content:center;}}
 .po-nodet{padding:40px 20px;text-align:center;color:var(--po-muted);}
-
-/* Detalle de pedido en ventana emergente */
-.po-detail-overlay{display:none;position:fixed;inset:0;z-index:1200;background:rgba(15,23,42,.58);backdrop-filter:blur(3px);padding:22px;align-items:center;justify-content:center;}
-.po-detail-overlay.open{display:flex;}
-.po-detail-dialog{position:relative;width:min(1280px,98vw);max-height:94vh;overflow:auto;background:#f8fafc;border:1px solid #dbeafe;border-radius:18px;padding:18px;box-shadow:0 24px 70px rgba(15,23,42,.3);}
-.po-detail-close{position:sticky;top:0;float:right;z-index:5;width:38px;height:38px;border:1px solid #dbe3ef;border-radius:10px;background:#fff;color:#475569;font-size:26px;line-height:1;cursor:pointer;margin:-7px -7px 8px 8px;}
-.po-detail-dialog .po-side{position:static;display:flex;flex-direction:column;gap:12px;clear:both;}
-.po-detail-dialog .po-det{display:none;}
-.po-detail-dialog .po-det.on{display:block;}
-.po-detail-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:14px 4px 2px;}
-body.po-modal-open{overflow:hidden;}
-@media(max-width:700px){.po-detail-overlay{padding:7px;align-items:flex-start}.po-detail-dialog{width:100%;max-height:98vh;padding:12px;border-radius:13px}.po-detail-actions{display:grid;grid-template-columns:1fr 1fr}.po-detail-actions .po-btn{justify-content:center}}
 </style>
 
 
@@ -338,7 +315,6 @@ body.po-modal-open{overflow:hidden;}
         <button type="button" onclick="abrirStockPedidos()" class="po-btn white"><svg class="po-i"><use href="#po-box"/></svg> Stock de pedidos</button>
 
         {{-- NUEVA ORDEN --}}
-        <a href="{{ route('muestras.create') }}" class="po-btn" style="background:#0f766e;color:#fff;"><svg class="po-i"><use href="#po-plus"/></svg> Nueva muestra</a>
         <a href="{{ route('orders.create') }}" class="po-btn blue"><svg class="po-i"><use href="#po-plus"/></svg> Nueva orden</a>
     </div>
 </div>
@@ -370,9 +346,40 @@ body.po-modal-open{overflow:hidden;}
     </div>
 </div>
 
-{{-- Se retiran temporalmente los filtros por estado y fecha; se conserva el buscador de pedidos. --}}
+{{-- ══════════ FILTROS ══════════ --}}
+<div class="po-bar">
+    <div class="po-pills">
+        <a class="po-pill {{ !$poEstReq ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['estado' => null, 'page' => null]) }}">Todos @if(!$poEstReq)<em>{{ $total }}</em>@endif</a>
+        <a class="po-pill {{ $poEstReq === 'PARCIAL' ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['estado' => 'PARCIAL', 'page' => null]) }}">En preparación @if($poEstReq === 'PARCIAL')<em>{{ $total }}</em>@endif</a>
+        <a class="po-pill {{ $poEstReq === 'COMPLETO' ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['estado' => 'COMPLETO', 'page' => null]) }}">Completados @if($poEstReq === 'COMPLETO')<em>{{ $total }}</em>@endif</a>
+        <a class="po-pill {{ $poEstReq === 'INCOMPLETO' ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['estado' => 'INCOMPLETO', 'page' => null]) }}">Incompletos @if($poEstReq === 'INCOMPLETO')<em>{{ $total }}</em>@endif</a>
+    </div>
 
-{{-- ══════════ LISTA DISTAN + PANEL TSI + DETALLE EMERGENTE ══════════ --}}
+    {{-- Formulario GET original: fecha_inicio, fecha_fin, estado --}}
+    <form method="GET" class="po-form">
+        <div>
+            <label>Desde</label>
+            <input type="date" name="fecha_inicio" class="finput" value="{{ request('fecha_inicio') }}">
+        </div>
+        <div>
+            <label>Hasta</label>
+            <input type="date" name="fecha_fin" class="finput" value="{{ request('fecha_fin') }}">
+        </div>
+        <div>
+            <label>Estado</label>
+            <select name="estado" class="finput">
+                <option value="">Todos</option>
+                @foreach(['COMPLETO','PARCIAL','INCOMPLETO'] as $e)
+                    <option value="{{ $e }}" @selected(request('estado')===$e)>{{ $e }}</option>
+                @endforeach
+            </select>
+        </div>
+        <button type="submit" class="po-btn blue sm" style="height:36px;"><svg class="po-i"><use href="#po-search"/></svg> Buscar</button>
+        <a href="{{ url()->current() }}" class="po-lim" style="height:36px;">Limpiar</a>
+    </form>
+</div>
+
+{{-- ══════════ LISTA + DETALLE ══════════ --}}
 <div class="po-grid">
 
     {{-- ───────── Lista ───────── --}}
@@ -396,6 +403,7 @@ body.po-modal-open{overflow:hidden;}
                         <th style="width:34px;"><input type="checkbox" id="poAll" onclick="poToggleAll(this)" title="Seleccionar visibles"></th>
                         <th>Pedido</th>
                         <th>Cliente</th>
+                        <th>Fecha</th>
                         <th class="c">Productos</th>
                         <th>Estado</th>
                         <th class="c">Acciones</th>
@@ -419,6 +427,7 @@ body.po-modal-open{overflow:hidden;}
                         <td onclick="event.stopPropagation()"><input type="checkbox" class="po-chk" onclick="poChkChange()"></td>
                         <td class="po-ped">{{ $order->numero_orden }}</td>
                         <td>{{ $rCli }}</td>
+                        <td class="po-num">{{ $poFecha($order->fecha_pedido) }}</td>
                         <td class="c po-num">{{ $rItems }}</td>
                         <td><span class="po-chip {{ $rCls }}">{{ $rIc }} {{ $rTxt }}</span></td>
                         <td onclick="event.stopPropagation()">
@@ -429,7 +438,7 @@ body.po-modal-open{overflow:hidden;}
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:28px;">No hay órdenes para los filtros seleccionados.</td></tr>
+                    <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:28px;">No hay órdenes para los filtros seleccionados.</td></tr>
                 @endforelse
                 </tbody>
             </table>
@@ -447,27 +456,8 @@ body.po-modal-open{overflow:hidden;}
         </div>
     </div>
 
-    {{-- TSI ocupa el panel principal; DISTAN queda como lista lateral --}}
-    <section class="po-tsi-panel" aria-label="Sistema TSI">
-        <div class="po-tsi-head">
-            <strong>TSI · Sistema de pedidos</strong>
-            <a href="https://core.erp.gtsi.pe/login" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña ↗</a>
-        </div>
-        <iframe
-            class="po-tsi-frame"
-            src="https://core.erp.gtsi.pe/login"
-            title="Sistema TSI"
-            loading="eager"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allow="clipboard-read; clipboard-write">
-        </iframe>
-    </section>
-
-    {{-- El detalle se presenta como ventana emergente --}}
-    <div class="po-detail-overlay" id="poDetailModal" aria-hidden="true">
-      <div class="po-detail-dialog" role="dialog" aria-modal="true" aria-label="Detalle del pedido">
-        <button type="button" class="po-detail-close" onclick="poCerrarDetalle()" aria-label="Cerrar detalle">×</button>
-        <aside class="po-side">
+    {{-- ───────── Detalle de la orden seleccionada ───────── --}}
+    <aside class="po-side">
 
         <div class="po-card po-nodet" id="poNoDet" style="{{ $orders->count() ? 'display:none;' : '' }}">
             <div style="font-size:34px;">📋</div>
@@ -521,7 +511,7 @@ body.po-modal-open{overflow:hidden;}
 
         <div class="po-det {{ $loop->first ? 'on' : '' }}" data-oid="{{ $order->id }}"
              data-numero="{{ $order->numero_orden }}"
-             data-edit="{{ strtoupper(trim($order->tipo_orden ?? '')) === 'MUESTRA' ? route('muestras.control', $order) : route('orders.edit', $order) }}"
+             data-edit="{{ route('orders.edit', $order) }}"
              data-operario="{{ route('orders.operario', $order) }}">
 
             <div class="po-dcard">
@@ -537,7 +527,7 @@ body.po-modal-open{overflow:hidden;}
                         </div>
                     </div>
                     <div class="po-oh-r">
-                        <a href="{{ strtoupper(trim($order->tipo_orden ?? '')) === 'MUESTRA' ? route('muestras.control', $order) : route('orders.edit', $order) }}" class="po-btn white sm"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
+                        <a href="{{ route('orders.edit', $order) }}" class="po-btn white sm"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
                     </div>
                 </div>
 
@@ -662,22 +652,15 @@ body.po-modal-open{overflow:hidden;}
             </div>
         </div>
         @endforeach
-        </aside>
-        <div class="po-detail-actions">
-            @if($poEsAdmin)
-            <button type="button" class="po-btn red" onclick="poEliminarSel()">🗑 Eliminar orden</button>
-            @endif
-            <button type="button" class="po-btn white" onclick="poPicking()"><svg class="po-i"><use href="#po-printer"/></svg> Imprimir picking</button>
-            <a href="#" id="poLnkEdit" class="po-btn white"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
-            @if($poEsAdmin)
-                <a href="#" id="poLnkOp" class="po-btn green">
-                    <svg class="po-i"><use href="#po-truck"/></svg>
-                    Armado
-                </a>
-            @endif
-        </div>
-      </div>
-    </div>
+    </aside>
+</div>
+
+{{-- ══════════ ACCIONES SOBRE LA ORDEN SELECCIONADA ══════════ --}}
+<div class="po-actions">
+    <button type="button" class="po-btn red" onclick="poEliminarSel()">🗑 Eliminar orden</button>
+    <button type="button" class="po-btn white" onclick="poPicking()"><svg class="po-i"><use href="#po-printer"/></svg> Imprimir picking</button>
+    <a href="#" id="poLnkEdit" class="po-btn white"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
+    <a href="#" id="poLnkOp" class="po-btn green"><svg class="po-i"><use href="#po-truck"/></svg> Armado</a>
 </div>
 
 {{-- Formularios de eliminación (mismos action / method / confirmación del original) --}}
@@ -697,15 +680,8 @@ body.po-modal-open{overflow:hidden;}
 <div class="po-rmenu" id="poRMenu" onclick="event.stopPropagation()">
     <button type="button" onclick="poRowAct('ver')"><svg class="po-i"><use href="#po-list"/></svg> Ver detalle</button>
     <a href="#" id="poRmEdit"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
-    @if($poEsAdmin)
-        <a href="#" id="poRmOp">
-            <svg class="po-i"><use href="#po-truck"/></svg>
-            🚀 Armado
-        </a>
-    @endif
-    @if($poEsAdmin)
-        <button type="button" class="danger" onclick="poRowAct('del')">🗑 Eliminar orden</button>
-    @endif
+    <a href="#" id="poRmOp"><svg class="po-i"><use href="#po-truck"/></svg> 🚀 Armado</a>
+    <button type="button" class="danger" onclick="poRowAct('del')">🗑 Eliminar orden</button>
 </div>
 
 </div>
@@ -743,7 +719,7 @@ body.po-modal-open{overflow:hidden;}
     .sp-refresh{padding:9px 12px;border:1px solid #cfe0fb;border-radius:9px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:800;cursor:pointer}
     .sp-refresh:disabled{opacity:.55;cursor:wait}
     .sp-table-wrap{overflow:auto;padding:0 24px 18px;min-height:170px}
-    .sp-table{width:100%;min-width:800px;border-collapse:separate;border-spacing:0;font-size:12px}
+    .sp-table{width:100%;min-width:1120px;border-collapse:separate;border-spacing:0;font-size:12px}
     .sp-table thead th{position:sticky;top:0;z-index:1;padding:12px 13px;text-align:left;white-space:nowrap;background:#f1f5f9;border-top:1px solid #e2e8f0;border-bottom:1px solid #dfe7f1;color:#475569;font-size:10px;font-weight:850;letter-spacing:.06em;text-transform:uppercase}
     .sp-table thead th:first-child{border-radius:9px 0 0 0}
     .sp-table thead th:last-child{border-radius:0 9px 0 0}
@@ -833,18 +809,21 @@ body.po-modal-open{overflow:hidden;}
                     <th>Código</th>
                     <th>Producto</th>
                     <th class="num">Pendiente</th>
-                    <th class="num">Stock disponible</th>
+                    <th class="num">Stock global</th>
+                    <th class="num">Ubicado</th>
+                    <th class="num">Reservado</th>
+                    <th class="num">Disponible</th>
                     <th class="num">Faltante</th>
                     <th>Estado</th>
                 </tr></thead>
                 <tbody id="tablaStockPedidos">
-                    <tr><td colspan="6" class="sp-empty"><span class="sp-empty-icon">📊</span>Abre el resumen para cargar los datos.</td></tr>
+                    <tr><td colspan="8" class="sp-empty"><span class="sp-empty-icon">📊</span>Abre el resumen para cargar los datos.</td></tr>
                 </tbody>
             </table>
         </div>
 
         <footer class="sp-footer">
-            <div class="sp-footnote">El faltante se calcula descontando el stock disponible del total pendiente.<br>Los productos sin configuración de caja mostrarán sus unidades, sin inventar equivalencias.</div>
+            <div class="sp-footnote">Disponible = stock ubicado − reservas activas. El stock global se muestra como referencia y no se considera automáticamente disponible para despacho.<br>El faltante indica las unidades pendientes que todavía no están disponibles para reservar.</div>
             <button type="button" class="sp-footer-close" onclick="cerrarStockPedidos()">Cerrar</button>
         </footer>
     </section>
@@ -899,22 +878,24 @@ body.po-modal-open{overflow:hidden;}
             const mensaje = stockPedidosCache.length
                 ? 'No hay productos que coincidan con la búsqueda.'
                 : 'No hay productos pendientes en los tipos de pedido incluidos.';
-            tabla.innerHTML = `<tr><td colspan="6" class="sp-empty"><span class="sp-empty-icon">${stockPedidosCache.length ? '🔎' : '✅'}</span>${mensaje}</td></tr>`;
+            tabla.innerHTML = `<tr><td colspan="8" class="sp-empty"><span class="sp-empty-icon">${stockPedidosCache.length ? '🔎' : '✅'}</span>${mensaje}</td></tr>`;
             return;
         }
 
         tabla.innerHTML = productos.map(function (producto) {
             const pendiente = Number(producto.pendiente || 0);
-            const stock = Number(producto.stock || 0);
+            const stockGlobal = Number(producto.stock_global ?? producto.stock ?? 0);
+            const ubicado = Number(producto.ubicado || 0);
+            const reservado = Number(producto.reservado || 0);
+            const disponible = Number(producto.disponible || 0);
             const faltante = Number(producto.faltante || 0);
-            const porCaja = Number(producto.cantidad_por_caja || 0);
 
             let estado = String(producto.estado || 'PENDIENTE');
             let clase = 'good';
             let icono = '✓';
             if (estado === 'STOCK PARCIAL') {
                 clase = 'partial'; icono = '◐';
-            } else if (estado === 'SOLICITAR PRODUCCIÓN' || faltante > 0 && stock <= 0) {
+            } else if (estado === 'SOLICITAR PRODUCCIÓN' || (faltante > 0 && disponible <= 0)) {
                 clase = 'bad'; icono = '🏭';
             } else if (faltante > 0) {
                 clase = 'partial'; icono = '⚠';
@@ -923,18 +904,12 @@ body.po-modal-open{overflow:hidden;}
             return `<tr>
                 <td><span class="sp-code">${escapeHtml(producto.codigo || '—')}</span></td>
                 <td><div class="sp-product">${escapeHtml(producto.nombre || 'Producto sin nombre')}</div></td>
-                <td class="num">
-                    <div class="sp-unit">${fmt(pendiente)} und.</div>
-                    <div class="sp-subqty">📦 ${escapeHtml(cajaDetalle(pendiente, porCaja))}</div>
-                </td>
-                <td class="num">
-                    <div class="sp-unit">${fmt(stock)} und.</div>
-                    <div class="sp-subqty">📦 ${escapeHtml(cajaDetalle(stock, porCaja))}</div>
-                </td>
-                <td class="num">
-                    <div class="sp-unit ${faltante > 0 ? 'sp-short' : 'sp-oknum'}">${fmt(faltante)} und.</div>
-                    <div class="sp-subqty">📦 ${escapeHtml(cajaDetalle(faltante, porCaja))}</div>
-                </td>
+                <td class="num"><div class="sp-unit">${fmt(pendiente)} und.</div></td>
+                <td class="num"><div class="sp-unit">${fmt(stockGlobal)} und.</div></td>
+                <td class="num"><div class="sp-unit">${fmt(ubicado)} und.</div></td>
+                <td class="num"><div class="sp-unit">${fmt(reservado)} und.</div></td>
+                <td class="num"><div class="sp-unit ${disponible > 0 ? 'sp-oknum' : ''}">${fmt(disponible)} und.</div></td>
+                <td class="num"><div class="sp-unit ${faltante > 0 ? 'sp-short' : 'sp-oknum'}">${fmt(faltante)} und.</div></td>
                 <td><span class="sp-status ${clase}">${icono} ${escapeHtml(estado)}</span></td>
             </tr>`;
         }).join('');
@@ -957,7 +932,7 @@ body.po-modal-open{overflow:hidden;}
         const tabla = document.getElementById('tablaStockPedidos');
         const btn = document.getElementById('btnActualizarStockPedidos');
         btn.disabled = true;
-        tabla.innerHTML = '<tr><td colspan="6" class="sp-empty"><span class="sp-empty-icon">⏳</span>Calculando stock y equivalencias…</td></tr>';
+        tabla.innerHTML = '<tr><td colspan="8" class="sp-empty"><span class="sp-empty-icon">⏳</span>Calculando stock ubicado, reservas y disponibilidad…</td></tr>';
 
         try {
             const response = await fetch("{{ route('orders.stockPedidos') }}", {
@@ -971,13 +946,13 @@ body.po-modal-open{overflow:hidden;}
 
             stockPedidosCache = productos;
             document.getElementById('stockTotalProductos').textContent = fmt(productos.length);
-            document.getElementById('stockInsuficiente').textContent = fmt(productos.filter(p => Number(p.stock || 0) < Number(p.pendiente || 0)).length);
+            document.getElementById('stockInsuficiente').textContent = fmt(productos.filter(p => Number(p.disponible || 0) < Number(p.pendiente || 0)).length);
             const producir = productos.reduce((total, p) => total + Math.max(0, Number(p.faltante || 0)), 0);
             document.getElementById('stockProducir').textContent = fmt(producir);
             aplicarFiltro();
         } catch (error) {
             console.error('Stock de pedidos:', error);
-            tabla.innerHTML = '<tr><td colspan="6" class="sp-empty"><span class="sp-empty-icon">⚠️</span>No se pudo cargar el stock. Verifica tu conexión y vuelve a intentarlo.</td></tr>';
+            tabla.innerHTML = '<tr><td colspan="8" class="sp-empty"><span class="sp-empty-icon">⚠️</span>No se pudo cargar el stock. Verifica tu conexión y vuelve a intentarlo.</td></tr>';
         } finally {
             btn.disabled = false;
         }
@@ -999,39 +974,12 @@ body.po-modal-open{overflow:hidden;}
 //  No toca el modal de stock de pedidos ni sus funciones.
 // ══════════════════════════════════════════════════════════
 var PO_SEL = null, PO_MROW = null;
-var PO_ES_ADMIN = @json($poEsAdmin);
 
 function poEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
 function poRows() { return Array.prototype.slice.call(document.querySelectorAll('#poTabla tbody tr.po-row')); }
 function poPanel(id) { return document.querySelector('.po-det[data-oid="' + id + '"]'); }
 
-/* ── Ventana emergente del detalle ── */
-function poAbrirDetalle() {
-    var modal = document.getElementById('poDetailModal');
-    if (!modal) return;
-    modal.classList.add('open');
-    modal.setAttribute('aria-hidden', 'false');
-    document.body.classList.add('po-modal-open');
-}
-function poCerrarDetalle() {
-    var modal = document.getElementById('poDetailModal');
-    if (!modal) return;
-    modal.classList.remove('open');
-    modal.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('po-modal-open');
-}
-(function () {
-    var modal = document.getElementById('poDetailModal');
-    if (!modal) return;
-    modal.addEventListener('click', function (ev) {
-        if (ev.target === modal) poCerrarDetalle();
-    });
-    document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape' && modal.classList.contains('open')) poCerrarDetalle();
-    });
-})();
-
-/* ── Selección de la orden (lista → ventana de detalle) ── */
+/* ── Selección de la orden (lista ↔ panel) ── */
 function poSel(id, scroll) {
     PO_SEL = id;
     poRows().forEach(function (r) { r.classList.toggle('sel', r.dataset.oid == id); });
@@ -1042,19 +990,10 @@ function poSel(id, scroll) {
         if (on) found = p;
     });
     document.getElementById('poNoDet').style.display = found ? 'none' : '';
-    var e = document.getElementById('poLnkEdit');
-    var o = document.getElementById('poLnkOp');
-
-    // Los controles de Armado solo existen en el HTML para admin.
-    // Su ausencia nunca debe impedir que se abra el detalle emergente.
-    if (e) e.href = found ? found.dataset.edit : '#';
-    if (o) o.href = found ? found.dataset.operario : '#';
-
-    if (found) {
-        poAbrirDetalle();
-    } else {
-        poCerrarDetalle();
-    }
+    var e = document.getElementById('poLnkEdit'), o = document.getElementById('poLnkOp');
+    if (found) { e.href = found.dataset.edit; o.href = found.dataset.operario; }
+    else { e.href = '#'; o.href = '#'; }
+    if (scroll && found && window.innerWidth < 1180) found.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 document.querySelector('#poTabla tbody').addEventListener('click', function (e) {
     var tr = e.target.closest('tr.po-row');
@@ -1092,10 +1031,8 @@ function poRowMenu(btn, id, ev) {
     if (m.classList.contains('open') && PO_MROW === id) { poCerrarMenu(); return; }
     PO_MROW = id;
     var p = poPanel(id);
-    var editLink = document.getElementById('poRmEdit');
-    var operarioLink = document.getElementById('poRmOp');
-    if (editLink) editLink.href = p ? p.dataset.edit : '#';
-    if (operarioLink) operarioLink.href = p ? p.dataset.operario : '#';
+    document.getElementById('poRmEdit').href = p ? p.dataset.edit : '#';
+    document.getElementById('poRmOp').href = p ? p.dataset.operario : '#';
     var r = btn.getBoundingClientRect();
     m.classList.add('open');
     var w = m.offsetWidth, h = m.offsetHeight;
@@ -1108,21 +1045,19 @@ function poRowAct(a) {
     poCerrarMenu();
     if (!id) return;
     if (a === 'ver') poSel(id, true);
-    if (a === 'del' && PO_ES_ADMIN) poDel(id);
+    if (a === 'del') poDel(id);
 }
 document.addEventListener('click', poCerrarMenu);
 window.addEventListener('scroll', poCerrarMenu, true);
 
 /* ── Eliminar: usa el formulario original (mantiene su confirmación) ── */
 function poDel(id) {
-    if (!PO_ES_ADMIN) return;
     var f = document.getElementById('del-' + id);
     if (!f) return;
     if (typeof f.requestSubmit === 'function') { f.requestSubmit(); }
     else if (!f.onsubmit || f.onsubmit() !== false) { f.submit(); }
 }
 function poEliminarSel() {
-    if (!PO_ES_ADMIN) return;
     if (!PO_SEL) { alert('Selecciona primero una orden.'); return; }
     poDel(PO_SEL);
 }
@@ -1191,8 +1126,11 @@ function poExportSel() {
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
 }
 
-/* ── Init: no seleccionar ni abrir pedidos automáticamente. ── */
-PO_SEL = null;
+/* ── Init: selecciona la primera orden de la página ── */
+(function () {
+    var first = poRows()[0];
+    if (first) poSel(first.dataset.oid, false);
+})();
 </script>
 
 @endsection
