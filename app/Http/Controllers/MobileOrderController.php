@@ -210,6 +210,7 @@ class MobileOrderController extends Controller
                     'r.id as reservation_id',
                     'r.order_detail_id',
                     'r.cantidad as cantidad_asignada',
+                    'r.cantidad_retirada',
                     'r.estado as estado_reserva',
                     'ae.id as existencia_id',
                     'ae.lote',
@@ -263,13 +264,15 @@ class MobileOrderController extends Controller
         abort_unless((int) $detail->order_id === (int) $order->id, 404);
 
         $tipoOrden = strtoupper(trim((string) ($order->tipo_orden ?? '')));
-        abort_unless(in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true), 422,
-            'El retiro por reservas móviles solo está habilitado para pedidos LOCAL y ENCOMIENDA.');
+        if (!in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true)) {
+            return $this->saveLegacyPreparation($request, $order, $detail);
+        }
 
         if (!Schema::hasColumn('order_details', 'cantidad_preparada')
             || !Schema::hasTable('order_stock_reservations')
             || !Schema::hasTable('order_reservation_pickings')
-            || !Schema::hasTable('almacen_existencias')) {
+            || !Schema::hasTable('almacen_existencias')
+            || !Schema::hasTable('inventory_movements')) {
             return back()->withErrors([
                 'preparacion' => 'Falta una tabla o columna requerida para registrar retiros por lote. Verifica la estructura de la base de datos.',
             ]);
@@ -297,7 +300,7 @@ class MobileOrderController extends Controller
 
             // Idempotencia: cada reserva usa una clave derivada de la clave del formulario.
             $expectedKeys = $retirosSolicitados->keys()
-                ->map(fn ($reservationId) => $data['idempotency_key'] . '-' . $reservationId);
+                ->map(fn ($reservationId) => hash('sha256', $data['idempotency_key'] . '|' . $reservationId));
             $existing = DB::table('order_reservation_pickings')
                 ->whereIn('idempotency_key', $expectedKeys)
                 ->get();
@@ -391,7 +394,9 @@ class MobileOrderController extends Controller
                     ->where('id', $reservation->almacen_existencia_id)
                     ->lockForUpdate()
                     ->first();
-                if (!$stockRow || (float) $stockRow->cantidad + 0.000001 < $quantity) {
+                if (!$stockRow
+                    || (int) $stockRow->product_id !== (int) $lockedDetail->product_id
+                    || (float) $stockRow->cantidad + 0.000001 < $quantity) {
                     throw ValidationException::withMessages([
                         'retiros' => "La existencia de la asignación {$reservationId} ya no tiene saldo físico suficiente.",
                     ]);
@@ -425,7 +430,7 @@ class MobileOrderController extends Controller
                     'cantidad' => $quantity,
                     'user_id' => auth()->id(),
                     'preparation_session_id' => $sessionId,
-                    'idempotency_key' => $data['idempotency_key'] . '-' . $reservationId,
+                    'idempotency_key' => hash('sha256', $data['idempotency_key'] . '|' . $reservationId),
                     'created_at' => $ahora,
                     'updated_at' => $ahora,
                 ]);
@@ -534,6 +539,133 @@ class MobileOrderController extends Controller
 
         return redirect()->route('mobile.orders.show', $order)
             ->with('success', 'Retiro de ' . $resultado['quantity'] . ' unidades registrado. Inventario actualizado por lote y producto.');
+    }
+
+    /**
+     * Flujo anterior para SUPERMERCADO, EXPORTACION y otros tipos:
+     * registra avance de preparación sin descontar inventario.
+     */
+    private function saveLegacyPreparation(Request $request, Order $order, OrderDetail $detail)
+    {
+        if (!Schema::hasColumn('order_details', 'cantidad_preparada')) {
+            return back()->withErrors([
+                'preparacion' => 'La columna order_details.cantidad_preparada no existe. Verifica la estructura de la tabla antes de continuar.',
+            ]);
+        }
+
+        $data = $request->validate([
+            'cantidad_armada' => ['required', 'numeric', 'gt:0'],
+        ]);
+
+        DB::transaction(function () use ($detail, $data) {
+            $lockedDetail = OrderDetail::query()
+                ->whereKey($detail->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $solicitado = (float) ($lockedDetail->cantidad_solicitada ?? 0);
+            $actual = (float) ($lockedDetail->cantidad_preparada ?? 0);
+            $cantidadNueva = (float) $data['cantidad_armada'];
+            $nuevo = $actual + $cantidadNueva;
+
+            if ($nuevo > $solicitado + 0.000001) {
+                throw ValidationException::withMessages([
+                    'cantidad_armada' => 'La cantidad armada acumulada no puede superar lo solicitado (' . $solicitado . '). Ya registrado: ' . $actual . '.',
+                ]);
+            }
+
+            $ahora = now('UTC');
+            $sessionId = null;
+            if (Schema::hasTable('preparation_sessions')) {
+                $activeSession = DB::table('preparation_sessions')
+                    ->where('order_detail_id', $lockedDetail->id)
+                    ->where('user_id', auth()->id())
+                    ->whereNull('finished_at')
+                    ->whereNull('paused_at')
+                    ->lockForUpdate()
+                    ->first();
+                $sessionId = $activeSession->id ?? null;
+            }
+
+            $completo = $solicitado > 0 && $nuevo + 0.000001 >= $solicitado;
+            $update = ['cantidad_preparada' => $nuevo];
+
+            if (Schema::hasColumn('order_details', 'preparado')) {
+                $tipoPreparado = Schema::getColumnType('order_details', 'preparado');
+                if (in_array($tipoPreparado, ['boolean', 'integer', 'bigint', 'smallint'], true)) {
+                    $update['preparado'] = $completo;
+                }
+            }
+            if (Schema::hasColumn('order_details', 'preparado_por')) {
+                $update['preparado_por'] = auth()->id();
+            }
+            if (Schema::hasColumn('order_details', 'fecha_preparacion')) {
+                $update['fecha_preparacion'] = $ahora;
+            }
+            if (Schema::hasColumn('order_details', 'inicio_preparacion') && empty($lockedDetail->inicio_preparacion)) {
+                $update['inicio_preparacion'] = $ahora;
+            }
+            if (Schema::hasColumn('order_details', 'fin_preparacion')) {
+                $update['fin_preparacion'] = $completo ? $ahora : null;
+            }
+
+            $lockedDetail->forceFill($update)->save();
+
+            if (Schema::hasTable('mobile_order_preparation_logs')) {
+                $log = [
+                    'order_detail_id' => $lockedDetail->id,
+                    'quantity' => $cantidadNueva,
+                    'user_id' => auth()->id(),
+                    'created_at' => $ahora,
+                    'updated_at' => $ahora,
+                ];
+                if (Schema::hasColumn('mobile_order_preparation_logs', 'preparation_session_id')) {
+                    $log['preparation_session_id'] = $sessionId;
+                }
+                DB::table('mobile_order_preparation_logs')->insert($log);
+            }
+
+            if (Schema::hasTable('mobile_order_preparations')) {
+                $legacy = [
+                    'prepared_quantity' => $nuevo,
+                    'updated_by' => auth()->id(),
+                    'updated_at' => $ahora,
+                ];
+                if (!DB::table('mobile_order_preparations')
+                    ->where('order_detail_id', $lockedDetail->id)->exists()) {
+                    $legacy['created_at'] = $ahora;
+                }
+                DB::table('mobile_order_preparations')->updateOrInsert(
+                    ['order_detail_id' => $lockedDetail->id],
+                    $legacy
+                );
+            }
+
+            if ($completo && Schema::hasTable('preparation_sessions')) {
+                $activeSessions = DB::table('preparation_sessions')
+                    ->where('order_detail_id', $lockedDetail->id)
+                    ->whereNull('finished_at')
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($activeSessions as $session) {
+                    if (Schema::hasTable('preparation_session_pauses')) {
+                        DB::table('preparation_session_pauses')
+                            ->where('preparation_session_id', $session->id)
+                            ->whereNull('ended_at')
+                            ->update(['ended_at' => $ahora, 'updated_at' => $ahora]);
+                    }
+                    DB::table('preparation_sessions')->where('id', $session->id)->update([
+                        'paused_at' => null,
+                        'finished_at' => $ahora,
+                        'updated_at' => $ahora,
+                    ]);
+                }
+            }
+        });
+
+        return redirect()->route('mobile.orders.show', $order)
+            ->with('success', 'Armado sincronizado con la vista de escritorio. El despacho y el stock no fueron modificados.');
     }
 
     private const PAUSE_REASONS = [
