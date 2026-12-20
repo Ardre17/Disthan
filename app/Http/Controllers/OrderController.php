@@ -228,6 +228,9 @@ public function etiqueta(OrderDetail $item)
             ->lockForUpdate()
             ->firstOrFail();
 
+        $tipo = strtoupper(trim((string) $lockedOrder->tipo_orden));
+        $esLocal = $tipo === 'LOCAL';
+
         $details = OrderDetail::where('order_id', $lockedOrder->id)
             ->lockForUpdate()
             ->get();
@@ -239,33 +242,30 @@ public function etiqueta(OrderDetail $item)
         }
 
         $pendientes = $details->filter(function ($detail) {
-            return (float) $detail->cantidad_despachada
-                < (float) $detail->cantidad_solicitada;
+            return (float) ($detail->cantidad_despachada ?? 0)
+                + 0.000001 < (float) ($detail->cantidad_solicitada ?? 0);
         });
 
         $totalDespachado = (float) $details->sum(
-            fn ($detail) => (float) $detail->cantidad_despachada
+            fn ($detail) => (float) ($detail->cantidad_despachada ?? 0)
         );
 
         $tieneDespacho = DB::table('order_dispatches')
             ->where('order_id', $lockedOrder->id)
             ->exists();
 
-        if ($totalDespachado <= 0 || !$tieneDespacho) {
+        if (!$tieneDespacho && (!$esLocal || $totalDespachado > 0.000001)) {
             throw ValidationException::withMessages([
-                'order' => 'No se puede cerrar el pedido porque todavía no existe un despacho físico confirmado.',
+                'order' => 'No se puede cerrar el pedido porque todavía no existe una confirmación de preparación/despacho.',
             ]);
         }
 
-        // El cierre con cantidades pendientes es una excepción administrativa.
-        if ($pendientes->isNotEmpty() && !$esAdmin) {
+        // En LOCAL el administrador decide la cantidad autorizada y el pedido
+        // puede cerrarse con faltantes. No se exige completar lo solicitado.
+        if ($pendientes->isNotEmpty() && !$esAdmin && !$esLocal) {
             $resumen = $pendientes->map(function ($detail) {
-                $faltante = max(
-                    0,
-                    (float) $detail->cantidad_solicitada
-                        - (float) $detail->cantidad_despachada
-                );
-
+                $faltante = max(0, (float) $detail->cantidad_solicitada
+                    - (float) ($detail->cantidad_despachada ?? 0));
                 return 'Detalle #' . $detail->id . ': faltan '
                     . number_format($faltante, 2, '.', '') . ' unidades';
             })->implode('; ');
@@ -275,7 +275,7 @@ public function etiqueta(OrderDetail $item)
             ]);
         }
 
-        // Al cerrar, liberar cualquier saldo reservado que no llegó a despacharse.
+        // Liberar únicamente el saldo de las reservas que no llegó a retirarse.
         DB::table('order_stock_reservations')
             ->where('order_id', $lockedOrder->id)
             ->where('estado', 'ACTIVA')
@@ -288,17 +288,16 @@ public function etiqueta(OrderDetail $item)
         if ($pendientes->isNotEmpty()) {
             $resumen = $pendientes->map(function ($detail) {
                 $solicitada = (float) $detail->cantidad_solicitada;
-                $despachada = (float) $detail->cantidad_despachada;
+                $despachada = (float) ($detail->cantidad_despachada ?? 0);
                 $faltante = max(0, $solicitada - $despachada);
-
                 return 'Detalle #' . $detail->id
                     . ': solicitado ' . number_format($solicitada, 2, '.', '')
-                    . ', despachado ' . number_format($despachada, 2, '.', '')
+                    . ', retirado/despachado ' . number_format($despachada, 2, '.', '')
                     . ', faltante ' . number_format($faltante, 2, '.', '');
             })->implode('; ');
 
-            $notaCierre = '[CIERRE ADMINISTRATIVO CON FALTANTES - '
-                . now()->format('Y-m-d H:i:s') . '] '
+            $notaCierre = '[CIERRE ' . ($esLocal ? 'LOCAL' : 'ADMINISTRATIVO')
+                . ' CON FALTANTES - ' . now()->format('Y-m-d H:i:s') . '] '
                 . 'Usuario: ' . (auth()->user()->name ?? auth()->id())
                 . '. ' . $resumen;
 
@@ -308,18 +307,16 @@ public function etiqueta(OrderDetail $item)
                 : $observacionesActuales . "\n" . $notaCierre;
         }
 
-        $lockedOrder->estado = 'COMPLETO';
-
-        // Registrar la fecha real del primer cierre sin sobrescribirla
-        // si el pedido ya tenía una fecha de cierre.
+        // COMPLETO solo cuando todas las cantidades solicitadas fueron retiradas.
+        // Un LOCAL cerrado con faltantes queda INCOMPLETO, pero con fecha de cierre.
+        $lockedOrder->estado = $pendientes->isEmpty() ? 'COMPLETO' : ($esLocal ? 'INCOMPLETO' : 'COMPLETO');
         $lockedOrder->fecha_cierre = $lockedOrder->fecha_cierre ?? now();
-
         $lockedOrder->save();
     }, 3);
 
     return redirect('/pedidos')->with(
         'success',
-        'Pedido cerrado correctamente. Las cantidades no despachadas se conservaron como faltantes y no se descontaron del inventario.'
+        'Pedido cerrado. Se conservaron las cantidades faltantes y solo se descontó del inventario lo efectivamente retirado.'
     );
 }
 
