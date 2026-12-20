@@ -41,7 +41,7 @@
         .picking-meta{font-size:10px;color:#64748b;margin-top:3px;overflow-wrap:anywhere}
         .picking-qty{text-align:right;font-size:13px;font-weight:900;color:#166534;white-space:nowrap}
         .picking-state{display:inline-block;margin-top:4px;font-size:9px;font-weight:850;border-radius:99px;padding:3px 7px;background:#dcfce7;color:#166534}
-        .picking-state.consumed{background:#e2e8f0;color:#475569}
+        .picking-state.consumed{background:#e2e8f0;color:#475569}.physical-panel{background:#f5fbf7;border-color:#cce8d7}.physical-panel .picking-title strong{color:#166534}.physical-state{background:#e2f5e9;color:#166534}
         .timer-panel{margin-top:12px;padding:12px;border:1px solid #cfe0f4;border-radius:12px;background:#f5f9ff;display:grid;gap:9px}
         .timer-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
         .timer-state{font-size:9px;font-weight:900;padding:5px 8px;border-radius:99px}
@@ -251,8 +251,32 @@
                         @endif
                     </div>
                     @php
+                        $ubicacionesFisicas = $physicalStockLocations[$detail->product_id] ?? collect();
                         $retirosFefo = $pickingAssignments[$detail->id] ?? collect();
                     @endphp
+                    <section class="picking-panel physical-panel" aria-label="Ubicaciones físicas del producto">
+                        <div class="picking-title">
+                            <strong>▦ Ubicaciones físicas en almacén</strong>
+                            <span class="badge {{ $ubicacionesFisicas->isNotEmpty() ? 'green' : 'amber' }}">{{ $ubicacionesFisicas->count() }} {{ $ubicacionesFisicas->count() === 1 ? 'ubicación' : 'ubicaciones' }}</span>
+                        </div>
+                        @if($ubicacionesFisicas->isNotEmpty())
+                            <div class="picking-list">
+                                @foreach($ubicacionesFisicas as $ubicacionFisica)
+                                    <div class="picking-row">
+                                        <div>
+                                            <div class="picking-location">{{ $ubicacionFisica->nivel ?: 'Sin nivel' }} · {{ $ubicacionFisica->fila ?: 'Sin fila' }} · {{ $ubicacionFisica->espacio ?: ($ubicacionFisica->slot ?: 'Sin espacio') }}</div>
+                                            <div class="picking-meta">Lote: <b>{{ $ubicacionFisica->lote ?: 'SIN LOTE' }}</b> · Vence: <b>{{ $ubicacionFisica->fecha_vencimiento ? \Carbon\Carbon::parse($ubicacionFisica->fecha_vencimiento)->format('d/m/Y') : 'Sin fecha' }}</b></div>
+                                            <div class="picking-meta">En ubicación: <b>{{ rtrim(rtrim(number_format((float)$ubicacionFisica->cantidad_existencia,3,'.',''), '0'), '.') }}</b> · Reservado: <b>{{ rtrim(rtrim(number_format((float)$ubicacionFisica->cantidad_reservada,3,'.',''), '0'), '.') }}</b> · Disponible: <b>{{ rtrim(rtrim(number_format((float)$ubicacionFisica->cantidad_disponible,3,'.',''), '0'), '.') }}</b></div>
+                                            <span class="picking-state physical-state">UBICADO EN ALMACÉN · NO ES RESERVA DE RETIRO</span>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="hint">Estas son las ubicaciones reales del producto. El retiro solo se realiza cuando el encargado genera la asignación FEFO que aparece abajo.</div>
+                        @else
+                            <div class="warning amber" style="margin:0">No se encontraron existencias registradas en ubicaciones para este producto. Puede existir stock global pendiente de ubicación.</div>
+                        @endif
+                    </section>
                     <section class="picking-panel" aria-label="Asignación FEFO de retiro">
                         <div class="picking-title">
                             <strong>▤ Lotes asignados para retiro (FEFO)</strong>
