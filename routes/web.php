@@ -639,6 +639,13 @@ Route::get(
     */
     Route::post('/orders/{order}/add-product', [OrderController::class, 'addProduct'])->name('orders.addProduct');
     Route::put('/order-details/{detail}', [OrderController::class, 'updateDetail'])->name('orders.updateDetail');
+    // Asignación manual de reservas LOCAL por lote y ubicación desde orders.edit.
+    Route::get('/order-details/{detail}/local-reservation-stocks', [OrderController::class, 'localReservationStocks'])
+        ->whereNumber('detail')
+        ->name('orders.localReservationStocks');
+    Route::post('/order-details/{detail}/local-reservations', [OrderController::class, 'saveLocalReservations'])
+        ->whereNumber('detail')
+        ->name('orders.saveLocalReservations');
     Route::delete('/order-details/{detail}', [OrderController::class, 'destroyDetail'])->name('orders.details.destroy');
 
     Route::post('/orders/{order}/import', [OrderController::class,'importCsv'])->name('orders.import');
