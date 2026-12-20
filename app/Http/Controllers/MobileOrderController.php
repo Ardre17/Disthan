@@ -138,6 +138,45 @@ class MobileOrderController extends Controller
                 });
         }
 
+        // Partidas FEFO reservadas para este pedido. Solo lectura: esta consulta
+        // no crea reservas ni descuenta existencias.
+        $pickingAssignments = collect();
+        if (Schema::hasTable('order_stock_reservations')
+            && Schema::hasTable('almacen_existencias')
+            && Schema::hasTable('almacen_ubicaciones')) {
+            $pickingAssignments = DB::table('order_stock_reservations as r')
+                ->join('almacen_existencias as ae', 'ae.id', '=', 'r.almacen_existencia_id')
+                ->join('almacen_ubicaciones as au', 'au.id', '=', 'ae.ubicacion_id')
+                ->leftJoin('products as pr', 'pr.id', '=', 'ae.product_id')
+                ->where('r.order_id', $order->id)
+                ->whereIn('r.estado', ['ACTIVA', 'CONSUMIDA'])
+                ->orderByRaw('CASE WHEN ae.fecha_vencimiento IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('ae.fecha_vencimiento')
+                ->orderBy('au.nivel')
+                ->orderBy('au.fila')
+                ->orderBy('au.espacio')
+                ->orderBy('r.id')
+                ->select(
+                    'r.id as reservation_id',
+                    'r.order_detail_id',
+                    'r.cantidad as cantidad_asignada',
+                    'r.estado as estado_reserva',
+                    'ae.id as existencia_id',
+                    'ae.lote',
+                    'ae.fecha_vencimiento',
+                    'ae.cantidad as cantidad_existencia',
+                    'au.nivel',
+                    'au.tipo as tipo_ubicacion',
+                    'au.fila',
+                    'au.espacio',
+                    'au.slot',
+                    'pr.sku',
+                    'pr.nombre as producto_nombre'
+                )
+                ->get()
+                ->groupBy('order_detail_id');
+        }
+
         $userIds = collect($preparationMeta)
             ->pluck('updated_by')
             ->filter(fn ($id) => is_numeric($id))
@@ -161,7 +200,7 @@ class MobileOrderController extends Controller
             : [];
 
         return view('mobile.orders.show', compact(
-            'order', 'prepared', 'preparationMeta', 'preparationLogs', 'userNames', 'timerSessions'
+            'order', 'prepared', 'preparationMeta', 'preparationLogs', 'userNames', 'timerSessions', 'pickingAssignments'
         ));
     }
 
