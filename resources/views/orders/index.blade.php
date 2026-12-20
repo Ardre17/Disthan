@@ -251,6 +251,10 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
     $poFH     = fn($v) => $v ? \Carbon\Carbon::parse($v)->format('d/m H:i') : '';
     $poNum    = fn($n) => rtrim(rtrim(number_format((float) $n, 2, '.', ''), '0'), '.') ?: '0';
     $poEstReq = request('estado');
+    $poEsAdmin = strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin';
+    $poTab = request('tab', 'activos') === 'completados' ? 'completados' : 'activos';
+    $ordersCompletados = $ordersCompletados ?? null;
+    $fechaCierre = $fechaCierre ?? now()->toDateString();
 
     // Estado de la orden → texto / clase / ícono
     $poEst = function ($e) {
@@ -349,9 +353,10 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
 {{-- ══════════ FILTROS ══════════ --}}
 <div class="po-bar">
     <div class="po-pills">
-        <a class="po-pill {{ !$poEstReq ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['estado' => null, 'page' => null]) }}">Todos @if(!$poEstReq)<em>{{ $total }}</em>@endif</a>
+        <a class="po-pill {{ $poTab === 'activos' ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['tab' => 'activos', 'page' => null, 'pagina_completados' => null]) }}">Pedidos activos</a>
+        <a class="po-pill {{ !$poEstReq && $poTab === 'activos' ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['estado' => null, 'page' => null]) }}">Todos @if(!$poEstReq)<em>{{ $total }}</em>@endif</a>
         <a class="po-pill {{ $poEstReq === 'PARCIAL' ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['estado' => 'PARCIAL', 'page' => null]) }}">En preparación @if($poEstReq === 'PARCIAL')<em>{{ $total }}</em>@endif</a>
-        <a class="po-pill {{ $poEstReq === 'COMPLETO' ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['estado' => 'COMPLETO', 'page' => null]) }}">Completados @if($poEstReq === 'COMPLETO')<em>{{ $total }}</em>@endif</a>
+        <a class="po-pill {{ $poTab === 'completados' ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['tab' => 'completados', 'estado' => null, 'page' => null, 'pagina_activos' => null]) }}">Completados</a>
         <a class="po-pill {{ $poEstReq === 'INCOMPLETO' ? 'on' : '' }}" href="{{ request()->fullUrlWithQuery(['estado' => 'INCOMPLETO', 'page' => null]) }}">Incompletos @if($poEstReq === 'INCOMPLETO')<em>{{ $total }}</em>@endif</a>
     </div>
 
@@ -369,7 +374,7 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
             <label>Estado</label>
             <select name="estado" class="finput">
                 <option value="">Todos</option>
-                @foreach(['COMPLETO','PARCIAL','INCOMPLETO'] as $e)
+                @foreach(['PARCIAL','INCOMPLETO'] as $e)
                     <option value="{{ $e }}" @selected(request('estado')===$e)>{{ $e }}</option>
                 @endforeach
             </select>
@@ -379,7 +384,8 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
     </form>
 </div>
 
-{{-- ══════════ LISTA + DETALLE ══════════ --}}
+{{-- ══════════ PEDIDOS ACTIVOS ══════════ --}}
+@if($poTab === 'activos')
 <div class="po-grid">
 
     {{-- ───────── Lista ───────── --}}
@@ -660,7 +666,9 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
     <button type="button" class="po-btn red" onclick="poEliminarSel()">🗑 Eliminar orden</button>
     <button type="button" class="po-btn white" onclick="poPicking()"><svg class="po-i"><use href="#po-printer"/></svg> Imprimir picking</button>
     <a href="#" id="poLnkEdit" class="po-btn white"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
+    @if($poEsAdmin)
     <a href="#" id="poLnkOp" class="po-btn green"><svg class="po-i"><use href="#po-truck"/></svg> Armado</a>
+    @endif
 </div>
 
 {{-- Formularios de eliminación (mismos action / method / confirmación del original) --}}
@@ -674,17 +682,91 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
 @endforeach
 </div>
 
+@else
+    <section class="po-card" style="padding:16px;margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px;">
+            <div>
+                <h2 style="margin:0;font-size:17px;font-weight:800;color:var(--po-navy);">Pedidos cerrados del día</h2>
+                <div style="font-size:12px;color:var(--po-muted);margin-top:3px;">Consulta diaria según la fecha real de cierre registrada.</div>
+            </div>
+            <form method="GET" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;">
+                <input type="hidden" name="tab" value="completados">
+                <div><label style="display:block;font-size:10.5px;font-weight:700;color:var(--po-muted);margin-bottom:4px;">Fecha de cierre</label>
+                    <input type="date" name="fecha_cierre" class="finput" value="{{ $fechaCierre }}"></div>
+                <button type="submit" class="po-btn blue sm">Consultar día</button>
+            </form>
+        </div>
+        <div style="overflow-x:auto;">
+            <table class="po-tbl" style="min-width:720px;width:100%;">
+                <thead><tr><th>Pedido</th><th>Cliente</th><th>Fecha pedido</th><th>Fecha de cierre</th><th class="c">Productos</th><th class="c">Total</th></tr></thead>
+                <tbody>
+                @forelse(($ordersCompletados ?? collect()) as $orderC)
+                    <tr>
+                        <td class="po-ped">{{ $orderC->numero_orden }}</td>
+                        <td>{{ $orderC->client->razon_social ?? 'Sin cliente' }}</td>
+                        <td class="po-num">{{ $poFecha($orderC->fecha_pedido) }}</td>
+                        <td class="po-num">{{ $poFecha($orderC->fecha_cierre, 'd/m/Y H:i') }}</td>
+                        <td class="c">{{ $orderC->details->count() }}</td>
+                        <td class="c po-num">S/ {{ number_format((float) $orderC->total, 2) }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:28px;">No hay pedidos cerrados en la fecha seleccionada.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if($ordersCompletados && method_exists($ordersCompletados, 'links'))
+            <div style="margin-top:14px;">{{ $ordersCompletados->appends(request()->except('pagina_completados'))->links() }}</div>
+        @endif
+    </section>
+@endif
+
 </div>{{-- /.po --}}
 
 {{-- Menú flotante por fila --}}
 <div class="po-rmenu" id="poRMenu" onclick="event.stopPropagation()">
     <button type="button" onclick="poRowAct('ver')"><svg class="po-i"><use href="#po-list"/></svg> Ver detalle</button>
     <a href="#" id="poRmEdit"><svg class="po-i"><use href="#po-edit"/></svg> Controlar</a>
+    @if($poEsAdmin)
     <a href="#" id="poRmOp"><svg class="po-i"><use href="#po-truck"/></svg> 🚀 Armado</a>
+    @endif
     <button type="button" class="danger" onclick="poRowAct('del')">🗑 Eliminar orden</button>
 </div>
 
 </div>
+
+{{-- Acceso flotante al sistema externo TSI --}}
+<style>
+    .po-tsi-launch{position:fixed;right:24px;bottom:24px;z-index:9500;width:62px;height:62px;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;background:linear-gradient(145deg,#1d7ff2,#164da8);color:#fff;box-shadow:0 8px 24px rgba(29,127,242,.35);cursor:pointer;font-family:inherit;transition:transform .18s,box-shadow .18s}
+    .po-tsi-launch:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(29,127,242,.42)}
+    .po-tsi-launch b{font-size:17px;letter-spacing:.5px;line-height:1}.po-tsi-launch small{font-size:9px;font-weight:800;letter-spacing:1px}
+    .po-tsi-overlay{display:none;position:fixed;inset:0;z-index:10020;padding:3vh 3vw;background:rgba(15,23,42,.68);backdrop-filter:blur(5px);align-items:center;justify-content:center}
+    .po-tsi-overlay.open{display:flex}
+    .po-tsi-window{width:min(1500px,96vw);height:94vh;display:flex;flex-direction:column;overflow:hidden;background:#fff;border-radius:16px;box-shadow:0 25px 80px rgba(0,0,0,.35)}
+    .po-tsi-window-head{height:52px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid #e2e8f0;background:#f8fafc}
+    .po-tsi-window-head strong{font-size:13px;color:#1e293b}.po-tsi-window-head a{margin-left:auto;margin-right:14px;font-size:12px;font-weight:700;color:#1d7ff2;text-decoration:none}
+    .po-tsi-window-head button{width:32px;height:32px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;font-size:20px;cursor:pointer;color:#475569}
+    .po-tsi-window iframe{width:100%;height:100%;border:0;background:#fff}
+    @media(max-width:640px){.po-tsi-launch{right:14px;bottom:14px;width:54px;height:54px}.po-tsi-overlay{padding:8px}.po-tsi-window{width:100%;height:96vh;border-radius:10px}}
+</style>
+<button type="button" class="po-tsi-launch" id="poTsiOpen" aria-label="Abrir sistema TSI" title="Abrir sistema TSI"><b>TSI</b><small>SISTEMA</small></button>
+<div class="po-tsi-overlay" id="poTsiOverlay" aria-hidden="true">
+    <section class="po-tsi-window" role="dialog" aria-modal="true" aria-label="Sistema TSI">
+        <header class="po-tsi-window-head"><strong>TSI · Sistema de pedidos</strong><a href="https://core.erp.gtsi.pe/login" target="_blank" rel="noopener noreferrer">Abrir en otra pestaña ↗</a><button type="button" id="poTsiClose" aria-label="Cerrar">×</button></header>
+        <iframe id="poTsiFrame" data-src="https://core.erp.gtsi.pe/login" title="Sistema TSI" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </section>
+</div>
+<script>
+(function(){
+    var openBtn=document.getElementById('poTsiOpen'), overlay=document.getElementById('poTsiOverlay'), closeBtn=document.getElementById('poTsiClose'), frame=document.getElementById('poTsiFrame');
+    if(!openBtn||!overlay||!closeBtn||!frame)return;
+    function openTsi(){if(!frame.src)frame.src=frame.dataset.src;overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}
+    function closeTsi(){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');document.body.style.overflow='';}
+    openBtn.addEventListener('click',openTsi);closeBtn.addEventListener('click',closeTsi);
+    overlay.addEventListener('click',function(e){if(e.target===overlay)closeTsi();});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&overlay.classList.contains('open'))closeTsi();});
+})();
+</script>
 
 {{-- =========================================================
      MODAL STOCK DE PEDIDOS · diseño profesional
@@ -817,7 +899,7 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
                     <th>Estado</th>
                 </tr></thead>
                 <tbody id="tablaStockPedidos">
-                    <tr><td colspan="8" class="sp-empty"><span class="sp-empty-icon">📊</span>Abre el resumen para cargar los datos.</td></tr>
+                    <tr><td colspan="9" class="sp-empty"><span class="sp-empty-icon">📊</span>Abre el resumen para cargar los datos.</td></tr>
                 </tbody>
             </table>
         </div>
@@ -878,7 +960,7 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
             const mensaje = stockPedidosCache.length
                 ? 'No hay productos que coincidan con la búsqueda.'
                 : 'No hay productos pendientes en los tipos de pedido incluidos.';
-            tabla.innerHTML = `<tr><td colspan="8" class="sp-empty"><span class="sp-empty-icon">${stockPedidosCache.length ? '🔎' : '✅'}</span>${mensaje}</td></tr>`;
+            tabla.innerHTML = `<tr><td colspan="9" class="sp-empty"><span class="sp-empty-icon">${stockPedidosCache.length ? '🔎' : '✅'}</span>${mensaje}</td></tr>`;
             return;
         }
 
@@ -932,7 +1014,7 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
         const tabla = document.getElementById('tablaStockPedidos');
         const btn = document.getElementById('btnActualizarStockPedidos');
         btn.disabled = true;
-        tabla.innerHTML = '<tr><td colspan="8" class="sp-empty"><span class="sp-empty-icon">⏳</span>Calculando stock ubicado, reservas y disponibilidad…</td></tr>';
+        tabla.innerHTML = '<tr><td colspan="9" class="sp-empty"><span class="sp-empty-icon">⏳</span>Calculando stock ubicado, reservas y disponibilidad…</td></tr>';
 
         try {
             const response = await fetch("{{ route('orders.stockPedidos') }}", {
@@ -952,7 +1034,7 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
             aplicarFiltro();
         } catch (error) {
             console.error('Stock de pedidos:', error);
-            tabla.innerHTML = '<tr><td colspan="8" class="sp-empty"><span class="sp-empty-icon">⚠️</span>No se pudo cargar el stock. Verifica tu conexión y vuelve a intentarlo.</td></tr>';
+            tabla.innerHTML = '<tr><td colspan="9" class="sp-empty"><span class="sp-empty-icon">⚠️</span>No se pudo cargar el stock. Verifica tu conexión y vuelve a intentarlo.</td></tr>';
         } finally {
             btn.disabled = false;
         }
@@ -989,13 +1071,15 @@ function poSel(id, scroll) {
         p.classList.toggle('on', on);
         if (on) found = p;
     });
-    document.getElementById('poNoDet').style.display = found ? 'none' : '';
+    var noDet = document.getElementById('poNoDet');
+    if (noDet) noDet.style.display = found ? 'none' : '';
     var e = document.getElementById('poLnkEdit'), o = document.getElementById('poLnkOp');
-    if (found) { e.href = found.dataset.edit; o.href = found.dataset.operario; }
-    else { e.href = '#'; o.href = '#'; }
+    if (e) e.href = found ? found.dataset.edit : '#';
+    if (o) o.href = found ? found.dataset.operario : '#';
     if (scroll && found && window.innerWidth < 1180) found.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-document.querySelector('#poTabla tbody').addEventListener('click', function (e) {
+var poTbody = document.querySelector('#poTabla tbody');
+if (poTbody) poTbody.addEventListener('click', function (e) {
     var tr = e.target.closest('tr.po-row');
     if (tr) poSel(tr.dataset.oid, false);
 });
@@ -1031,8 +1115,10 @@ function poRowMenu(btn, id, ev) {
     if (m.classList.contains('open') && PO_MROW === id) { poCerrarMenu(); return; }
     PO_MROW = id;
     var p = poPanel(id);
-    document.getElementById('poRmEdit').href = p ? p.dataset.edit : '#';
-    document.getElementById('poRmOp').href = p ? p.dataset.operario : '#';
+    var editLink = document.getElementById('poRmEdit');
+    var opLink = document.getElementById('poRmOp');
+    if (editLink) editLink.href = p ? p.dataset.edit : '#';
+    if (opLink) opLink.href = p ? p.dataset.operario : '#';
     var r = btn.getBoundingClientRect();
     m.classList.add('open');
     var w = m.offsetWidth, h = m.offsetHeight;
