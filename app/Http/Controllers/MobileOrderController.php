@@ -255,43 +255,92 @@ class MobileOrderController extends Controller
     }
 
     /**
-     * Registra el armado en order_details.cantidad_preparada, que es el campo
-     * compartido con la preparación de escritorio. No modifica despacho ni stock.
+     * Registra retiros por reserva/lote para pedidos LOCAL y ENCOMIENDA.
+     * El inventario se descuenta en esta misma transacción al guardar Mobile.
      */
     public function savePreparation(Request $request, Order $order, OrderDetail $detail)
     {
         abort_unless((int) $detail->order_id === (int) $order->id, 404);
 
-        if (!Schema::hasColumn('order_details', 'cantidad_preparada')) {
+        $tipoOrden = strtoupper(trim((string) ($order->tipo_orden ?? '')));
+        abort_unless(in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true), 422,
+            'El retiro por reservas móviles solo está habilitado para pedidos LOCAL y ENCOMIENDA.');
+
+        if (!Schema::hasColumn('order_details', 'cantidad_preparada')
+            || !Schema::hasTable('order_stock_reservations')
+            || !Schema::hasTable('order_reservation_pickings')
+            || !Schema::hasTable('almacen_existencias')) {
             return back()->withErrors([
-                'preparacion' => 'La columna order_details.cantidad_preparada no existe. Verifica la estructura de la tabla antes de continuar.',
+                'preparacion' => 'Falta una tabla o columna requerida para registrar retiros por lote. Verifica la estructura de la base de datos.',
             ]);
         }
 
         $data = $request->validate([
-            'cantidad_armada' => ['required', 'numeric', 'gt:0'],
+            'retiros' => ['required', 'array', 'min:1'],
+            'retiros.*' => ['nullable', 'numeric', 'gte:0'],
+            'idempotency_key' => ['required', 'string', 'max:100'],
         ]);
 
-        DB::transaction(function () use ($detail, $data) {
-            /** @var OrderDetail $lockedDetail */
-            $lockedDetail = OrderDetail::query()
-                ->whereKey($detail->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        $retirosSolicitados = collect($data['retiros'])
+            ->mapWithKeys(fn ($cantidad, $id) => [(int) $id => (float) ($cantidad ?? 0)])
+            ->filter(fn ($cantidad) => $cantidad > 0.000001);
 
-            $solicitado = (float) ($lockedDetail->cantidad_solicitada ?? 0);
-            $actual = (float) ($lockedDetail->cantidad_preparada ?? 0);
-            $cantidadNueva = (float) $data['cantidad_armada'];
-            $nuevo = $actual + $cantidadNueva;
+        if ($retirosSolicitados->isEmpty()) {
+            throw ValidationException::withMessages([
+                'retiros' => 'Ingresa al menos una cantidad retirada mayor que cero.',
+            ]);
+        }
 
-            if ($nuevo > $solicitado + 0.000001) {
+        $resultado = DB::transaction(function () use ($detail, $order, $data, $retirosSolicitados) {
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $lockedDetail = OrderDetail::query()->whereKey($detail->id)->lockForUpdate()->firstOrFail();
+
+            // Idempotencia: cada reserva usa una clave derivada de la clave del formulario.
+            $expectedKeys = $retirosSolicitados->keys()
+                ->map(fn ($reservationId) => $data['idempotency_key'] . '-' . $reservationId);
+            $existing = DB::table('order_reservation_pickings')
+                ->whereIn('idempotency_key', $expectedKeys)
+                ->get();
+            if ($existing->isNotEmpty()) {
+                $sameOperation = $existing->every(fn ($row) =>
+                    (int) $row->order_id === (int) $lockedOrder->id
+                    && (int) $row->order_detail_id === (int) $lockedDetail->id
+                );
+                if (!$sameOperation || $existing->count() !== $expectedKeys->count()) {
+                    throw ValidationException::withMessages([
+                        'idempotency_key' => 'La clave de operación ya fue utilizada o quedó asociada a otra solicitud.',
+                    ]);
+                }
+                return ['duplicate' => true, 'quantity' => 0.0];
+            }
+
+            $requested = (float) ($lockedDetail->cantidad_solicitada ?? 0);
+            $preparedBefore = (float) ($lockedDetail->cantidad_preparada ?? 0);
+            $totalToPick = (float) $retirosSolicitados->sum();
+            if ($preparedBefore + $totalToPick > $requested + 0.000001) {
                 throw ValidationException::withMessages([
-                    'cantidad_armada' => 'La cantidad armada acumulada no puede superar lo solicitado (' . $solicitado . '). Ya registrado: ' . $actual . '.',
+                    'retiros' => 'La cantidad retirada acumulada no puede superar lo solicitado.',
                 ]);
             }
 
-            // Solo se asocia la cantidad a una sesión del mismo operario y producto
-            // cuando su cronómetro está corriendo. Nunca se atribuye a otros operarios.
+            // Bloquear reservas en orden estable y comprobar que pertenecen a esta línea.
+            $reservationIds = $retirosSolicitados->keys()->sort()->values();
+            $reservations = DB::table('order_stock_reservations')
+                ->whereIn('id', $reservationIds)
+                ->where('order_id', $lockedOrder->id)
+                ->where('order_detail_id', $lockedDetail->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($reservations->count() !== $reservationIds->count()) {
+                throw ValidationException::withMessages([
+                    'retiros' => 'Una o más asignaciones ya no pertenecen a este producto o pedido.',
+                ]);
+            }
+
+            // Capturar sesión activa del operario, si existe.
             $ahora = now('UTC');
             $sessionId = null;
             if (Schema::hasTable('preparation_sessions')) {
@@ -302,20 +351,119 @@ class MobileOrderController extends Controller
                     ->whereNull('paused_at')
                     ->lockForUpdate()
                     ->first();
-
-                if ($activeSession) {
-                    $sessionId = $activeSession->id;
-                }
+                $sessionId = $activeSession->id ?? null;
             }
 
-            $completo = $solicitado > 0 && $nuevo >= $solicitado;
-            $update = ['cantidad_preparada' => $nuevo];
+            // Bloquear producto y existencias antes de modificar cantidades.
+            $product = \App\Models\Product::query()
+                ->whereKey($lockedDetail->product_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if (Schema::hasColumn('order_details', 'preparado')) {
-                $tipoPreparado = Schema::getColumnType('order_details', 'preparado');
-                if (in_array($tipoPreparado, ['boolean', 'integer', 'bigint', 'smallint'], true)) {
-                    $update['preparado'] = $completo;
+            $productStockBefore = (float) ($product->stock ?? 0);
+            if ($productStockBefore + 0.000001 < $totalToPick) {
+                throw ValidationException::withMessages([
+                    'retiros' => 'El stock global del producto es insuficiente para registrar este retiro.',
+                ]);
+            }
+
+            $productStockAfter = $productStockBefore - $totalToPick;
+            $dispatchLines = [];
+
+            foreach ($retirosSolicitados as $reservationId => $quantity) {
+                $reservation = $reservations->get($reservationId);
+                if (!$reservation || strtoupper((string) $reservation->estado) !== 'ACTIVA') {
+                    throw ValidationException::withMessages([
+                        'retiros' => "La asignación {$reservationId} ya no está activa. Actualiza el pedido.",
+                    ]);
                 }
+
+                $assigned = (float) $reservation->cantidad;
+                $alreadyPicked = (float) ($reservation->cantidad_retirada ?? 0);
+                $remaining = max(0, $assigned - $alreadyPicked);
+                if ($quantity > $remaining + 0.000001) {
+                    throw ValidationException::withMessages([
+                        'retiros' => "La cantidad retirada de la asignación {$reservationId} supera el saldo asignado ({$remaining}).",
+                    ]);
+                }
+
+                $stockRow = DB::table('almacen_existencias')
+                    ->where('id', $reservation->almacen_existencia_id)
+                    ->lockForUpdate()
+                    ->first();
+                if (!$stockRow || (float) $stockRow->cantidad + 0.000001 < $quantity) {
+                    throw ValidationException::withMessages([
+                        'retiros' => "La existencia de la asignación {$reservationId} ya no tiene saldo físico suficiente.",
+                    ]);
+                }
+
+                $physicalBefore = (float) $stockRow->cantidad;
+                $physicalAfter = $physicalBefore - $quantity;
+                DB::table('almacen_existencias')->where('id', $stockRow->id)->update([
+                    'cantidad' => $physicalAfter,
+                    'updated_at' => $ahora,
+                ]);
+
+                $newPicked = $alreadyPicked + $quantity;
+                $fullyPicked = $newPicked + 0.000001 >= $assigned;
+                DB::table('order_stock_reservations')->where('id', $reservationId)->update([
+                    'cantidad_retirada' => $newPicked,
+                    'estado' => $fullyPicked ? 'CONSUMIDA' : 'ACTIVA',
+                    'consumed_at' => $fullyPicked ? $ahora : null,
+                    'updated_at' => $ahora,
+                ]);
+
+                DB::table('order_reservation_pickings')->insert([
+                    'reservation_id' => $reservationId,
+                    'order_id' => $lockedOrder->id,
+                    'order_detail_id' => $lockedDetail->id,
+                    'almacen_existencia_id' => $stockRow->id,
+                    'product_id' => $lockedDetail->product_id,
+                    'ubicacion_id' => $stockRow->ubicacion_id,
+                    'lote' => $stockRow->lote,
+                    'fecha_vencimiento' => $stockRow->fecha_vencimiento,
+                    'cantidad' => $quantity,
+                    'user_id' => auth()->id(),
+                    'preparation_session_id' => $sessionId,
+                    'idempotency_key' => $data['idempotency_key'] . '-' . $reservationId,
+                    'created_at' => $ahora,
+                    'updated_at' => $ahora,
+                ]);
+
+                $dispatchLines[] = [
+                    'reservation_id' => $reservationId,
+                    'stock_id' => $stockRow->id,
+                    'quantity' => $quantity,
+                    'stock_before' => $physicalBefore,
+                    'stock_after' => $physicalAfter,
+                ];
+            }
+
+            // Descontar stock global una sola vez por producto y registrar movimiento.
+            $product->stock = $productStockAfter;
+            $product->save();
+
+            DB::table('inventory_movements')->insert([
+                'product_id' => $lockedDetail->product_id,
+                'raw_material_id' => null,
+                'client_id' => $lockedOrder->client_id,
+                'user_id' => auth()->id(),
+                'movement_type' => 'RETIRO_PREPARACION_PEDIDO',
+                'entry' => 0,
+                'exit' => $totalToPick,
+                'stock_before' => $productStockBefore,
+                'stock_after' => $productStockAfter,
+                'document_number' => $lockedOrder->numero_orden,
+                'observation' => 'Retiro Mobile por reserva/lote. Detalle #' . $lockedDetail->id,
+                'created_at' => $ahora,
+                'updated_at' => $ahora,
+            ]);
+
+            $preparedAfter = $preparedBefore + $totalToPick;
+            $complete = $requested > 0 && $preparedAfter + 0.000001 >= $requested;
+            $update = ['cantidad_preparada' => $preparedAfter];
+            if (Schema::hasColumn('order_details', 'preparado')) {
+                $update['preparado'] = $complete;
             }
             if (Schema::hasColumn('order_details', 'preparado_por')) {
                 $update['preparado_por'] = auth()->id();
@@ -327,34 +475,29 @@ class MobileOrderController extends Controller
                 $update['inicio_preparacion'] = $ahora;
             }
             if (Schema::hasColumn('order_details', 'fin_preparacion')) {
-                $update['fin_preparacion'] = $completo ? $ahora : null;
+                $update['fin_preparacion'] = $complete ? $ahora : null;
             }
-
-            // No modifica cantidad_despachada ni stock.
             $lockedDetail->forceFill($update)->save();
 
             if (Schema::hasTable('mobile_order_preparation_logs')) {
                 $log = [
                     'order_detail_id' => $lockedDetail->id,
-                    'quantity' => $cantidadNueva,
+                    'quantity' => $totalToPick,
                     'user_id' => auth()->id(),
                     'created_at' => $ahora,
                     'updated_at' => $ahora,
                 ];
-
                 if (Schema::hasColumn('mobile_order_preparation_logs', 'preparation_session_id')) {
                     $log['preparation_session_id'] = $sessionId;
                 }
-
                 DB::table('mobile_order_preparation_logs')->insert($log);
             }
 
-            // Mantener el acumulado legado como espejo de compatibilidad.
             if (Schema::hasTable('mobile_order_preparations')) {
                 DB::table('mobile_order_preparations')->updateOrInsert(
                     ['order_detail_id' => $lockedDetail->id],
                     [
-                        'prepared_quantity' => $nuevo,
+                        'prepared_quantity' => $preparedAfter,
                         'updated_by' => auth()->id(),
                         'updated_at' => $ahora,
                         'created_at' => $ahora,
@@ -362,34 +505,35 @@ class MobileOrderController extends Controller
                 );
             }
 
-            // Al completar la línea, cerrar las sesiones que sigan abiertas.
-            // La cantidad recién guardada ya quedó asociada a la sesión del usuario actual.
-            if ($completo && Schema::hasTable('preparation_sessions')) {
+            if ($complete && Schema::hasTable('preparation_sessions')) {
                 $activeSessions = DB::table('preparation_sessions')
                     ->where('order_detail_id', $lockedDetail->id)
                     ->whereNull('finished_at')
                     ->lockForUpdate()
                     ->get();
-
                 foreach ($activeSessions as $session) {
                     DB::table('preparation_session_pauses')
                         ->where('preparation_session_id', $session->id)
                         ->whereNull('ended_at')
                         ->update(['ended_at' => $ahora, 'updated_at' => $ahora]);
-
-                    DB::table('preparation_sessions')
-                        ->where('id', $session->id)
-                        ->update([
-                            'paused_at' => null,
-                            'finished_at' => $ahora,
-                            'updated_at' => $ahora,
-                        ]);
+                    DB::table('preparation_sessions')->where('id', $session->id)->update([
+                        'paused_at' => null,
+                        'finished_at' => $ahora,
+                        'updated_at' => $ahora,
+                    ]);
                 }
             }
-        });
+
+            return ['duplicate' => false, 'quantity' => $totalToPick];
+        }, 3);
+
+        if ($resultado['duplicate']) {
+            return redirect()->route('mobile.orders.show', $order)
+                ->with('success', 'Este retiro ya había sido guardado. No se volvió a descontar inventario.');
+        }
 
         return redirect()->route('mobile.orders.show', $order)
-            ->with('success', 'Armado sincronizado con la vista de escritorio. El despacho y el stock no fueron modificados.');
+            ->with('success', 'Retiro de ' . $resultado['quantity'] . ' unidades registrado. Inventario actualizado por lote y producto.');
     }
 
     private const PAUSE_REASONS = [
