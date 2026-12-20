@@ -155,6 +155,94 @@ class OrderPreparationController extends Controller
     }
 
     /**
+     * Validación administrativa de cantidades parciales.
+     * Solo registra la autorización; no reserva ni descuenta inventario.
+     */
+    public function validatePartial(Request $request, OrderDetail $detail)
+    {
+        $this->ensureAdmin();
+
+        $data = $request->validate([
+            'cantidad_validada' => ['required', 'numeric', 'gt:0'],
+            'motivo' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $result = DB::transaction(function () use ($detail, $data) {
+            $locked = OrderDetail::query()
+                ->with(['order', 'product'])
+                ->whereKey($detail->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $requested = (float) ($locked->cantidad_solicitada ?? 0);
+            $prepared = (float) ($locked->cantidad_preparada ?? 0);
+            $dispatched = (float) ($locked->cantidad_despachada ?? 0);
+            $validated = (float) $data['cantidad_validada'];
+
+            if ($locked->order && $locked->order->estado === 'COMPLETO') {
+                throw ValidationException::withMessages([
+                    'validacion' => 'No se puede validar un producto de un pedido ya cerrado.',
+                ]);
+            }
+
+            if ($prepared <= 0 || $prepared >= $requested - 0.000001) {
+                throw ValidationException::withMessages([
+                    'validacion' => 'Esta acción es únicamente para productos con armado parcial.',
+                ]);
+            }
+
+            if ($validated <= $dispatched + 0.000001 || $validated >= $requested - 0.000001) {
+                throw ValidationException::withMessages([
+                    'cantidad_validada' => 'La cantidad validada debe ser mayor a lo ya despachado y menor a lo solicitado.',
+                ]);
+            }
+
+            DB::table('order_partial_validations')
+                ->where('order_detail_id', $locked->id)
+                ->where('estado', 'VALIDADA')
+                ->update([
+                    'estado' => 'REVOCADA',
+                    'updated_at' => now(),
+                ]);
+
+            // La validación administrativa también deja confirmados los datos
+            // de lote/fechas necesarios para la reserva FEFO del parcial.
+            $preparedBy = $locked->preparado_por;
+            $locked->forceFill([
+                'informacion_confirmada_at' => now(),
+                'informacion_confirmada_por' => Auth::id(),
+                'informacion_confirmada_lote' => $locked->lote ?: ($locked->product?->lote ?? null),
+                'informacion_confirmada_produccion' => $locked->fecha_produccion ?: ($locked->product?->fecha_produccion ?? null),
+                'informacion_confirmada_vencimiento' => $locked->fecha_vencimiento ?: ($locked->product?->fecha_vencimiento ?? null),
+                'informacion_confirmada_preparado_por' => $preparedBy,
+            ])->save();
+
+            $validationId = DB::table('order_partial_validations')->insertGetId([
+                'order_detail_id' => $locked->id,
+                'cantidad_reportada' => $prepared,
+                'cantidad_validada' => $validated,
+                'motivo' => trim($data['motivo']),
+                'estado' => 'VALIDADA',
+                'validated_by' => Auth::id(),
+                'validated_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return [
+                'success' => true,
+                'validation_id' => $validationId,
+                'cantidad_reportada' => $prepared,
+                'cantidad_validada' => $validated,
+                'motivo' => trim($data['motivo']),
+                'message' => 'Cantidad parcial validada. El inventario permanece intacto.',
+            ];
+        }, 3);
+
+        return response()->json($result);
+    }
+
+    /**
      * Conserva la migración histórica de lote/fechas, pero NO registra despacho
      * ni modifica existencias. La salida física se realiza exclusivamente en
      * confirmDispatch().
@@ -163,6 +251,12 @@ class OrderPreparationController extends Controller
     {
         $result = DB::transaction(function () use ($detail) {
             $locked = OrderDetail::query()->whereKey($detail->id)->lockForUpdate()->firstOrFail();
+
+            $requested = (float) ($locked->cantidad_solicitada ?? 0);
+            $prepared = (float) ($locked->cantidad_preparada ?? 0);
+            if ($requested > 0 && $prepared + 0.000001 < $requested) {
+                $this->ensureAdmin();
+            }
 
             if (!$locked->informacion_confirmada_at) {
                 throw ValidationException::withMessages([
@@ -248,7 +342,33 @@ class OrderPreparationController extends Controller
                 $requested = (float) ($detail->cantidad_solicitada ?? 0);
                 $prepared = (float) ($detail->cantidad_preparada ?? 0);
                 $dispatched = (float) ($detail->cantidad_despachada ?? 0);
-                $toReserve = max(0, $prepared - $dispatched);
+                $isPartial = $requested > 0 && $prepared + 0.000001 < $requested;
+                $validatedPartial = null;
+
+                if ($isPartial) {
+                    // Los operarios solo reservan líneas completas; las parciales
+                    // quedan para la intervención explícita del administrador.
+                    if (!$this->isAdmin()) {
+                        continue;
+                    }
+
+                    $validatedPartial = DB::table('order_partial_validations')
+                        ->where('order_detail_id', $detail->id)
+                        ->where('estado', 'VALIDADA')
+                        ->orderByDesc('validated_at')
+                        ->orderByDesc('id')
+                        ->first();
+
+                    // El armado parcial sin autorización queda pendiente y no se reserva.
+                    if (!$validatedPartial) {
+                        continue;
+                    }
+
+                    $authorizedQuantity = (float) $validatedPartial->cantidad_validada;
+                    $toReserve = max(0, $authorizedQuantity - $dispatched);
+                } else {
+                    $toReserve = max(0, $prepared - $dispatched);
+                }
 
                 if ($toReserve <= 0) {
                     continue;
@@ -388,6 +508,40 @@ class OrderPreparationController extends Controller
                 throw ValidationException::withMessages([
                     'despacho' => 'El pedido no tiene reservas activas. Primero debes generar la reserva FEFO.',
                 ]);
+            }
+
+            foreach ($reservations as $reservation) {
+                $requested = (float) ($reservation->cantidad_solicitada ?? 0);
+                $prepared = (float) ($reservation->cantidad_preparada ?? 0);
+                if ($requested > 0 && $prepared + 0.000001 < $requested) {
+                    $this->ensureAdmin();
+
+                    $partialValidation = DB::table('order_partial_validations')
+                        ->where('order_detail_id', $reservation->order_detail_id)
+                        ->where('estado', 'VALIDADA')
+                        ->orderByDesc('validated_at')
+                        ->orderByDesc('id')
+                        ->first();
+
+                    if (!$partialValidation) {
+                        throw ValidationException::withMessages([
+                            'despacho' => 'El producto parcial requiere validación del administrador antes del despacho.',
+                        ]);
+                    }
+
+                    $alreadyDispatched = (float) ($reservation->cantidad_despachada ?? 0);
+                    $authorizedRemaining = max(0, (float) $partialValidation->cantidad_validada - $alreadyDispatched);
+                    $activeReservedForDetail = (float) DB::table('order_stock_reservations')
+                        ->where('order_detail_id', $reservation->order_detail_id)
+                        ->where('estado', 'ACTIVA')
+                        ->sum('cantidad');
+
+                    if ($activeReservedForDetail - $authorizedRemaining > 0.000001) {
+                        throw ValidationException::withMessages([
+                            'despacho' => 'La reserva del producto parcial supera la cantidad autorizada por el administrador.',
+                        ]);
+                    }
+                }
             }
 
             // Mantener el mismo orden de bloqueo que reserveOrder(): producto y luego partida.
@@ -634,6 +788,16 @@ class OrderPreparationController extends Controller
             if (Schema::hasColumn('order_details', 'fin_preparacion')) {
                 $changes['fin_preparacion'] = $complete ? $now : null;
             }
+            if (abs($target - $before) > 0.000001) {
+                DB::table('order_partial_validations')
+                    ->where('order_detail_id', $locked->id)
+                    ->where('estado', 'VALIDADA')
+                    ->update([
+                        'estado' => 'REVOCADA',
+                        'updated_at' => $now,
+                    ]);
+            }
+
             $locked->forceFill($changes)->save();
 
             if ($delta > 0 && Schema::hasTable('mobile_order_preparation_logs')) {
@@ -714,6 +878,18 @@ class OrderPreparationController extends Controller
     | Obtener siguiente producto
     |--------------------------------------------------------------------------
     */
+
+    private function isAdmin(): bool
+    {
+        return strtolower(trim((string) (Auth::user()?->role ?? ''))) === 'admin';
+    }
+
+    private function ensureAdmin(): void
+    {
+        if (!$this->isAdmin()) {
+            abort(403, 'Esta acción está reservada para el administrador.');
+        }
+    }
 
     private function obtenerSiguienteProducto(Order $order)
     {
