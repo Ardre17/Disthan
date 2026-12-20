@@ -1405,6 +1405,16 @@ hr.dv{border-top-color:#e8eef6;}
 <div class="lc-actions">
     <button type="button" class="lc-btn white" onclick="lcPicking()"><svg class="lc-i"><use href="#lc-printer"/></svg> Imprimir picking</button>
 
+    @if($lcEsAdmin)
+        <form id="lcFormReservaFefo" method="POST" action="{{ route('preparation.reserve', $order) }}" style="display:inline-flex;align-items:center;gap:8px;" onsubmit="return lcGenerarReservaFefo(event, this)">
+            @csrf
+            <button type="submit" id="lcBtnReservaFefo" class="lc-btn" style="background:#166534;color:#fff;border:1px solid #166534;">
+                <svg class="lc-i"><use href="#lc-check"/></svg> Generar reserva FEFO
+            </button>
+            <span id="lcReservaFefoEstado" role="status" aria-live="polite" style="font-size:11px;color:#475569;"></span>
+        </form>
+    @endif
+
     @if($lcRutaGuia)
         <a href="{{ $lcRutaGuia }}" class="lc-btn white"><svg class="lc-i"><use href="#lc-truck"/></svg> Generar guía</a>
     @else
@@ -1755,8 +1765,8 @@ function lcPicking() {
         var peso = parseFloat(tr.dataset.weight || '0') || 0; totalPeso += peso * sol; i++;
         filas += '<tr><td>' + i + '</td><td>' + lcEsc(tr.dataset.sku) + '</td><td>' + lcEsc(tr.dataset.nombre) + '</td><td class="n">' + sol.toFixed(2) + '</td><td class="n">' + des.toFixed(2) + '</td><td class="n">' + pend.toFixed(2) + '</td><td>' + partidas + '</td><td>' + lcEsc(tr.dataset.armoTxt || '—') + '</td><td class="check"></td></tr>';
     });
-    var logo = '<div class="brand"><div class="brand-mark">VF</div><div><b>VALLE FÉRTIL</b><small>Picking · Control de preparación</small></div></div>';
-    var css = 'body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#172033;font-size:11px}.head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #173b63;padding-bottom:12px;margin-bottom:14px}.brand{display:flex;gap:10px;align-items:center;color:#173b63}.brand-mark{width:42px;height:42px;border:2px solid #173b63;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:17px}.brand b{display:block;font-size:16px;letter-spacing:1px}.brand small{display:block;color:#64748b;margin-top:3px}.doc{text-align:right}.doc b{display:block;font-size:18px;color:#173b63}.meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 16px}.meta div{border:1px solid #dbe3ed;padding:8px;border-radius:6px}.meta small{display:block;color:#64748b;font-size:9px;text-transform:uppercase;margin-bottom:3px}.meta b{font-size:11px}table{width:100%;border-collapse:collapse;font-size:10px}th{background:#eaf0f7;color:#334155;text-transform:uppercase;font-size:9px;letter-spacing:.4px}th,td{border:1px solid #cbd5e1;padding:7px 6px;text-align:left;vertical-align:top}.n{text-align:right;font-variant-numeric:tabular-nums}.lot{padding:2px 0;border-bottom:1px dotted #cbd5e1}.lot:last-child{border:0}.check{width:42px}.sign{display:flex;justify-content:space-between;margin-top:32px}.sign div{width:30%;border-top:1px solid #64748b;text-align:center;padding-top:5px;color:#475569;font-size:9px}.foot{margin-top:12px;color:#64748b;font-size:9px;text-align:right}@page{size:A4 landscape;margin:10mm}@media print{tr{break-inside:avoid}}';
+    var logo = '<div class="brand"><img class="brand-logo" src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil"><div><b>VALLE FÉRTIL</b><small>Picking · Control de preparación</small></div></div>';
+    var css = 'body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#172033;font-size:11px}.head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #173b63;padding-bottom:12px;margin-bottom:14px}.brand{display:flex;gap:12px;align-items:center;color:#173b63}.brand-logo{display:block;width:76px;height:54px;object-fit:contain;object-position:left center}.brand b{display:block;font-size:16px;letter-spacing:1px}.brand small{display:block;color:#64748b;margin-top:3px}.doc{text-align:right}.doc b{display:block;font-size:18px;color:#173b63}.meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 16px}.meta div{border:1px solid #dbe3ed;padding:8px;border-radius:6px}.meta small{display:block;color:#64748b;font-size:9px;text-transform:uppercase;margin-bottom:3px}.meta b{font-size:11px}table{width:100%;border-collapse:collapse;font-size:10px}th{background:#eaf0f7;color:#334155;text-transform:uppercase;font-size:9px;letter-spacing:.4px}th,td{border:1px solid #cbd5e1;padding:7px 6px;text-align:left;vertical-align:top}.n{text-align:right;font-variant-numeric:tabular-nums}.lot{padding:2px 0;border-bottom:1px dotted #cbd5e1}.lot:last-child{border:0}.check{width:42px}.sign{display:flex;justify-content:space-between;margin-top:32px}.sign div{width:30%;border-top:1px solid #64748b;text-align:center;padding-top:5px;color:#475569;font-size:9px}.foot{margin-top:12px;color:#64748b;font-size:9px;text-align:right}@page{size:A4 landscape;margin:10mm}@media print{tr{break-inside:avoid}}';
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Picking ' + lcEsc(LC_ORDEN) + '</title><style>' + css + '</style></head><body><div class="head">' + logo + '<div class="doc"><b>HOJA DE PICKING</b><span>Orden ' + lcEsc(LC_ORDEN) + '</span></div></div><div class="meta"><div><small>Cliente</small><b>' + lcEsc(LC_CLIENTE) + '</b></div><div><small>Fecha de pedido</small><b>{{ \Carbon\Carbon::parse($order->fecha_pedido ?? now())->format("d/m/Y") }}</b></div><div><small>Emitido</small><b>' + new Date().toLocaleString('es-PE') + '</b></div></div><table><thead><tr><th>#</th><th>SKU</th><th>Producto</th><th>Solicitado</th><th>Despachado</th><th>Pendiente</th><th>Ubicación / Lote / Vencimiento / Retiro FEFO</th><th>Armó</th><th>Verificado</th></tr></thead><tbody>' + filas + '</tbody></table><div class="sign"><div>Preparado por</div><div>Verificado por</div><div>Despachado por</div></div><div class="foot">Documento operativo · No constituye movimiento de inventario</div></body></html>');
     w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 350);
 }
@@ -1842,6 +1852,59 @@ function lcExportCSV() {
     select.addEventListener('change',updateLabel);document.addEventListener('click',function(e){if(!combo.contains(e.target)&&!panel.hidden)close();});updateLabel();
   });
 })();
+
+// Generación de reserva FEFO: el botón solo existe para administradores.
+// El endpoint también valida el rol en el controlador.
+async function lcGenerarReservaFefo(event, form){
+    event.preventDefault();
+    var button = document.getElementById('lcBtnReservaFefo');
+    var status = document.getElementById('lcReservaFefoEstado');
+    if(!button || !status) return false;
+    if(!confirm('¿Generar o recalcular las reservas FEFO de este pedido? Las reservas activas anteriores de este pedido se reemplazarán. El inventario no se descontará hasta confirmar el despacho.')) return false;
+
+    button.disabled = true;
+    button.style.opacity = '.65';
+    button.style.cursor = 'wait';
+    status.textContent = 'Calculando reservas…';
+
+    try{
+        var response = await fetch(form.action, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value
+            },
+            body: new FormData(form),
+            credentials: 'same-origin'
+        });
+        var data = await response.json().catch(function(){ return {}; });
+        if(!response.ok){
+            var validation = data.errors ? Object.values(data.errors).flat().join('\n') : '';
+            throw new Error(validation || data.message || 'No se pudo generar la reserva FEFO.');
+        }
+        if(!data.success){
+            throw new Error(data.message || 'La operación no pudo completarse.');
+        }
+        var total = Number(data.reserved_total || 0);
+        if(total <= 0){
+            status.textContent = 'No hay cantidades preparadas y autorizadas para reservar.';
+            alert(data.message || status.textContent);
+            return false;
+        }
+        status.textContent = 'Reserva generada: ' + total.toLocaleString('es-PE', {maximumFractionDigits:2}) + ' u.';
+        alert((data.message || 'Reserva FEFO generada correctamente.') + '\nTotal reservado: ' + total.toLocaleString('es-PE', {maximumFractionDigits:2}) + ' unidades.');
+        window.location.reload();
+    }catch(error){
+        status.textContent = 'No se pudo reservar.';
+        alert(error.message || 'Ocurrió un error al generar la reserva FEFO.');
+    }finally{
+        button.disabled = false;
+        button.style.opacity = '';
+        button.style.cursor = '';
+    }
+    return false;
+}
 
 // Cierre de orden: mismo comportamiento de la vista Operario.
 var LC_DETALLES_CIERRE = @json($order->details->load('product'));
