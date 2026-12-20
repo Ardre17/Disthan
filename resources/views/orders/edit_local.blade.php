@@ -29,7 +29,7 @@
 .lc-fefo-details{border:1px solid #dbe5f0;border-radius:9px;background:#fff;overflow:hidden;}
 .lc-fefo-details summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:11px;font-weight:800;color:#1e3a5f;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
 .lc-fefo-details summary::-webkit-details-marker{display:none}.lc-fefo-summary{color:#15803d;font-weight:700}.lc-fefo-warning{color:#b45309;background:#fff7ed;border-radius:20px;padding:3px 8px}
-.lc-fefo-scroll{overflow-x:auto}.lc-fefo-table{width:100%;border-collapse:collapse;font-size:11px}.lc-fefo-table th{background:#eef3f9;color:#52647a;text-align:left;padding:7px 10px;white-space:nowrap}.lc-fefo-table td{padding:7px 10px;border-top:1px solid #edf1f6;white-space:nowrap}.lc-fefo-table .lc-fefo-take{font-weight:800;color:#166534}.lc-fefo-empty{padding:12px;color:#92400e;font-size:11px;background:#fffbeb}
+.lc-fefo-retired{margin-top:8px;border:1px solid #bbd7c7;border-radius:9px;background:#f0fdf4;overflow:hidden}.lc-fefo-retired-title{padding:9px 12px;color:#166534;font-size:11px;font-weight:800}.lc-fefo-scroll{overflow-x:auto}.lc-fefo-table{width:100%;border-collapse:collapse;font-size:11px}.lc-fefo-table th{background:#eef3f9;color:#52647a;text-align:left;padding:7px 10px;white-space:nowrap}.lc-fefo-table td{padding:7px 10px;border-top:1px solid #edf1f6;white-space:nowrap}.lc-fefo-table .lc-fefo-take{font-weight:800;color:#166534}.lc-fefo-empty{padding:12px;color:#92400e;font-size:11px;background:#fffbeb}
 .lc-action-select{max-width:118px;border:1px solid #cbd5e1;border-radius:7px;padding:6px 7px;background:#fff;color:#334155;font-size:11px;font-weight:700}
 @media print{.lc-fefo-details{break-inside:avoid}}
 
@@ -68,6 +68,38 @@
         tag.className='distan-prep-tag '+(status==='Completo'?'done':(status==='Parcial'?'partial':''));
         tag.textContent='Armado: '+fmt(prepared)+' / '+fmt(requested)+' · '+status;
         tag.title='Pendiente de armado: '+fmt(item.pending);
+
+        // Mostrar el detalle real de retiros FEFO registrados desde Mobile.
+        const fefoRow=document.querySelector('[data-fefo-detail=\"'+item.id+'\"]');
+        if(fefoRow){
+          let retired=fefoRow.querySelector('.lc-fefo-retired');
+          if(!retired){
+            retired=document.createElement('div');
+            retired.className='lc-fefo-retired';
+            const details=fefoRow.querySelector('.lc-fefo-details');
+            if(details) details.insertAdjacentElement('afterend',retired); else fefoRow.querySelector('td')?.appendChild(retired);
+          }
+          const pickings=Array.isArray(item.pickings)?item.pickings:[];
+          retired.innerHTML='';
+          const heading=document.createElement('div');
+          heading.className='lc-fefo-retired-title';
+          heading.textContent='Retiros reales registrados · '+fmt(pickings.reduce((sum,p)=>sum+(Number(p.quantity)||0),0))+' unidades';
+          retired.appendChild(heading);
+          if(pickings.length){
+            const table=document.createElement('table'); table.className='lc-fefo-table';
+            const thead=document.createElement('thead'); thead.innerHTML='<tr><th>Ubicación</th><th>Lote</th><th>Vencimiento</th><th>Cantidad retirada</th><th>Operario</th><th>Fecha</th></tr>'; table.appendChild(thead);
+            const tbody=document.createElement('tbody');
+            pickings.forEach(p=>{
+              const tr=document.createElement('tr');
+              const values=[p.location||'—',p.lot||'SIN-LOTE',p.expiry||'Sin fecha',fmt(p.quantity),p.user||'—',p.created_at?new Date(p.created_at).toLocaleString('es-PE'):'—'];
+              values.forEach((value,index)=>{const td=document.createElement('td');td.textContent=value;if(index===3)td.className='lc-fefo-take';tr.appendChild(td);});
+              tbody.appendChild(tr);
+            });
+            table.appendChild(tbody); retired.appendChild(table);
+          }else{
+            const empty=document.createElement('div');empty.className='lc-fefo-empty';empty.textContent='Todavía no hay retiros reales registrados desde Mobile.';retired.appendChild(empty);
+          }
+        }
 
         // Mostrar el usuario que registró la preparación en la columna «Armó».
         const armCell=row.querySelector('td[data-armador-cell], .lc-armador-cell');
