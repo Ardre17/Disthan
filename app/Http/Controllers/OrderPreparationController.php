@@ -312,6 +312,9 @@ class OrderPreparationController extends Controller
      */
     public function reserveOrder(Order $order)
     {
+        // La generación de reservas FEFO es una acción exclusiva del administrador.
+        $this->ensureAdmin();
+
         $result = DB::transaction(function () use ($order) {
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $details = OrderDetail::query()
@@ -454,7 +457,11 @@ class OrderPreparationController extends Controller
             ];
         }, 3);
 
-        return response()->json($result);
+        if (request()->expectsJson()) {
+            return response()->json($result);
+        }
+
+        return redirect()->back()->with('success', $result['message']);
     }
 
     /**
