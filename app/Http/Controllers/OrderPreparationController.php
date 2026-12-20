@@ -90,7 +90,11 @@ class OrderPreparationController extends Controller
                     'requested' => (float) $d->cantidad_solicitada,
                     'prepared' => (float) ($d->cantidad_preparada ?? 0),
                     'dispatched' => (float) ($d->cantidad_despachada ?? 0),
-                    'pending' => max(0, (float) $d->cantidad_solicitada - (float) ($d->cantidad_preparada ?? 0)),
+                    'pending' => max(0, (float) $d->cantidad_solicitada - (float) ($d->cantidad_despachada ?? 0)),
+                    'lot' => $d->lote,
+                    'expiry' => $d->fecha_vencimiento,
+                    'dispatch_confirmed' => (bool) ($d->despacho_confirmado ?? false),
+                    'unit_price' => (float) ($d->precio_unitario ?? 0),
                     'pickings' => $pickings->map(fn ($p) => [
                         'id' => $p->id,
                         'location' => $p->ubicacion_nombre ?: ('Ubicación #' . $p->ubicacion_id),
@@ -123,10 +127,24 @@ class OrderPreparationController extends Controller
             $requested = (float) ($locked->cantidad_solicitada ?? 0);
             $prepared = (float) ($locked->cantidad_preparada ?? 0);
 
-            if ($requested <= 0 || $prepared + 0.000001 < $requested) {
+            if ($requested <= 0 || $prepared <= 0) {
                 throw ValidationException::withMessages([
-                    'confirmacion' => 'No se puede confirmar: el producto todavía no tiene el 100 % del armado registrado.',
+                    'confirmacion' => 'No se puede confirmar: todavía no hay unidades preparadas.',
                 ]);
+            }
+
+            // La confirmación parcial se permite solo al administrador y cuando
+            // existe al menos un retiro real registrado desde Mobile.
+            if ($prepared + 0.000001 < $requested) {
+                $this->ensureAdmin();
+                $retiradoMobile = (float) DB::table('order_reservation_pickings')
+                    ->where('order_detail_id', $locked->id)
+                    ->sum('cantidad');
+                if ($retiradoMobile <= 0 || $retiradoMobile > $prepared + 0.000001) {
+                    throw ValidationException::withMessages([
+                        'confirmacion' => 'Para confirmar un armado parcial debe existir un retiro Mobile válido y no mayor a la cantidad preparada.',
+                    ]);
+                }
             }
 
             $lote = $locked->lote ?: ($locked->product?->lote ?? null);
@@ -305,11 +323,29 @@ class OrderPreparationController extends Controller
                     ->value('user_id');
             }
 
+            // En LOCAL/ENCOMIENDA el retiro real ya descontó inventario desde Mobile.
+            // La migración solo formaliza ese retiro en la línea del pedido; nunca vuelve a descontar stock.
+            $retiradoMobile = (float) DB::table('order_reservation_pickings')
+                ->where('order_detail_id', $locked->id)
+                ->sum('cantidad');
+
+            if ($retiradoMobile > (float) $locked->cantidad_solicitada + 0.000001) {
+                throw ValidationException::withMessages([
+                    'confirmacion' => 'La cantidad retirada desde Mobile supera la cantidad solicitada. Revisa los retiros antes de migrar.',
+                ]);
+            }
+
+            $cantidadDespachada = $retiradoMobile > 0
+                ? $retiradoMobile
+                : (float) ($locked->cantidad_despachada ?? 0);
+
             $migratedAt = now();
             $locked->forceFill([
                 'lote' => $locked->informacion_confirmada_lote,
                 'fecha_produccion' => $locked->informacion_confirmada_produccion,
                 'fecha_vencimiento' => $locked->informacion_confirmada_vencimiento,
+                'cantidad_despachada' => $cantidadDespachada,
+                'subtotal' => round($cantidadDespachada * (float) $locked->precio_unitario, 2),
                 'preparado_por' => $preparedBy,
                 'informacion_migrada_at' => $migratedAt,
                 'informacion_migrada_por' => Auth::id(),
@@ -317,8 +353,10 @@ class OrderPreparationController extends Controller
 
             return [
                 'success' => true,
-                'message' => 'Información confirmada migrada. El inventario no ha sido modificado.',
-                'cantidad_despachada' => (float) ($locked->cantidad_despachada ?? 0),
+                'message' => 'Información migrada. Se registró el retiro real sin volver a descontar inventario.',
+                'cantidad_despachada' => $cantidadDespachada,
+                'cantidad_pendiente' => max(0, (float) $locked->cantidad_solicitada - $cantidadDespachada),
+                'subtotal' => (float) $locked->subtotal,
                 'despacho_confirmado' => (bool) $locked->despacho_confirmado,
                 'lote' => $locked->lote,
                 'fecha_produccion' => $locked->fecha_produccion,
