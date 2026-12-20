@@ -138,6 +138,56 @@ class MobileOrderController extends Controller
                 });
         }
 
+        // Existencias físicas ubicadas por producto. Esto es independiente
+        // de las reservas FEFO del pedido: mostrar una ubicación no autoriza
+        // por sí solo el retiro ni modifica el inventario.
+        $physicalStockLocations = collect();
+        if ($detailIds->isNotEmpty()
+            && Schema::hasTable('almacen_existencias')
+            && Schema::hasTable('almacen_ubicaciones')) {
+            $reservedByStock = Schema::hasTable('order_stock_reservations')
+                ? DB::table('order_stock_reservations')
+                    ->select('almacen_existencia_id')
+                    ->selectRaw('SUM(cantidad) as cantidad_reservada')
+                    ->where('estado', 'ACTIVA')
+                    ->groupBy('almacen_existencia_id')
+                : DB::table('almacen_existencias')
+                    ->selectRaw('NULL as almacen_existencia_id, 0 as cantidad_reservada')
+                    ->whereRaw('1 = 0');
+
+            $physicalStockLocations = DB::table('almacen_existencias as ae')
+                ->join('almacen_ubicaciones as au', 'au.id', '=', 'ae.ubicacion_id')
+                ->leftJoin('products as pr', 'pr.id', '=', 'ae.product_id')
+                ->leftJoinSub($reservedByStock, 'rs', function ($join) {
+                    $join->on('rs.almacen_existencia_id', '=', 'ae.id');
+                })
+                ->whereIn('ae.product_id', $order->details->pluck('product_id')->filter()->unique())
+                ->where('ae.cantidad', '>', 0)
+                ->orderByRaw('CASE WHEN ae.fecha_vencimiento IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('ae.fecha_vencimiento')
+                ->orderBy('au.nivel')
+                ->orderBy('au.fila')
+                ->orderBy('au.espacio')
+                ->select(
+                    'ae.id as existencia_id',
+                    'ae.product_id',
+                    'ae.lote',
+                    'ae.fecha_vencimiento',
+                    'ae.cantidad as cantidad_existencia',
+                    DB::raw('COALESCE(rs.cantidad_reservada, 0) as cantidad_reservada'),
+                    DB::raw('GREATEST(ae.cantidad - COALESCE(rs.cantidad_reservada, 0), 0) as cantidad_disponible'),
+                    'au.nivel',
+                    'au.tipo as tipo_ubicacion',
+                    'au.fila',
+                    'au.espacio',
+                    'au.slot',
+                    'pr.sku',
+                    'pr.nombre as producto_nombre'
+                )
+                ->get()
+                ->groupBy('product_id');
+        }
+
         // Partidas FEFO reservadas para este pedido. Solo lectura: esta consulta
         // no crea reservas ni descuenta existencias.
         $pickingAssignments = collect();
@@ -200,7 +250,7 @@ class MobileOrderController extends Controller
             : [];
 
         return view('mobile.orders.show', compact(
-            'order', 'prepared', 'preparationMeta', 'preparationLogs', 'userNames', 'timerSessions', 'pickingAssignments'
+            'order', 'prepared', 'preparationMeta', 'preparationLogs', 'userNames', 'timerSessions', 'pickingAssignments', 'physicalStockLocations'
         ));
     }
 
