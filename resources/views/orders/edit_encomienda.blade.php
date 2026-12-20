@@ -19,6 +19,19 @@
 .distan-confirm-box .dcb-btn{border:0;border-radius:7px;padding:7px 11px;background:#15803d;color:#fff;font-weight:750;cursor:pointer;font-size:11px}
 .distan-confirm-box .dcb-ok{color:#166534;font-weight:750}.distan-confirm-box .dcb-wait{color:#92400e;font-weight:700}
 
+
+/* ── FEFO: asignación manual de partidas para ENCOMIENDA ── */
+.enc-fefo-row{display:block;margin:10px 0 12px;padding:10px 12px;border:1px solid #dbe5f0;border-radius:10px;background:#f8fafc;}
+.enc-fefo-details{border:1px solid #dbe5f0;border-radius:9px;background:#fff;overflow:hidden;}
+.enc-fefo-details summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:11px;font-weight:800;color:#1e3a5f;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.enc-fefo-details summary::-webkit-details-marker{display:none}
+.enc-fefo-summary{color:#15803d;font-weight:700}.enc-fefo-warning{color:#b45309;background:#fff7ed;border-radius:20px;padding:3px 8px}
+.enc-fefo-scroll{overflow-x:auto}.enc-fefo-table{width:100%;border-collapse:collapse;font-size:11px}.enc-fefo-table th{background:#eef3f9;color:#52647a;text-align:left;padding:7px 10px;white-space:nowrap}.enc-fefo-table td{padding:7px 10px;border-top:1px solid #edf1f6;white-space:nowrap}.enc-fefo-take{font-weight:800;color:#166534}.enc-fefo-empty{padding:12px;color:#92400e;font-size:11px;background:#fffbeb}
+.enc-fefo-admin{margin-top:10px;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;}
+.enc-fefo-admin-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.enc-fefo-btn{border:0;border-radius:7px;padding:8px 12px;background:#0f766e;color:#fff;font-size:11px;font-weight:750;cursor:pointer}.enc-fefo-btn:disabled{opacity:.55;cursor:wait}
+.enc-fefo-panel{display:none;margin-top:12px}.enc-fefo-status{font-size:12px;color:#475569;margin-bottom:8px}.enc-fefo-table-wrap{overflow:auto}
+
 </style>
 <div class="distan-prep-live" id="distanPrepLive" data-progress-url="{{ route('preparation.orders.preparation.progress', $order) }}">
   <div><div class="dpl-title">Armado del pedido · sincronización en vivo</div><div class="dpl-sub" id="dplUpdated">Consultando avance compartido…</div></div>
@@ -814,6 +827,53 @@
                     <span class="dcb-wait">Consultando estado de armado…</span>
                 </div>
 
+
+                @php
+                    $encFefo = collect(data_get($fefoPorDetalle ?? collect(), $item->id . '.partidas', []));
+                    $encFefoFaltante = (float) data_get($fefoPorDetalle ?? collect(), $item->id . '.faltante', 0);
+                    $encEsAdmin = strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin';
+                @endphp
+                <div class="enc-fefo-row" data-fefo-detail="{{ $item->id }}">
+                    <details class="enc-fefo-details">
+                        <summary>📍 Ubicaciones de retiro FEFO · {{ $encFefo->count() }} partida(s)
+                            <span class="enc-fefo-summary">{{ number_format((float)$encFefo->sum('cantidad_retirar'), 2) }} u. asignadas</span>
+                            @if($encFefoFaltante > 0)<span class="enc-fefo-warning">Faltan {{ number_format($encFefoFaltante, 2) }} u.</span>@endif
+                        </summary>
+                        @if($encFefo->isNotEmpty())
+                            <div class="enc-fefo-scroll"><table class="enc-fefo-table">
+                                <thead><tr><th>Prioridad</th><th>Ubicación</th><th>Nivel</th><th>Lote</th><th>Vencimiento</th><th>Disponible</th><th>Reservado pedido</th><th>Retirar</th></tr></thead>
+                                <tbody>
+                                @foreach($encFefo as $encPartida)
+                                    <tr data-fefo-line="1" data-location="{{ $encPartida->ubicacion }}" data-level="{{ $encPartida->nivel ?? '—' }}" data-lot="{{ $encPartida->lote ?? 'SIN-LOTE' }}" data-expiry="{{ $encPartida->fecha_vencimiento ? \Carbon\Carbon::parse($encPartida->fecha_vencimiento)->format('d/m/Y') : 'Sin fecha' }}" data-take="{{ $encPartida->cantidad_retirar }}">
+                                        <td>{{ $loop->iteration }}</td><td><strong>{{ $encPartida->ubicacion }}</strong></td><td>{{ $encPartida->nivel ?? '—' }}</td><td>{{ $encPartida->lote ?: 'SIN-LOTE' }}</td>
+                                        <td>{{ $encPartida->fecha_vencimiento ? \Carbon\Carbon::parse($encPartida->fecha_vencimiento)->format('d/m/Y') : 'Sin fecha' }}</td>
+                                        <td>{{ number_format((float)$encPartida->cantidad_disponible, 2) }}</td><td>{{ number_format((float)$encPartida->cantidad_reservada_pedido, 2) }}</td><td class="enc-fefo-take">{{ number_format((float)$encPartida->cantidad_retirar, 2) }}</td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table></div>
+                        @else
+                            <div class="enc-fefo-empty">No hay existencias ubicadas disponibles para sugerir el retiro de este producto.</div>
+                        @endif
+                    </details>
+                    @if($encEsAdmin)
+                        <div class="enc-fefo-admin">
+                            <div class="enc-fefo-admin-head">
+                                <div><strong style="color:#0f172a;">Asignación manual de partidas</strong><div style="font-size:11px;color:#64748b;">Selecciona una o varias ubicaciones y define cuánto se reservará para esta línea. No se descuenta inventario.</div></div>
+                                <button type="button" class="enc-fefo-btn" onclick="encAbrirAsignacion({{ $item->id }})">Gestionar asignación</button>
+                            </div>
+                            <div class="enc-fefo-panel" id="encAsignacionPanel-{{ $item->id }}" data-stocks-url="{{ route('orders.localReservationStocks', $item) }}" data-save-url="{{ route('orders.saveLocalReservations', $item) }}">
+                                <div class="enc-fefo-status">Cargando partidas…</div>
+                                <div class="enc-fefo-table-wrap"></div>
+                                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+                                    <button type="button" class="enc-fefo-btn" style="background:#64748b;" onclick="encCerrarAsignacion({{ $item->id }})">Cancelar</button>
+                                    <button type="button" class="enc-fefo-btn" onclick="encGuardarAsignacion({{ $item->id }}, this)">Guardar reservas</button>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+
                 <div class="prow-extra">
                     <label for="cd{{ $item->id }}">Cant. despachada</label>
                     <input type="number" id="cd{{ $item->id }}" name="cantidad_despachada" class="finput"
@@ -1360,6 +1420,43 @@ async function cerrarLectorCamara()
         });
     });
 })();
+</script>
+
+<script>
+// Asignación manual FEFO para ENCOMIENDA. Mantiene intactos los scripts de bultos.
+function encEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function encAbrirAsignacion(id){
+    var panel=document.getElementById('encAsignacionPanel-'+id);if(!panel)return;
+    panel.style.display=panel.style.display==='block'?'none':'block';
+    if(panel.dataset.loaded==='1')return;
+    var status=panel.querySelector('.enc-fefo-status'),wrap=panel.querySelector('.enc-fefo-table-wrap');
+    status.textContent='Consultando stock ubicado y reservas…';
+    try{
+        var r=await fetch(panel.dataset.stocksUrl,{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
+        var d=await r.json();if(!r.ok)throw new Error(d.message||'No se pudieron consultar las partidas.');
+        var rows=d.stocks||[];
+        if(!rows.length){wrap.innerHTML='<p style="color:#b91c1c">No hay existencias ubicadas para este producto.</p>';status.textContent='Sin partidas disponibles.';panel.dataset.loaded='1';return;}
+        var html='<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:720px"><thead><tr style="background:#e2e8f0"><th style="padding:7px;text-align:left">Usar</th><th style="padding:7px;text-align:left">Ubicación</th><th style="padding:7px;text-align:left">Lote</th><th style="padding:7px;text-align:left">Vencimiento</th><th style="padding:7px;text-align:right">Físico</th><th style="padding:7px;text-align:right">Reservado aquí</th><th style="padding:7px;text-align:right">Libre</th><th style="padding:7px;text-align:right">Reservar</th></tr></thead><tbody>';
+        rows.forEach(function(x){var own=Number(x.reservado_pedido||0),free=Number(x.disponible||0);html+='<tr style="border-bottom:1px solid #cbd5e1"><td style="padding:7px"><input type="checkbox" class="enc-asig-use" '+(own>0?'checked':'')+'></td><td style="padding:7px">'+encEsc(x.ubicacion)+'</td><td style="padding:7px">'+encEsc(x.lote)+'</td><td style="padding:7px">'+encEsc(x.fecha_vencimiento||'Sin fecha')+'</td><td style="padding:7px;text-align:right">'+Number(x.cantidad_fisica).toFixed(2)+'</td><td style="padding:7px;text-align:right">'+own.toFixed(2)+'</td><td style="padding:7px;text-align:right">'+free.toFixed(2)+'</td><td style="padding:7px;text-align:right"><input class="enc-asig-qty" type="number" min="0" max="'+free+'" step="0.01" value="'+(own>0?own:0)+'" style="width:100px;padding:5px;border:1px solid #94a3b8;border-radius:6px" data-stock-id="'+x.id+'"></td></tr>';});
+        html+='</tbody></table>';wrap.innerHTML=html;status.textContent='Selecciona las partidas y cantidades. La suma no puede superar lo pendiente de retiro.';panel.dataset.loaded='1';
+        wrap.querySelectorAll('.enc-asig-use').forEach(function(ch){ch.addEventListener('change',function(){var q=ch.closest('tr').querySelector('.enc-asig-qty');if(!ch.checked)q.value='0';else if(Number(q.value)<=0)q.value='0.01';});});
+    }catch(e){status.textContent=e.message||'Error al consultar partidas.';}
+}
+function encCerrarAsignacion(id){var p=document.getElementById('encAsignacionPanel-'+id);if(p)p.style.display='none';}
+async function encGuardarAsignacion(id,button){
+    var p=document.getElementById('encAsignacionPanel-'+id);if(!p)return;
+    var status=p.querySelector('.enc-fefo-status'),parts=[];
+    p.querySelectorAll('tbody tr').forEach(function(tr){var use=tr.querySelector('.enc-asig-use'),q=tr.querySelector('.enc-asig-qty');if(use&&use.checked&&Number(q.value)>0)parts.push({existencia_id:Number(q.dataset.stockId),cantidad:Number(q.value)});});
+    if(!parts.length){alert('Selecciona al menos una partida y una cantidad mayor que cero.');return;}
+    if(!confirm('¿Guardar esta asignación manual? Las reservas anteriores de esta línea se reemplazarán. No se descontará inventario.'))return;
+    button.disabled=true;status.textContent='Guardando reservas…';
+    try{
+        var token=document.querySelector('meta[name="csrf-token"]');
+        var r=await fetch(p.dataset.saveUrl,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':token?token.content:''},body:JSON.stringify({partidas:parts}),credentials:'same-origin'});
+        var d=await r.json().catch(function(){return {};});if(!r.ok)throw new Error(d.errors?Object.values(d.errors).flat().join('\n'):(d.message||'No se pudieron guardar las reservas.'));
+        status.textContent=d.message||'Reservas guardadas.';alert(status.textContent);window.location.reload();
+    }catch(e){status.textContent=e.message;alert(e.message);}finally{button.disabled=false;}
+}
 </script>
 
 @endsection
