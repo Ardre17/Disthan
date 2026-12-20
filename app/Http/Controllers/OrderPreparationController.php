@@ -95,13 +95,17 @@ class OrderPreparationController extends Controller
     public function confirmInformation(OrderDetail $detail)
     {
         $result = DB::transaction(function () use ($detail) {
-            $locked = OrderDetail::query()->with('product')->whereKey($detail->id)->lockForUpdate()->firstOrFail();
+            $locked = OrderDetail::query()->with(['product', 'order'])->whereKey($detail->id)->lockForUpdate()->firstOrFail();
             $requested = (float) ($locked->cantidad_solicitada ?? 0);
             $prepared = (float) ($locked->cantidad_preparada ?? 0);
 
-            if ($requested <= 0 || $prepared + 0.000001 < $requested) {
+            $tipoOrden = strtoupper(trim((string) ($locked->order?->tipo_orden ?? '')));
+            $isLocalFlow = in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true);
+            if ($requested <= 0 || $prepared <= 0 || (!$isLocalFlow && $prepared + 0.000001 < $requested)) {
                 throw ValidationException::withMessages([
-                    'confirmacion' => 'No se puede confirmar: el producto todavía no tiene el 100 % del armado registrado.',
+                    'confirmacion' => $isLocalFlow
+                        ? 'No se puede confirmar: la línea no tiene retiros registrados.'
+                        : 'No se puede confirmar: el producto todavía no tiene el 100 % del armado registrado.',
                 ]);
             }
 
@@ -329,6 +333,28 @@ class OrderPreparationController extends Controller
                 ]);
             }
 
+            // LOCAL y ENCOMIENDA usan exclusivamente las asignaciones manuales
+            // del administrador. No regenerar ni ampliar reservas automáticamente.
+            $tipoOrden = strtoupper(trim((string) ($lockedOrder->tipo_orden ?? '')));
+            if (in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true)) {
+                $manualReservations = DB::table('order_stock_reservations')
+                    ->where('order_id', $lockedOrder->id)
+                    ->where('estado', 'ACTIVA')
+                    ->get();
+
+                return [
+                    'success' => true,
+                    'order_id' => $lockedOrder->id,
+                    'reservations' => $manualReservations->map(fn ($r) => [
+                        'order_detail_id' => $r->order_detail_id,
+                        'existencia_id' => $r->almacen_existencia_id,
+                        'cantidad' => (float) $r->cantidad,
+                    ])->values()->all(),
+                    'reserved_total' => (float) $manualReservations->sum('cantidad'),
+                    'message' => 'Se conservaron las asignaciones manuales del pedido. No se generaron reservas automáticas.',
+                ];
+            }
+
             // Recalcular reservas desde cero para este pedido, sin tocar reservas de otros pedidos.
             DB::table('order_stock_reservations')
                 ->where('order_id', $lockedOrder->id)
@@ -523,12 +549,8 @@ class OrderPreparationController extends Controller
                     ->lockForUpdate()
                     ->get();
 
-                if ($pickings->isEmpty()) {
-                    throw ValidationException::withMessages([
-                        'despacho' => 'No hay retiros Mobile pendientes de confirmar. Registra primero las cantidades retiradas desde el móvil.',
-                    ]);
-                }
-
+                    // Se permite cerrar el pedido aunque no haya retiros o el retiro
+                // sea parcial: el faltante queda reflejado en el estado INCOMPLETO.
                 $dispatchId = DB::table('order_dispatches')->insertGetId([
                     'order_id' => $lockedOrder->id,
                     'confirmation_key' => $data['confirmation_key'],
@@ -608,15 +630,14 @@ class OrderPreparationController extends Controller
                 $lockedOrder->total = $lockedOrder->subtotal + $lockedOrder->igv;
                 $totalRequested = (float) $orderDetails->sum('cantidad_solicitada');
                 $totalDispatched = (float) $orderDetails->sum('cantidad_despachada');
-                if ($totalDispatched <= 0) {
-                    $lockedOrder->estado = 'INCOMPLETO';
-                } elseif ($totalDispatched + 0.000001 >= $totalRequested) {
+                if ($totalDispatched + 0.000001 >= $totalRequested) {
                     $lockedOrder->estado = 'COMPLETO';
-                    $lockedOrder->fecha_cierre = now();
                 } else {
-                    $lockedOrder->estado = 'PARCIAL';
-                    if ($lockedOrder->getOriginal('estado') === 'COMPLETO') $lockedOrder->fecha_cierre = null;
+                    // LOCAL/ENCOMIENDA pueden cerrarse con faltante. Solo se
+                    // contabiliza lo retirado y confirmado; no se fuerza el 100 %.
+                    $lockedOrder->estado = 'INCOMPLETO';
                 }
+                $lockedOrder->fecha_cierre = now();
                 $lockedOrder->save();
 
                 return [
