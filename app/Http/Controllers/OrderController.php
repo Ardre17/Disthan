@@ -1263,19 +1263,33 @@ public function updateDetail(Request $request, OrderDetail $detail)
                 ]);
             }
 
-            // Las reservas, incluso liberadas o consumidas, conservan historial
-            // y tienen FK hacia el detalle. Por seguridad no se elimina el detalle.
-            $tieneReservas = DB::table('order_stock_reservations')
+            // Un retiro registrado desde Mobile ya descontó inventario,
+            // aunque cantidad_despachada todavía sea cero. En ese caso se
+            // conserva el detalle para no perder la trazabilidad del retiro.
+            $tieneRetiros = DB::table('order_reservation_pickings')
                 ->where('order_detail_id', $lockedDetail->id)
                 ->exists();
 
-            if ($tieneReservas) {
+            if ($tieneRetiros) {
                 throw ValidationException::withMessages([
-                    'detalle' => 'No se puede eliminar este producto porque tiene historial de reservas FEFO. Conserva el detalle para mantener la trazabilidad.',
+                    'detalle' => 'No se puede eliminar este producto porque ya registra retiros físicos desde preparación móvil. Debe conservarse para mantener la trazabilidad del inventario.',
                 ]);
             }
 
-            // Verificación adicional de movimientos de despacho asociados.
+            // Protección adicional ante una inconsistencia: si la reserva
+            // indica unidades retiradas, tampoco se permite eliminar el detalle.
+            $tieneCantidadRetirada = DB::table('order_stock_reservations')
+                ->where('order_detail_id', $lockedDetail->id)
+                ->where('cantidad_retirada', '>', 0)
+                ->exists();
+
+            if ($tieneCantidadRetirada) {
+                throw ValidationException::withMessages([
+                    'detalle' => 'No se puede eliminar este producto porque sus reservas registran cantidades retiradas.',
+                ]);
+            }
+
+            // Un despacho confirmado también conserva la trazabilidad física.
             $tieneDespachos = DB::table('order_dispatch_details')
                 ->where('order_detail_id', $lockedDetail->id)
                 ->exists();
@@ -1285,6 +1299,13 @@ public function updateDetail(Request $request, OrderDetail $detail)
                     'detalle' => 'No se puede eliminar este producto porque tiene movimientos de despacho registrados.',
                 ]);
             }
+
+            // Si solo existen reservas administrativas y todavía no hubo
+            // retiro físico, se eliminan junto con el detalle. Al no haberse
+            // descontado inventario, no corresponde devolver stock.
+            DB::table('order_stock_reservations')
+                ->where('order_detail_id', $lockedDetail->id)
+                ->delete();
 
             $consumos = DB::table('order_detail_supplies')
                 ->where('order_detail_id', $lockedDetail->id)
