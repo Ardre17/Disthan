@@ -925,7 +925,128 @@ public function pdfEncomienda(Order $order)
     }
 
     if ($tipo == 'LOCAL') {
-        return view('orders.edit_local', compact('order','products'));
+        // Existencias reales por lote y ubicación para mostrar la ruta FEFO
+        // en la vista local. Esta consulta es informativa: no reserva ni
+        // descuenta inventario.
+        $productIds = $order->details
+            ->pluck('product_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $fefoPorDetalle = collect();
+
+        if ($productIds->isNotEmpty()) {
+            $stocks = DB::table('almacen_existencias as ae')
+                ->leftJoin('almacen_ubicaciones as au', 'au.id', '=', 'ae.ubicacion_id')
+                ->whereIn('ae.product_id', $productIds)
+                ->where('ae.cantidad', '>', 0)
+                ->orderByRaw('CASE WHEN ae.fecha_vencimiento IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('ae.fecha_vencimiento')
+                ->orderBy('ae.id')
+                ->select([
+                    'ae.id', 'ae.product_id', 'ae.ubicacion_id', 'ae.lote',
+                    'ae.fecha_vencimiento', 'ae.cantidad',
+                    'au.nivel', 'au.tipo', 'au.fila', 'au.espacio', 'au.slot',
+                ])
+                ->get();
+
+            $reservationsByStock = DB::table('order_stock_reservations')
+                ->whereIn('almacen_existencia_id', $stocks->pluck('id'))
+                ->where('estado', 'ACTIVA')
+                ->select('almacen_existencia_id', DB::raw('SUM(cantidad) as total_reservado'))
+                ->groupBy('almacen_existencia_id')
+                ->pluck('total_reservado', 'almacen_existencia_id');
+
+            $ownReservationsByStock = DB::table('order_stock_reservations')
+                ->where('order_id', $order->id)
+                ->whereIn('almacen_existencia_id', $stocks->pluck('id'))
+                ->where('estado', 'ACTIVA')
+                ->select('almacen_existencia_id', DB::raw('SUM(cantidad) as total_reservado'))
+                ->groupBy('almacen_existencia_id')
+                ->pluck('total_reservado', 'almacen_existencia_id');
+
+            $stocksByProduct = $stocks->map(function ($stock) use ($reservationsByStock, $ownReservationsByStock) {
+                $physical = (float) $stock->cantidad;
+                $reservedAll = (float) ($reservationsByStock[$stock->id] ?? 0);
+                $reservedOrder = (float) ($ownReservationsByStock[$stock->id] ?? 0);
+                $stock->cantidad_reservada = $reservedAll;
+                $stock->cantidad_reservada_pedido = $reservedOrder;
+                $stock->cantidad_disponible = max(0, $physical - $reservedAll);
+                $stock->ubicacion_etiqueta = collect([
+                    $stock->nivel,
+                    $stock->tipo,
+                    $stock->fila,
+                    $stock->espacio,
+                    $stock->slot,
+                ])->filter(fn ($part) => $part !== null && trim((string) $part) !== '')
+                  ->implode(' · ');
+                if ($stock->ubicacion_etiqueta === '') {
+                    $stock->ubicacion_etiqueta = 'Ubicación #' . $stock->ubicacion_id;
+                }
+                return $stock;
+            })->groupBy('product_id');
+
+            foreach ($order->details as $detail) {
+                $remaining = max(0, (float) $detail->cantidad_solicitada - (float) ($detail->cantidad_despachada ?? 0));
+                $lines = collect();
+
+                foreach ($stocksByProduct->get($detail->product_id, collect()) as $stock) {
+                    // Si ya existe reserva del pedido, se muestra como primera
+                    // prioridad; de lo contrario, se propone FEFO con stock libre.
+                    $ownReserved = (float) $stock->cantidad_reservada_pedido;
+                    $take = min($remaining, $ownReserved);
+                    if ($take > 0) {
+                        $lines->push((object) [
+                            'existencia_id' => $stock->id,
+                            'ubicacion_id' => $stock->ubicacion_id,
+                            'ubicacion' => $stock->ubicacion_etiqueta,
+                            'nivel' => $stock->nivel,
+                            'lote' => $stock->lote,
+                            'fecha_vencimiento' => $stock->fecha_vencimiento,
+                            'cantidad_fisica' => (float) $stock->cantidad,
+                            'cantidad_disponible' => (float) $stock->cantidad_disponible,
+                            'cantidad_reservada_pedido' => $ownReserved,
+                            'cantidad_retirar' => $take,
+                            'es_reserva' => true,
+                        ]);
+                        $remaining -= $take;
+                    }
+                }
+
+                if ($remaining > 0.000001) {
+                    foreach ($stocksByProduct->get($detail->product_id, collect()) as $stock) {
+                        $available = (float) $stock->cantidad_disponible;
+                        if ($available <= 0) continue;
+                        $take = min($remaining, $available);
+                        $lines->push((object) [
+                            'existencia_id' => $stock->id,
+                            'ubicacion_id' => $stock->ubicacion_id,
+                            'ubicacion' => $stock->ubicacion_etiqueta,
+                            'nivel' => $stock->nivel,
+                            'lote' => $stock->lote,
+                            'fecha_vencimiento' => $stock->fecha_vencimiento,
+                            'cantidad_fisica' => (float) $stock->cantidad,
+                            'cantidad_disponible' => $available,
+                            'cantidad_reservada_pedido' => (float) $stock->cantidad_reservada_pedido,
+                            'cantidad_retirar' => $take,
+                            'es_reserva' => false,
+                        ]);
+                        $remaining -= $take;
+                        if ($remaining <= 0.000001) break;
+                    }
+                }
+
+                $fefoPorDetalle->put($detail->id, [
+                    'partidas' => $lines,
+                    'cantidad_pendiente' => max(0, (float) $detail->cantidad_solicitada - (float) ($detail->cantidad_despachada ?? 0)),
+                    'cantidad_asignada' => (float) $lines->sum('cantidad_retirar'),
+                    'faltante' => max(0, $remaining),
+                ]);
+            }
+        }
+
+        return view('orders.edit_local', compact('order', 'products', 'fefoPorDetalle'));
     }
 
     if ($tipo == 'ENCOMIENDA') {
