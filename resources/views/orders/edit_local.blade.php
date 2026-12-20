@@ -1298,6 +1298,24 @@ hr.dv{border-top-color:#e8eef6;}
                                 <div class="lc-fefo-empty">No hay existencias ubicadas disponibles para sugerir el retiro de este producto.</div>
                             @endif
                         </details>
+                        @if($lcEsAdmin && $order->tipo_orden === 'LOCAL')
+                            <div style="margin:10px 0 4px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                                    <div><strong style="color:#0f172a;">Asignación manual de partidas</strong><div style="font-size:11px;color:#64748b;">Selecciona una o varias ubicaciones y define la cantidad a reservar. No se descuenta inventario.</div></div>
+                                    <button type="button" class="lc-btn" style="background:#0f766e;color:white;" onclick="lcAbrirAsignacion({{ $item->id }}, this)">Gestionar asignación</button>
+                                </div>
+                                <div id="lcAsignacionPanel-{{ $item->id }}" style="display:none;margin-top:12px;"
+                                     data-stocks-url="{{ route('orders.localReservationStocks', $item) }}"
+                                     data-save-url="{{ route('orders.saveLocalReservations', $item) }}">
+                                    <div class="lc-asig-status" style="font-size:12px;color:#475569;margin-bottom:8px;">Cargando partidas…</div>
+                                    <div class="lc-asig-table-wrap" style="overflow:auto;"></div>
+                                    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+                                        <button type="button" class="lc-btn white" onclick="lcCerrarAsignacion({{ $item->id }})">Cancelar</button>
+                                        <button type="button" class="lc-btn green" onclick="lcGuardarAsignacion({{ $item->id }}, this)">Guardar reservas</button>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
                     </td>
                 </tr>
             @endforeach
@@ -1406,13 +1424,7 @@ hr.dv{border-top-color:#e8eef6;}
     <button type="button" class="lc-btn white" onclick="lcPicking()"><svg class="lc-i"><use href="#lc-printer"/></svg> Imprimir picking</button>
 
     @if($lcEsAdmin)
-        <form id="lcFormReservaFefo" method="POST" action="{{ route('preparation.reserve', $order) }}" style="display:inline-flex;align-items:center;gap:8px;" onsubmit="return lcGenerarReservaFefo(event, this)">
-            @csrf
-            <button type="submit" id="lcBtnReservaFefo" class="lc-btn" style="background:#166534;color:#fff;border:1px solid #166534;">
-                <svg class="lc-i"><use href="#lc-check"/></svg> Generar reserva FEFO
-            </button>
-            <span id="lcReservaFefoEstado" role="status" aria-live="polite" style="font-size:11px;color:#475569;"></span>
-        </form>
+        <span class="lc-btn white" style="cursor:default;">📦 Asignación manual de lotes por producto</span>
     @endif
 
     @if($lcRutaGuia)
@@ -1853,57 +1865,38 @@ function lcExportCSV() {
   });
 })();
 
-// Generación de reserva FEFO: el botón solo existe para administradores.
-// El endpoint también valida el rol en el controlador.
-async function lcGenerarReservaFefo(event, form){
-    event.preventDefault();
-    var button = document.getElementById('lcBtnReservaFefo');
-    var status = document.getElementById('lcReservaFefoEstado');
-    if(!button || !status) return false;
-    if(!confirm('¿Generar o recalcular las reservas FEFO de este pedido? Las reservas activas anteriores de este pedido se reemplazarán. El inventario no se descontará hasta confirmar el despacho.')) return false;
-
-    button.disabled = true;
-    button.style.opacity = '.65';
-    button.style.cursor = 'wait';
-    status.textContent = 'Calculando reservas…';
-
+// Asignación manual LOCAL por línea: selección de partidas y cantidades.
+function lcEscAsig(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function lcAbrirAsignacion(id,button){
+    var panel=document.getElementById('lcAsignacionPanel-'+id); if(!panel)return;
+    panel.style.display=panel.style.display==='none'?'block':'none';
+    if(panel.dataset.loaded==='1')return;
+    var status=panel.querySelector('.lc-asig-status'),wrap=panel.querySelector('.lc-asig-table-wrap');
+    status.textContent='Consultando stock ubicado y reservas…';
     try{
-        var response = await fetch(form.action, {
-            method: 'POST',
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-CSRF-TOKEN': form.querySelector('input[name="_token"]').value
-            },
-            body: new FormData(form),
-            credentials: 'same-origin'
-        });
-        var data = await response.json().catch(function(){ return {}; });
-        if(!response.ok){
-            var validation = data.errors ? Object.values(data.errors).flat().join('\n') : '';
-            throw new Error(validation || data.message || 'No se pudo generar la reserva FEFO.');
-        }
-        if(!data.success){
-            throw new Error(data.message || 'La operación no pudo completarse.');
-        }
-        var total = Number(data.reserved_total || 0);
-        if(total <= 0){
-            status.textContent = 'No hay cantidades preparadas y autorizadas para reservar.';
-            alert(data.message || status.textContent);
-            return false;
-        }
-        status.textContent = 'Reserva generada: ' + total.toLocaleString('es-PE', {maximumFractionDigits:2}) + ' u.';
-        alert((data.message || 'Reserva FEFO generada correctamente.') + '\nTotal reservado: ' + total.toLocaleString('es-PE', {maximumFractionDigits:2}) + ' unidades.');
-        window.location.reload();
-    }catch(error){
-        status.textContent = 'No se pudo reservar.';
-        alert(error.message || 'Ocurrió un error al generar la reserva FEFO.');
-    }finally{
-        button.disabled = false;
-        button.style.opacity = '';
-        button.style.cursor = '';
-    }
-    return false;
+        var r=await fetch(panel.dataset.stocksUrl,{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
+        var d=await r.json(); if(!r.ok)throw new Error(d.message||'No se pudieron consultar las partidas.');
+        var rows=(d.stocks||[]); if(!rows.length){wrap.innerHTML='<p style="color:#b91c1c">No hay existencias ubicadas para este producto.</p>';status.textContent='Sin partidas disponibles.';panel.dataset.loaded='1';return;}
+        var html='<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:720px"><thead><tr style="background:#e2e8f0"><th style="padding:7px;text-align:left">Usar</th><th style="padding:7px;text-align:left">Ubicación</th><th style="padding:7px;text-align:left">Lote</th><th style="padding:7px;text-align:left">Vencimiento</th><th style="padding:7px;text-align:right">Físico</th><th style="padding:7px;text-align:right">Reservado aquí</th><th style="padding:7px;text-align:right">Libre</th><th style="padding:7px;text-align:right">Reservar</th></tr></thead><tbody>';
+        rows.forEach(function(x){var own=Number(x.reservado_pedido||0),free=Number(x.disponible||0);html+='<tr style="border-bottom:1px solid #cbd5e1"><td style="padding:7px"><input type="checkbox" class="lc-asig-use" '+(own>0?'checked':'')+'></td><td style="padding:7px">'+lcEscAsig(x.ubicacion)+'</td><td style="padding:7px">'+lcEscAsig(x.lote)+'</td><td style="padding:7px">'+lcEscAsig(x.fecha_vencimiento||'Sin fecha')+'</td><td style="padding:7px;text-align:right">'+Number(x.cantidad_fisica).toFixed(2)+'</td><td style="padding:7px;text-align:right">'+own.toFixed(2)+'</td><td style="padding:7px;text-align:right">'+free.toFixed(2)+'</td><td style="padding:7px;text-align:right"><input class="lc-asig-qty" type="number" min="0" max="'+free+'" step="0.01" value="'+(own>0?own:0)+'" style="width:100px;padding:5px;border:1px solid #94a3b8;border-radius:6px" data-stock-id="'+x.id+'"></td></tr>';});
+        html+='</tbody></table>';wrap.innerHTML=html;status.textContent='Selecciona las partidas y cantidades. La suma no puede superar lo pendiente de retiro.';panel.dataset.loaded='1';
+        wrap.querySelectorAll('.lc-asig-use').forEach(function(ch){ch.addEventListener('change',function(){var q=ch.closest('tr').querySelector('.lc-asig-qty');if(!ch.checked)q.value='0';else if(Number(q.value)<=0)q.value='0.01';});});
+    }catch(e){status.textContent=e.message||'Error al consultar partidas.';}
+}
+function lcCerrarAsignacion(id){var p=document.getElementById('lcAsignacionPanel-'+id);if(p)p.style.display='none';}
+async function lcGuardarAsignacion(id,button){
+    var p=document.getElementById('lcAsignacionPanel-'+id);if(!p)return;
+    var status=p.querySelector('.lc-asig-status'),parts=[];
+    p.querySelectorAll('tbody tr').forEach(function(tr){var use=tr.querySelector('.lc-asig-use'),q=tr.querySelector('.lc-asig-qty');if(use&&use.checked&&Number(q.value)>0)parts.push({existencia_id:Number(q.dataset.stockId),cantidad:Number(q.value)});});
+    if(!parts.length){alert('Selecciona al menos una partida y una cantidad mayor que cero.');return;}
+    if(!confirm('¿Guardar esta asignación manual? Las reservas anteriores de esta línea se reemplazarán. No se descontará inventario.'))return;
+    button.disabled=true;status.textContent='Guardando reservas…';
+    try{
+        var token=document.querySelector('meta[name="csrf-token"]');
+        var r=await fetch(p.dataset.saveUrl,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':token?token.content:''},body:JSON.stringify({partidas:parts}),credentials:'same-origin'});
+        var d=await r.json().catch(function(){return {};});if(!r.ok)throw new Error(d.errors?Object.values(d.errors).flat().join('\n'):(d.message||'No se pudieron guardar las reservas.'));
+        status.textContent=d.message||'Reservas guardadas.';alert(status.textContent);window.location.reload();
+    }catch(e){status.textContent=e.message;alert(e.message);}finally{button.disabled=false;}
 }
 
 // Cierre de orden: mismo comportamiento de la vista Operario.
