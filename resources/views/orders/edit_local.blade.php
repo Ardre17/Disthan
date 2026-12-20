@@ -25,6 +25,14 @@
 .distan-confirm-box .dcb-ok{color:#166534;font-weight:750;}
 .distan-confirm-box .dcb-wait{color:#92400e;font-weight:700;}
 
+.lc-fefo-row td{padding:0 12px 10px!important;background:#f8fafc!important;border-bottom:1px solid #e2e8f0!important;}
+.lc-fefo-details{border:1px solid #dbe5f0;border-radius:9px;background:#fff;overflow:hidden;}
+.lc-fefo-details summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:11px;font-weight:800;color:#1e3a5f;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.lc-fefo-details summary::-webkit-details-marker{display:none}.lc-fefo-summary{color:#15803d;font-weight:700}.lc-fefo-warning{color:#b45309;background:#fff7ed;border-radius:20px;padding:3px 8px}
+.lc-fefo-scroll{overflow-x:auto}.lc-fefo-table{width:100%;border-collapse:collapse;font-size:11px}.lc-fefo-table th{background:#eef3f9;color:#52647a;text-align:left;padding:7px 10px;white-space:nowrap}.lc-fefo-table td{padding:7px 10px;border-top:1px solid #edf1f6;white-space:nowrap}.lc-fefo-table .lc-fefo-take{font-weight:800;color:#166534}.lc-fefo-empty{padding:12px;color:#92400e;font-size:11px;background:#fffbeb}
+.lc-action-select{max-width:118px;border:1px solid #cbd5e1;border-radius:7px;padding:6px 7px;background:#fff;color:#334155;font-size:11px;font-weight:700}
+@media print{.lc-fefo-details{break-inside:avoid}}
+
 </style>
 <div class="distan-prep-live" id="distanPrepLive" data-progress-url="{{ route('preparation.orders.preparation.progress', $order) }}">
   <div><div class="dpl-title">Armado del pedido · sincronización en vivo</div><div class="dpl-sub" id="dplUpdated">Consultando avance compartido…</div></div>
@@ -1139,6 +1147,7 @@ hr.dv{border-top-color:#e8eef6;}
                     data-estado="{{ $lcEstK }}"
                     data-nombre="{{ $item->product->nombre }}"
                     data-sku="{{ $item->product->sku ?? '' }}"
+                    data-weight="{{ (float) ($item->product->peso ?? 0) }}"
                     data-lote="{{ $loteItem ?? '' }}"
                     data-venc="{{ $fechaVenc ? \Carbon\Carbon::parse($fechaVenc)->format('d/m/Y') : '' }}"
                     data-armo="{{ $lcArmoN ? mb_strtolower($lcArmoN) : '' }}"
@@ -1237,48 +1246,58 @@ hr.dv{border-top-color:#e8eef6;}
 
                     <td>
                         <div class="lc-acts">
+                            <select class="lc-action-select" data-label-url="{{ route('orders.etiqueta.local', $item) }}" aria-label="Acciones del producto" onchange="lcAccionProducto(this, {{ $item->id }})">
+                                <option value="">Acciones…</option>
+                                @if($lcEsAdmin)
+                                    <option value="edit">Editar</option>
+                                    <option value="save">Guardar</option>
+                                    <option value="dates">Editar fechas</option>
+                                    <option value="delete">Borrar</option>
+                                @endif
+                                <option value="label">Imprimir etiqueta</option>
+                                <option value="picking">Imprimir picking</option>
+                            </select>
                             @if($lcEsAdmin)
-                            <button
-                                type="button"
-                                class="lc-ic lc-fechas"
-                                title="Editar lote, fecha de producción y vencimiento"
-                                data-item-id="{{ $item->id }}"
-                                data-lote="{{ $loteItem ?? '' }}"
-                                data-fecha-produccion="{{ $item->fecha_produccion ? \Carbon\Carbon::parse($item->fecha_produccion)->format('Y-m-d') : '' }}"
-                                data-fecha-vencimiento="{{ $fechaVenc ? \Carbon\Carbon::parse($fechaVenc)->format('Y-m-d') : '' }}"
-                                onclick="abrirModalLoteDesdeBoton(this)"
-                                style="width:auto;padding:0 10px;gap:5px;background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;font-size:11px;font-weight:700;white-space:nowrap;">
-                                🗓️ Fechas
-                            </button>
-                            <button type="button" class="lc-ic btn-edit" title="Editar cantidades y precio"
-                                    onclick="editar({{ $item->id }})">
-                                <svg class="lc-i"><use href="#lc-pencil"/></svg>
-                            </button>
-                            <button type="submit" form="form-{{ $item->id }}"
-                                    class="lc-ic lc-save btn-save"
-                                    id="btn-save-{{ $item->id }}"
-                                    title="Guardar cambios"
-                                    style="display:none;">
-                                <svg class="lc-i"><use href="#lc-save"/></svg>
-                            </button>
-                            <form method="POST"
-                                  action="{{ route('orders.details.destroy',$item) }}"
-                                  onsubmit="return confirm('¿Eliminar {{ addslashes($item->product->nombre) }}?')"
-                                  style="display:inline;">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="lc-ic del" title="Eliminar"><svg class="lc-i"><use href="#lc-trash"/></svg></button>
-                            </form>
-
+                                <button type="button" class="lc-fechas" data-item-id="{{ $item->id }}" data-lote="{{ $loteItem ?? '' }}" data-fecha-produccion="{{ $item->fecha_produccion ? \Carbon\Carbon::parse($item->fecha_produccion)->format('Y-m-d') : '' }}" data-fecha-vencimiento="{{ $fechaVenc ? \Carbon\Carbon::parse($fechaVenc)->format('Y-m-d') : '' }}" onclick="abrirModalLoteDesdeBoton(this)" hidden></button>
+                                <form id="delete-{{ $item->id }}" method="POST" action="{{ route('orders.details.destroy',$item) }}" onsubmit="return confirm('¿Eliminar {{ addslashes($item->product->nombre) }}?')" style="display:none;">@csrf @method('DELETE')</form>
+                                <button type="button" id="btn-save-{{ $item->id }}" class="lc-ic lc-save btn-save" title="Guardar cambios" style="display:none;" onclick="document.getElementById('form-{{ $item->id }}').requestSubmit()"><svg class="lc-i"><use href="#lc-save"/></svg></button>
                             @endif
-                            <a href="{{ route('orders.etiqueta.local', $item) }}" target="_blank" class="lc-ic" title="Imprimir etiqueta">
-                                <svg class="lc-i"><use href="#lc-printer"/></svg>
-                            </a>
                         </div>
                     </td>
                 </tr>
                 <tr class="lc-confirm-row" data-order-detail="{{ $item->id }}">
                     <td colspan="14" style="padding:0 12px 10px;border-bottom:1px solid #e2e8f0;">
                         <div class="distan-confirm-box" data-confirm-url="{{ route('preparation.confirmInformation', $item) }}" data-migrate-url="{{ route('preparation.migrateConfirmedInformation', $item) }}" data-csrf="{{ csrf_token() }}" data-requested="{{ $item->cantidad_solicitada }}" data-prepared="{{ $item->cantidad_preparada ?? 0 }}"></div>
+                    </td>
+                </tr>
+                @php
+                    $lcFefo = collect(data_get($fefoPorDetalle ?? collect(), $item->id . '.partidas', []));
+                    $lcFefoFaltante = (float) data_get($fefoPorDetalle ?? collect(), $item->id . '.faltante', 0);
+                @endphp
+                <tr class="lc-fefo-row" data-fefo-detail="{{ $item->id }}">
+                    <td colspan="15">
+                        <details class="lc-fefo-details">
+                            <summary>📍 Ubicaciones de retiro · {{ $lcFefo->count() }} partida(s)
+                                <span class="lc-fefo-summary">{{ number_format((float)$lcFefo->sum('cantidad_retirar'), 2) }} u. asignadas</span>
+                                @if($lcFefoFaltante > 0)<span class="lc-fefo-warning">Faltan {{ number_format($lcFefoFaltante, 2) }} u.</span>@endif
+                            </summary>
+                            @if($lcFefo->isNotEmpty())
+                                <div class="lc-fefo-scroll"><table class="lc-fefo-table">
+                                    <thead><tr><th>Prioridad</th><th>Ubicación</th><th>Nivel</th><th>Lote</th><th>Vencimiento</th><th>Disponible</th><th>Reservado pedido</th><th>Retirar</th></tr></thead>
+                                    <tbody>
+                                    @foreach($lcFefo as $lcPartida)
+                                        <tr data-fefo-line="1" data-location="{{ $lcPartida->ubicacion }}" data-level="{{ $lcPartida->nivel ?? '—' }}" data-lot="{{ $lcPartida->lote ?? 'SIN-LOTE' }}" data-expiry="{{ $lcPartida->fecha_vencimiento ? \Carbon\Carbon::parse($lcPartida->fecha_vencimiento)->format('d/m/Y') : 'Sin fecha' }}" data-take="{{ $lcPartida->cantidad_retirar }}">
+                                            <td>{{ $loop->iteration }}</td><td><strong>{{ $lcPartida->ubicacion }}</strong></td><td>{{ $lcPartida->nivel ?? '—' }}</td><td>{{ $lcPartida->lote ?: 'SIN-LOTE' }}</td>
+                                            <td>{{ $lcPartida->fecha_vencimiento ? \Carbon\Carbon::parse($lcPartida->fecha_vencimiento)->format('d/m/Y') : 'Sin fecha' }}</td>
+                                            <td>{{ number_format((float)$lcPartida->cantidad_disponible, 2) }}</td><td>{{ number_format((float)$lcPartida->cantidad_reservada_pedido, 2) }}</td><td class="lc-fefo-take">{{ number_format((float)$lcPartida->cantidad_retirar, 2) }}</td>
+                                        </tr>
+                                    @endforeach
+                                    </tbody>
+                                </table></div>
+                            @else
+                                <div class="lc-fefo-empty">No hay existencias ubicadas disponibles para sugerir el retiro de este producto.</div>
+                            @endif
+                        </details>
                     </td>
                 </tr>
             @endforeach
@@ -1708,31 +1727,38 @@ function lcFiltrar() {
 
 /* ── Imprimir picking (ventana de impresión con los valores actuales) ── */
 function lcEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+function lcAccionProducto(select, id) {
+    var action = select.value; select.value = '';
+    if (!action) return;
+    if (action === 'edit') { editar(id); return; }
+    if (action === 'save') { document.getElementById('form-' + id).requestSubmit(); return; }
+    if (action === 'delete') { document.getElementById('delete-' + id).requestSubmit(); return; }
+    if (action === 'label') { window.open(select.dataset.labelUrl, '_blank'); return; }
+    if (action === 'picking') { lcPicking(); return; }
+    if (action === 'dates') {
+        var button = document.querySelector('.lc-fechas[data-item-id="' + id + '"]');
+        if (button) abrirModalLoteDesdeBoton(button);
+        else alert('La edición de fechas no está disponible para esta línea.');
+    }
+}
 function lcPicking() {
     var w = window.open('', '_blank');
     if (!w) { alert('Permite las ventanas emergentes para imprimir.'); return; }
-    var filas = '', i = 0;
+    var filas = '', i = 0, totalPeso = 0;
     document.querySelectorAll('#lcTabla tr.lc-row').forEach(function (tr) {
-        var id = tr.id.replace('row-', '');
-        var sol = parseFloat((document.getElementById('sol-' + id) || {}).value) || 0;
-        var des = parseFloat((document.getElementById('des-' + id) || {}).value) || 0;
-        var pend = Math.max(sol - des, 0);
-        i++;
-        filas += '<tr><td>' + i + '</td><td>' + lcEsc(tr.dataset.sku) + '</td><td>' + lcEsc(tr.dataset.nombre) +
-                 '</td><td>' + lcEsc(tr.dataset.lote || '—') + '</td><td class="n">' + sol + '</td><td class="n">' + des +
-                 '</td><td class="n">' + pend + '</td><td>' + lcEsc(tr.dataset.armoTxt || '') + '</td><td class="chk"></td></tr>';
+        var id = tr.id.replace('row-', ''), sol = parseFloat((document.getElementById('sol-' + id) || {}).value) || 0;
+        var des = parseFloat((document.getElementById('des-' + id) || {}).value) || 0, pend = Math.max(sol - des, 0);
+        var fefoRow = document.querySelector('[data-fefo-detail="' + id + '"]'), partidas = '';
+        if (fefoRow) fefoRow.querySelectorAll('[data-fefo-line="1"]').forEach(function (p) {
+            partidas += '<div class="lot"><b>' + lcEsc(p.dataset.location) + '</b> · Nivel ' + lcEsc(p.dataset.level) + ' · Lote ' + lcEsc(p.dataset.lot) + ' · Vence ' + lcEsc(p.dataset.expiry) + ' · Retirar <b>' + lcEsc(p.dataset.take) + '</b></div>';
+        });
+        var peso = parseFloat(tr.dataset.weight || '0') || 0; totalPeso += peso * sol; i++;
+        filas += '<tr><td>' + i + '</td><td>' + lcEsc(tr.dataset.sku) + '</td><td>' + lcEsc(tr.dataset.nombre) + '</td><td class="n">' + sol.toFixed(2) + '</td><td class="n">' + des.toFixed(2) + '</td><td class="n">' + pend.toFixed(2) + '</td><td>' + partidas + '</td><td>' + lcEsc(tr.dataset.armoTxt || '—') + '</td><td class="check"></td></tr>';
     });
-    var css = 'body{font-family:Arial,Helvetica,sans-serif;margin:18px;color:#0f172a}h1{font-size:20px;margin:0 0 4px}' +
-              '.s{font-size:13px;color:#475569;margin-bottom:14px}table{width:100%;border-collapse:collapse;font-size:12px}' +
-              'th,td{border:1px solid #94a3b8;padding:6px 8px;text-align:left}th{background:#e2e8f0}.n{text-align:right;font-family:monospace}' +
-              '.chk{width:50px}@page{size:A4;margin:10mm}';
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Picking ' + lcEsc(LC_ORDEN) + '</title><style>' + css +
-        '</style></head><body><h1>Picking · ' + lcEsc(LC_ORDEN) + '</h1><div class="s">Cliente: ' + lcEsc(LC_CLIENTE) +
-        ' · ' + new Date().toLocaleString('es-PE') + '</div><table><thead><tr><th>#</th><th>SKU</th><th>Producto</th><th>Lote</th>' +
-        '<th>Pedido</th><th>Preparado</th><th>Pendiente</th><th>Armó</th><th>✓</th></tr></thead><tbody>' + filas + '</tbody></table></body></html>');
-    w.document.close();
-    w.focus();
-    setTimeout(function () { w.print(); }, 350);
+    var logo = '<div class="brand"><div class="brand-mark">VF</div><div><b>VALLE FÉRTIL</b><small>Picking · Control de preparación</small></div></div>';
+    var css = 'body{font-family:Arial,Helvetica,sans-serif;margin:0;color:#172033;font-size:11px}.head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #173b63;padding-bottom:12px;margin-bottom:14px}.brand{display:flex;gap:10px;align-items:center;color:#173b63}.brand-mark{width:42px;height:42px;border:2px solid #173b63;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:17px}.brand b{display:block;font-size:16px;letter-spacing:1px}.brand small{display:block;color:#64748b;margin-top:3px}.doc{text-align:right}.doc b{display:block;font-size:18px;color:#173b63}.meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 16px}.meta div{border:1px solid #dbe3ed;padding:8px;border-radius:6px}.meta small{display:block;color:#64748b;font-size:9px;text-transform:uppercase;margin-bottom:3px}.meta b{font-size:11px}table{width:100%;border-collapse:collapse;font-size:10px}th{background:#eaf0f7;color:#334155;text-transform:uppercase;font-size:9px;letter-spacing:.4px}th,td{border:1px solid #cbd5e1;padding:7px 6px;text-align:left;vertical-align:top}.n{text-align:right;font-variant-numeric:tabular-nums}.lot{padding:2px 0;border-bottom:1px dotted #cbd5e1}.lot:last-child{border:0}.check{width:42px}.sign{display:flex;justify-content:space-between;margin-top:32px}.sign div{width:30%;border-top:1px solid #64748b;text-align:center;padding-top:5px;color:#475569;font-size:9px}.foot{margin-top:12px;color:#64748b;font-size:9px;text-align:right}@page{size:A4 landscape;margin:10mm}@media print{tr{break-inside:avoid}}';
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Picking ' + lcEsc(LC_ORDEN) + '</title><style>' + css + '</style></head><body><div class="head">' + logo + '<div class="doc"><b>HOJA DE PICKING</b><span>Orden ' + lcEsc(LC_ORDEN) + '</span></div></div><div class="meta"><div><small>Cliente</small><b>' + lcEsc(LC_CLIENTE) + '</b></div><div><small>Fecha de pedido</small><b>{{ \Carbon\Carbon::parse($order->fecha_pedido ?? now())->format("d/m/Y") }}</b></div><div><small>Emitido</small><b>' + new Date().toLocaleString('es-PE') + '</b></div></div><table><thead><tr><th>#</th><th>SKU</th><th>Producto</th><th>Solicitado</th><th>Despachado</th><th>Pendiente</th><th>Ubicación / Lote / Vencimiento / Retiro FEFO</th><th>Armó</th><th>Verificado</th></tr></thead><tbody>' + filas + '</tbody></table><div class="sign"><div>Preparado por</div><div>Verificado por</div><div>Despachado por</div></div><div class="foot">Documento operativo · No constituye movimiento de inventario</div></body></html>');
+    w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 350);
 }
 
 
