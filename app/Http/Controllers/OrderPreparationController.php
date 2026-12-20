@@ -155,8 +155,9 @@ class OrderPreparationController extends Controller
     }
 
     /**
-     * Migra la información confirmada y registra el despacho de la cantidad realmente preparada.
-     * Replica las reglas de stock, subtotal y estado utilizadas por updateDetail().
+     * Conserva la migración histórica de lote/fechas, pero NO registra despacho
+     * ni modifica existencias. La salida física se realiza exclusivamente en
+     * confirmDispatch().
      */
     public function migrateConfirmedInformation(OrderDetail $detail)
     {
@@ -169,118 +170,428 @@ class OrderPreparationController extends Controller
                 ]);
             }
 
-            $requested = (float) ($locked->cantidad_solicitada ?? 0);
-            $prepared = (float) ($locked->cantidad_preparada ?? 0);
-            $dispatchedBefore = (float) ($locked->cantidad_despachada ?? 0);
-
-            if ($requested <= 0 || $prepared <= 0 || $prepared > $requested + 0.000001) {
-                throw ValidationException::withMessages([
-                    'cantidad_preparada' => 'La cantidad preparada debe ser mayor que cero y no puede superar la cantidad solicitada.',
-                ]);
-            }
-
-            if ($prepared + 0.000001 < $requested) {
-                throw ValidationException::withMessages([
-                    'cantidad_preparada' => 'El producto debe estar armado al 100 % antes de migrar la confirmación.',
-                ]);
-            }
-
-            $product = Product::query()->whereKey($locked->product_id)->lockForUpdate()->firstOrFail();
-            $delta = $prepared - $dispatchedBefore;
-            $stock = (float) ($product->stock ?? 0);
-
-            if ($delta > 0 && $stock < $delta) {
-                throw ValidationException::withMessages([
-                    'cantidad_despachada' => 'Stock insuficiente. Disponible: ' . $stock . ' | Requerido adicional: ' . $delta,
-                ]);
-            }
-
-            // Aplicar únicamente la diferencia para evitar descontar dos veces si se reintenta.
-            if ($delta > 0) {
-                $product->stock = $stock - $delta;
-                $product->save();
-            } elseif ($delta < 0) {
-                $product->stock = $stock + abs($delta);
-                $product->save();
-            }
-
-            $estadoItem = $prepared <= 0
-                ? 'INCOMPLETO'
-                : ($prepared + 0.000001 < $requested ? 'PARCIAL' : 'COMPLETO');
-            $migratedAt = now();
-
-            // Si la confirmación se hizo antes de este ajuste y no guardó
-            // al operario, recuperar el usuario del registro móvil histórico.
-            $preparedByToMigrate = $locked->informacion_confirmada_preparado_por
+            $preparedBy = $locked->informacion_confirmada_preparado_por
                 ?? $locked->preparado_por;
 
-            if (!$preparedByToMigrate && Schema::hasTable('mobile_order_preparations')) {
-                $preparedByToMigrate = DB::table('mobile_order_preparations')
+            if (!$preparedBy && Schema::hasTable('mobile_order_preparations')) {
+                $preparedBy = DB::table('mobile_order_preparations')
                     ->where('order_detail_id', $locked->id)
                     ->value('updated_by');
             }
 
-            if (!$preparedByToMigrate && Schema::hasTable('mobile_order_preparation_logs')) {
-                $preparedByToMigrate = DB::table('mobile_order_preparation_logs')
+            if (!$preparedBy && Schema::hasTable('mobile_order_preparation_logs')) {
+                $preparedBy = DB::table('mobile_order_preparation_logs')
                     ->where('order_detail_id', $locked->id)
                     ->orderByDesc('created_at')
                     ->orderByDesc('id')
                     ->value('user_id');
             }
 
+            $migratedAt = now();
             $locked->forceFill([
                 'lote' => $locked->informacion_confirmada_lote,
                 'fecha_produccion' => $locked->informacion_confirmada_produccion,
                 'fecha_vencimiento' => $locked->informacion_confirmada_vencimiento,
-                'cantidad_despachada' => $prepared,
-                'despacho_confirmado' => true,
-                'subtotal' => round($prepared * (float) ($locked->precio_unitario ?? 0), 2),
-                'estado_item' => $estadoItem,
-                // El operario que armó se conserva desde el registro de preparación.
-                'preparado_por' => $preparedByToMigrate,
+                'preparado_por' => $preparedBy,
                 'informacion_migrada_at' => $migratedAt,
                 'informacion_migrada_por' => Auth::id(),
             ])->save();
 
-            $order = Order::query()->whereKey($locked->order_id)->lockForUpdate()->firstOrFail();
-            $items = $order->details()->get();
-            $order->subtotal = (float) $items->sum('subtotal');
-            $order->igv = round($order->subtotal * 0.18, 2);
-            $order->total = $order->subtotal + $order->igv;
-
-            if ($order->tipo_orden != 'ENCOMIENDA') {
-                $totalRequested = (float) $items->sum('cantidad_solicitada');
-                $totalDispatched = (float) $items->sum('cantidad_despachada');
-                $previousStatus = $order->estado;
-
-                if ($totalDispatched <= 0) {
-                    $order->estado = 'INCOMPLETO';
-                } elseif ($totalDispatched + 0.000001 >= $totalRequested) {
-                    $order->estado = 'COMPLETO';
-                } else {
-                    $order->estado = 'PARCIAL';
-                }
-
-                if ($order->estado === 'COMPLETO' && $previousStatus !== 'COMPLETO') {
-                    $order->fecha_cierre = now();
-                } elseif ($order->estado !== 'COMPLETO' && $previousStatus === 'COMPLETO') {
-                    $order->fecha_cierre = null;
-                }
-            }
-
-            $order->save();
-
             return [
                 'success' => true,
-                'cantidad_despachada' => $prepared,
-                'subtotal' => round($prepared * (float) ($locked->precio_unitario ?? 0), 2),
-                'estado_item' => $estadoItem,
-                'stock' => (float) $product->fresh()->stock,
-                'preparado_por' => $locked->preparado_por,
+                'message' => 'Información confirmada migrada. El inventario no ha sido modificado.',
+                'cantidad_despachada' => (float) ($locked->cantidad_despachada ?? 0),
+                'despacho_confirmado' => (bool) $locked->despacho_confirmado,
                 'lote' => $locked->lote,
                 'fecha_produccion' => $locked->fecha_produccion,
                 'fecha_vencimiento' => $locked->fecha_vencimiento,
                 'migrated_at' => $migratedAt->toIso8601String(),
+            ];
+        }, 3);
+
+        return response()->json($result);
+    }
+
+    /**
+     * Reserva automáticamente las cantidades preparadas usando FEFO.
+     * No descuenta almacen_existencias ni products.stock.
+     */
+    public function reserveOrder(Order $order)
+    {
+        $result = DB::transaction(function () use ($order) {
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $details = OrderDetail::query()
+                ->where('order_id', $lockedOrder->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($details->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'pedido' => 'El pedido no tiene productos para reservar.',
+                ]);
+            }
+
+            // Recalcular reservas desde cero para este pedido, sin tocar reservas de otros pedidos.
+            DB::table('order_stock_reservations')
+                ->where('order_id', $lockedOrder->id)
+                ->where('estado', 'ACTIVA')
+                ->update([
+                    'estado' => 'LIBERADA',
+                    'released_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+            $reservedSummary = [];
+
+            foreach ($details as $detail) {
+                $requested = (float) ($detail->cantidad_solicitada ?? 0);
+                $prepared = (float) ($detail->cantidad_preparada ?? 0);
+                $dispatched = (float) ($detail->cantidad_despachada ?? 0);
+                $toReserve = max(0, $prepared - $dispatched);
+
+                if ($toReserve <= 0) {
+                    continue;
+                }
+
+                if (!$detail->informacion_confirmada_at) {
+                    throw ValidationException::withMessages([
+                        'reserva' => "Debes confirmar lote y fechas del producto del detalle {$detail->id} antes de reservar.",
+                    ]);
+                }
+
+                if ($prepared > $requested + 0.000001) {
+                    throw ValidationException::withMessages([
+                        'reserva' => "La cantidad preparada del detalle {$detail->id} supera la cantidad solicitada.",
+                    ]);
+                }
+
+                // Serializa las reservas del mismo producto para evitar sobreasignación concurrente.
+                Product::query()->whereKey($detail->product_id)->lockForUpdate()->firstOrFail();
+
+                $stocks = DB::table('almacen_existencias')
+                    ->where('product_id', $detail->product_id)
+                    ->where('cantidad', '>', 0)
+                    ->orderByRaw('CASE WHEN fecha_vencimiento IS NULL THEN 1 ELSE 0 END')
+                    ->orderBy('fecha_vencimiento')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                $remaining = $toReserve;
+
+                foreach ($stocks as $stockRow) {
+                    $alreadyReserved = (float) DB::table('order_stock_reservations')
+                        ->where('almacen_existencia_id', $stockRow->id)
+                        ->where('estado', 'ACTIVA')
+                        ->sum('cantidad');
+
+                    $available = max(0, (float) $stockRow->cantidad - $alreadyReserved);
+                    if ($available <= 0) {
+                        continue;
+                    }
+
+                    $take = min($remaining, $available);
+                    DB::table('order_stock_reservations')->insert([
+                        'order_id' => $lockedOrder->id,
+                        'order_detail_id' => $detail->id,
+                        'almacen_existencia_id' => $stockRow->id,
+                        'cantidad' => $take,
+                        'estado' => 'ACTIVA',
+                        'reserved_by' => Auth::id(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    $reservedSummary[] = [
+                        'order_detail_id' => $detail->id,
+                        'existencia_id' => $stockRow->id,
+                        'lote' => $stockRow->lote,
+                        'fecha_vencimiento' => $stockRow->fecha_vencimiento,
+                        'ubicacion_id' => $stockRow->ubicacion_id,
+                        'cantidad' => $take,
+                    ];
+
+                    $remaining -= $take;
+                    if ($remaining <= 0.000001) {
+                        break;
+                    }
+                }
+
+                if ($remaining > 0.000001) {
+                    throw ValidationException::withMessages([
+                        'reserva' => "Stock ubicado insuficiente para el producto del detalle {$detail->id}. Faltan {$remaining} unidades para reservar.",
+                    ]);
+                }
+            }
+
+            return [
+                'success' => true,
+                'order_id' => $lockedOrder->id,
+                'reservations' => $reservedSummary,
+                'reserved_total' => array_sum(array_column($reservedSummary, 'cantidad')),
+                'message' => 'Reserva FEFO generada. El stock físico y global permanece intacto.',
+            ];
+        }, 3);
+
+        return response()->json($result);
+    }
+
+    /**
+     * Confirma la salida física de las reservas activas del pedido.
+     * La clave debe ser generada una sola vez por intento lógico y reutilizada
+     * si el cliente reintenta la misma petición.
+     */
+    public function confirmDispatch(Request $request, Order $order)
+    {
+        $data = $request->validate([
+            'confirmation_key' => ['required', 'string', 'max:100'],
+            'observation' => ['nullable', 'string', 'max:2000'],
+            'quantities' => ['nullable', 'array'],
+            'quantities.*' => ['numeric', 'gt:0'],
+        ]);
+
+        $result = DB::transaction(function () use ($order, $data) {
+            $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            $existingDispatch = DB::table('order_dispatches')
+                ->where('confirmation_key', $data['confirmation_key'])
+                ->first();
+
+            if ($existingDispatch) {
+                if ((int) $existingDispatch->order_id !== (int) $lockedOrder->id) {
+                    throw ValidationException::withMessages([
+                        'confirmation_key' => 'La clave de confirmación ya fue utilizada en otro pedido.',
+                    ]);
+                }
+
+                return [
+                    'success' => true,
+                    'duplicate' => true,
+                    'dispatch_id' => $existingDispatch->id,
+                    'message' => 'Este despacho ya había sido confirmado. No se volvió a descontar inventario.',
+                ];
+            }
+
+            $requestedQuantities = $data['quantities'] ?? [];
+
+            $reservations = DB::table('order_stock_reservations as r')
+                ->join('order_details as od', 'od.id', '=', 'r.order_detail_id')
+                ->where('r.order_id', $lockedOrder->id)
+                ->where('r.estado', 'ACTIVA')
+                ->orderBy('r.id')
+                ->select('r.*', 'od.product_id', 'od.precio_unitario', 'od.cantidad_solicitada', 'od.cantidad_preparada', 'od.cantidad_despachada')
+                ->lockForUpdate()
+                ->get();
+
+            if ($reservations->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'despacho' => 'El pedido no tiene reservas activas. Primero debes generar la reserva FEFO.',
+                ]);
+            }
+
+            // Mantener el mismo orden de bloqueo que reserveOrder(): producto y luego partida.
+            $productIdsToLock = $reservations->pluck('product_id')->unique()->sort()->values();
+            foreach ($productIdsToLock as $productIdToLock) {
+                Product::query()->whereKey($productIdToLock)->lockForUpdate()->firstOrFail();
+            }
+
+            $dispatchId = DB::table('order_dispatches')->insertGetId([
+                'order_id' => $lockedOrder->id,
+                'confirmation_key' => $data['confirmation_key'],
+                'confirmed_by' => Auth::id(),
+                'confirmed_at' => now(),
+                'observation' => $data['observation'] ?? null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $productTotals = [];
+            $detailTotals = [];
+            $dispatchLines = [];
+
+            foreach ($reservations as $reservation) {
+                $stockRow = DB::table('almacen_existencias')
+                    ->where('id', $reservation->almacen_existencia_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$stockRow) {
+                    throw ValidationException::withMessages([
+                        'despacho' => "No se encontró la existencia reservada {$reservation->almacen_existencia_id}.",
+                    ]);
+                }
+
+                $reservedQuantity = (float) $reservation->cantidad;
+                $quantity = array_key_exists((string) $reservation->id, $requestedQuantities)
+                    ? (float) $requestedQuantities[(string) $reservation->id]
+                    : $reservedQuantity;
+
+                if ($quantity <= 0 || $quantity > $reservedQuantity + 0.000001) {
+                    throw ValidationException::withMessages([
+                        'quantities' => "La cantidad solicitada para la reserva {$reservation->id} supera lo reservado o no es válida.",
+                    ]);
+                }
+
+                $physicalBefore = (float) $stockRow->cantidad;
+                if ($quantity <= 0 || $physicalBefore + 0.000001 < $quantity) {
+                    throw ValidationException::withMessages([
+                        'despacho' => "La existencia {$stockRow->id} ya no tiene cantidad suficiente para completar el despacho.",
+                    ]);
+                }
+
+                $physicalAfter = $physicalBefore - $quantity;
+                DB::table('almacen_existencias')->where('id', $stockRow->id)->update([
+                    'cantidad' => $physicalAfter,
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('order_dispatch_details')->insert([
+                    'order_dispatch_id' => $dispatchId,
+                    'order_detail_id' => $reservation->order_detail_id,
+                    'almacen_existencia_id' => $stockRow->id,
+                    'product_id' => $reservation->product_id,
+                    'ubicacion_id' => $stockRow->ubicacion_id,
+                    'lote' => $stockRow->lote,
+                    'fecha_vencimiento' => $stockRow->fecha_vencimiento,
+                    'cantidad' => $quantity,
+                    'stock_before' => $physicalBefore,
+                    'stock_after' => $physicalAfter,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                $reservationRemainder = $reservedQuantity - $quantity;
+                if ($reservationRemainder <= 0.000001) {
+                    DB::table('order_stock_reservations')->where('id', $reservation->id)->update([
+                        'estado' => 'CONSUMIDA',
+                        'consumed_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                } else {
+                    // Se conserva el saldo como reserva activa y se crea el tramo consumido para auditoría.
+                    DB::table('order_stock_reservations')->insert([
+                        'order_id' => $reservation->order_id,
+                        'order_detail_id' => $reservation->order_detail_id,
+                        'almacen_existencia_id' => $reservation->almacen_existencia_id,
+                        'cantidad' => $quantity,
+                        'estado' => 'CONSUMIDA',
+                        'reserved_by' => $reservation->reserved_by,
+                        'consumed_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    DB::table('order_stock_reservations')->where('id', $reservation->id)->update([
+                        'cantidad' => $reservationRemainder,
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                $productId = (int) $reservation->product_id;
+                $detailId = (int) $reservation->order_detail_id;
+                $productTotals[$productId] = ($productTotals[$productId] ?? 0) + $quantity;
+                $detailTotals[$detailId] = ($detailTotals[$detailId] ?? 0) + $quantity;
+                $dispatchLines[] = [
+                    'detail_id' => $detailId,
+                    'product_id' => $productId,
+                    'quantity' => $quantity,
+                    'lot' => $stockRow->lote,
+                    'expiration' => $stockRow->fecha_vencimiento,
+                    'location_id' => $stockRow->ubicacion_id,
+                ];
+            }
+
+            // Ajustar el stock global una sola vez por producto y registrar el movimiento general.
+            foreach ($productTotals as $productId => $quantity) {
+                $product = Product::query()->whereKey($productId)->lockForUpdate()->firstOrFail();
+                $globalBefore = (float) ($product->stock ?? 0);
+                if ($globalBefore + 0.000001 < $quantity) {
+                    throw ValidationException::withMessages([
+                        'despacho' => "Stock global insuficiente para el producto {$productId}.",
+                    ]);
+                }
+
+                $globalAfter = $globalBefore - $quantity;
+                $product->stock = $globalAfter;
+                $product->save();
+
+                DB::table('inventory_movements')->insert([
+                    'product_id' => $productId,
+                    'raw_material_id' => null,
+                    'client_id' => $lockedOrder->client_id,
+                    'user_id' => Auth::id(),
+                    'movement_type' => 'SALIDA_PEDIDO',
+                    'entry' => 0,
+                    'exit' => $quantity,
+                    'stock_before' => $globalBefore,
+                    'stock_after' => $globalAfter,
+                    'document_number' => $lockedOrder->numero_orden,
+                    'observation' => 'Despacho DISTAN #' . $dispatchId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            $details = OrderDetail::query()
+                ->where('order_id', $lockedOrder->id)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($details as $detail) {
+                $sentNow = (float) ($detailTotals[$detail->id] ?? 0);
+                if ($sentNow <= 0) {
+                    continue;
+                }
+
+                $newDispatched = (float) ($detail->cantidad_despachada ?? 0) + $sentNow;
+                $requested = (float) ($detail->cantidad_solicitada ?? 0);
+                if ($newDispatched > $requested + 0.000001) {
+                    throw ValidationException::withMessages([
+                        'despacho' => "El despacho supera la cantidad solicitada del detalle {$detail->id}.",
+                    ]);
+                }
+
+                $detail->forceFill([
+                    'cantidad_despachada' => $newDispatched,
+                    'despacho_confirmado' => true,
+                    'subtotal' => round($newDispatched * (float) ($detail->precio_unitario ?? 0), 2),
+                    'estado_item' => $newDispatched + 0.000001 >= $requested ? 'COMPLETO' : 'PARCIAL',
+                    'lote' => $detail->informacion_confirmada_lote ?: $detail->lote,
+                    'fecha_produccion' => $detail->informacion_confirmada_produccion ?: $detail->fecha_produccion,
+                    'fecha_vencimiento' => $detail->informacion_confirmada_vencimiento ?: $detail->fecha_vencimiento,
+                ])->save();
+            }
+
+            $lockedOrder->refresh();
+            $orderDetails = OrderDetail::query()->where('order_id', $lockedOrder->id)->get();
+            $lockedOrder->subtotal = (float) $orderDetails->sum('subtotal');
+            $lockedOrder->igv = round($lockedOrder->subtotal * 0.18, 2);
+            $lockedOrder->total = $lockedOrder->subtotal + $lockedOrder->igv;
+
+            $totalRequested = (float) $orderDetails->sum('cantidad_solicitada');
+            $totalDispatched = (float) $orderDetails->sum('cantidad_despachada');
+            $previousStatus = $lockedOrder->estado;
+
+            if ($totalDispatched <= 0) {
+                $lockedOrder->estado = 'INCOMPLETO';
+            } elseif ($totalDispatched + 0.000001 >= $totalRequested) {
+                $lockedOrder->estado = 'COMPLETO';
+                $lockedOrder->fecha_cierre = now();
+            } else {
+                $lockedOrder->estado = 'PARCIAL';
+                if ($previousStatus === 'COMPLETO') {
+                    $lockedOrder->fecha_cierre = null;
+                }
+            }
+            $lockedOrder->save();
+
+            return [
+                'success' => true,
+                'duplicate' => false,
+                'dispatch_id' => $dispatchId,
+                'order_id' => $lockedOrder->id,
+                'dispatched' => $dispatchLines,
+                'message' => 'Despacho confirmado. Se actualizaron las existencias físicas y el stock global.',
             ];
         }, 3);
 
