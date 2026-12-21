@@ -27,6 +27,25 @@ class WarehouseController extends Controller
             ]
         );
 
+        // Crear A5 únicamente en el Nivel 1, con dos espacios administrables.
+        // firstOrCreate evita duplicar ubicaciones si ya existen.
+        foreach ([1, 2] as $slotA5) {
+            WarehouseLocation::firstOrCreate(
+                [
+                    'tipo' => 'RACK',
+                    'nivel' => 1,
+                    'fila' => 'A',
+                    'espacio' => 5,
+                    'slot' => $slotA5,
+                ],
+                [
+                    'product_id' => null,
+                    'cantidad' => 0,
+                    'observaciones' => null,
+                ]
+            );
+        }
+
         $locations = WarehouseLocation::with([
             'existencias.product'
         ])->get();
