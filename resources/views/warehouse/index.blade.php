@@ -592,6 +592,44 @@
         font-size:12px;
     }
 
+    .wh-slot .ssku {
+        display:block;
+        max-width:100%;
+        overflow:hidden;
+        text-overflow:ellipsis;
+        white-space:nowrap;
+        font-size:8px;
+        line-height:1.15;
+        font-weight:800;
+        color:#334155;
+        margin:2px 1px 1px;
+    }
+
+    .zona-picking.wh-slot {
+        cursor:pointer;
+        justify-content:center;
+        gap:5px;
+        outline:none;
+    }
+
+    .zona-picking.wh-slot:hover,
+    .zona-picking.wh-slot:focus-visible {
+        border-color:#f59e0b;
+        box-shadow:0 0 0 3px rgba(245,158,11,.18);
+        filter:brightness(.99);
+    }
+
+    .zona-picking .picking-qty {
+        font-size:13px;
+        font-weight:800;
+        color:#9a3412;
+    }
+
+    .zona-picking small {
+        font-size:9px;
+        color:#9a3412;
+    }
+
     .zona-picking svg {
         width:22px;
         height:22px;
@@ -1348,6 +1386,9 @@
                                                                 onclick="selectSlot(this)"
                                                             >
                                                                 <span class="sn">{{ $slot }}</span>
+                                                                @if($ocupada)
+                                                                    <span class="ssku">{{ $partidas->pluck('product.sku')->filter()->unique()->implode(' · ') }}</span>
+                                                                @endif
                                                                 <span class="sq">{{ $ocupada ? number_format((float)$cantidadTotal, 0) : '' }}</span>
                                                             </div>
 
@@ -1420,6 +1461,9 @@
                                                 onclick="selectSlot(this)"
                                             >
                                                 <span class="sn">ZR{{ $rSlot }}</span>
+                                                @if($rOcupada)
+                                                    <span class="ssku">{{ $rPartidas->pluck('product.sku')->filter()->unique()->implode(' · ') }}</span>
+                                                @endif
                                                 <span class="sq">{{ $rOcupada ? number_format((float)$rCantidad, 0) : '' }}</span>
                                             </div>
 
@@ -1428,11 +1472,35 @@
                                     </div>
                                 </div>
 
-                                <div class="zona-picking" data-sector-key="P">
-                                    <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
-                                    <strong>Zona de picking</strong>
-                                    (Almacenamiento libre)
-                                </div>
+                                @if($nivel === 1)
+                                    @php
+                                        $pickingPartidas = $picking ? $picking->existencias : collect();
+                                        $pickingOcupada = $pickingPartidas->isNotEmpty();
+                                        $pickingEstado = $estadoDe($pickingPartidas);
+                                        $pickingCantidad = $pickingPartidas->sum('cantidad');
+                                    @endphp
+
+                                    <div
+                                        class="zona-picking wh-slot {{ $pickingEstado }}"
+                                        id="slot-picking-{{ $picking?->id }}"
+                                        data-id="{{ $picking?->id ?? '' }}"
+                                        data-label="Zona de picking · Almacenamiento libre"
+                                        data-sector="Zona de picking"
+                                        data-nivel="General"
+                                        data-estado="{{ $pickingEstado }}"
+                                        data-partidas="{{ $mapPartidas($pickingPartidas) }}"
+                                        title="Zona de picking — {{ $pickingOcupada ? number_format((float)$pickingCantidad, 2) . ' u.' : 'libre' }}"
+                                        role="button"
+                                        tabindex="0"
+                                        onclick="selectSlot(this)"
+                                        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectSlot(this);}"
+                                    >
+                                        <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+                                        <strong>Zona de picking</strong>
+                                        <span class="picking-qty">{{ $pickingOcupada ? number_format((float)$pickingCantidad, 2) . ' u.' : 'Libre para almacenar' }}</span>
+                                        <small>Almacenamiento libre · Clic para administrar</small>
+                                    </div>
+                                @endif
 
                             </div>
 
