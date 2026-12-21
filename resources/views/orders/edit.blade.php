@@ -5583,10 +5583,19 @@ function ocMarcarCierreCargando(form){
             const content = panel.querySelector('[data-reservation-content]');
             loadBtn.disabled = true; loadBtn.textContent = 'Consultando...';
             try {
-                const response = await fetch(panel.dataset.stocksUrl, {headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}});
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || 'No se pudieron consultar los lotes.');
-                const stocks = data.stocks || [];
+                const response = await fetch(panel.dataset.stocksUrl, {
+                    method: 'GET', credentials: 'same-origin',
+                    headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}
+                });
+                const raw = await response.text();
+                let data = {};
+                try { data = raw ? JSON.parse(raw) : {}; }
+                catch (_) { throw new Error('El servidor no devolvió JSON. Verifica la sesión y los permisos de administrador.'); }
+                if (!response.ok) {
+                    const validation = data.errors ? Object.values(data.errors).flat().join(' ') : '';
+                    throw new Error(data.message || validation || ('Error HTTP ' + response.status + ' al consultar los lotes.'));
+                }
+                const stocks = Array.isArray(data.stocks) ? data.stocks : [];
                 if (!stocks.length) { content.innerHTML = '<p style="color:#b91c1c;">No hay existencias ubicadas disponibles para este producto.</p>'; return; }
                 content.innerHTML = '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="text-align:left;color:#475569;"><th style="padding:8px;">Lote</th><th style="padding:8px;">Vencimiento</th><th style="padding:8px;">Ubicación</th><th style="padding:8px;">Stock físico</th><th style="padding:8px;">Disponible</th><th style="padding:8px;">Reservar</th></tr></thead><tbody>' + stocks.map(function (s) {
                     return '<tr style="border-top:1px solid #e2e8f0;"><td style="padding:8px;font-weight:700;">'+esc(s.lote || 'SIN-LOTE')+'</td><td style="padding:8px;">'+esc(s.fecha_vencimiento || 'Sin fecha')+'</td><td style="padding:8px;">'+esc(s.ubicacion || '—')+'</td><td style="padding:8px;">'+fmt(s.cantidad_fisica)+'</td><td style="padding:8px;">'+fmt(s.disponible)+'</td><td style="padding:8px;"><input type="number" min="0" max="'+Number(s.disponible || 0)+'" step="0.01" value="'+Number(s.reservado_pedido || 0)+'" data-stock-id="'+Number(s.id)+'" data-max="'+Number(s.disponible || 0)+'" style="width:100px;padding:7px;border:1px solid #cbd5e1;border-radius:7px;"></td></tr>';
@@ -5606,14 +5615,24 @@ function ocMarcarCierreCargando(form){
             if (!partidas.length) { alert('Ingresa al menos una cantidad para reservar.'); return; }
             const total = partidas.reduce((sum, p) => sum + p.cantidad, 0);
             const detailRow = panel.closest('.oc-detail');
-            const requestedInput = detailRow && detailRow.querySelector('[name="cantidad_solicitada"]');
+            const requestedInput = detailRow && detailRow.querySelector('.oc-form [name="cantidad_solicitada"]');
             const requested = requestedInput ? Number(requestedInput.value || 0) : 0;
             if (total > requested + 0.000001) { alert('La suma reservada no puede superar la cantidad solicitada.'); return; }
             saveBtn.disabled = true; saveBtn.textContent = 'Guardando...';
             try {
-                const response = await fetch(panel.dataset.saveUrl, {method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':panel.dataset.csrf},body:JSON.stringify({partidas:partidas})});
-                const data = await response.json();
-                if (!response.ok) throw new Error(data.message || (data.errors ? Object.values(data.errors).flat().join(' ') : 'No se pudieron guardar las reservas.'));
+                const response = await fetch(panel.dataset.saveUrl, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: {'Accept':'application/json','Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':panel.dataset.csrf},
+                    body: JSON.stringify({partidas: partidas})
+                });
+                const raw = await response.text();
+                let data = {};
+                try { data = raw ? JSON.parse(raw) : {}; }
+                catch (_) { throw new Error('El servidor no devolvió JSON. Verifica la sesión y los permisos de administrador.'); }
+                if (!response.ok) {
+                    const validation = data.errors ? Object.values(data.errors).flat().join(' ') : '';
+                    throw new Error(data.message || validation || ('Error HTTP ' + response.status + ' al guardar las reservas.'));
+                }
                 alert(data.message || 'Reservas guardadas correctamente.');
             } catch (error) { alert(error.message); }
             finally { saveBtn.disabled = false; saveBtn.textContent = 'Guardar reservas'; }
