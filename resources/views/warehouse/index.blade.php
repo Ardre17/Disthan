@@ -21,13 +21,14 @@
 
     // Estado visual de una ubicación según sus partidas: empty | ok | warn | crit
     $estadoDe = function ($partidas) use ($hoy, $limiteAlerta) {
-        if ($partidas->isEmpty()) {
+        $partidasConStock = $partidas->filter(fn ($item) => (float) $item->cantidad > 0);
+        if ($partidasConStock->isEmpty()) {
             return 'empty';
         }
 
         $estado = 'ok';
 
-        foreach ($partidas as $item) {
+        foreach ($partidasConStock as $item) {
             if (!$item->fecha_vencimiento) {
                 continue;
             }
@@ -1360,7 +1361,7 @@
                                                                     ? $cell->existencias
                                                                     : collect();
 
-                                                                $ocupada = $partidas->isNotEmpty();
+                                                                $ocupada = $partidas->contains(fn ($item) => (float) $item->cantidad > 0);
 
                                                                 $estado = $estadoDe($partidas);
 
@@ -1442,7 +1443,7 @@
                                                     ? $rCell->existencias
                                                     : collect();
 
-                                                $rOcupada = $rPartidas->isNotEmpty();
+                                                $rOcupada = $rPartidas->contains(fn ($item) => (float) $item->cantidad > 0);
 
                                                 $rEstado = $estadoDe($rPartidas);
 
@@ -1475,7 +1476,7 @@
                                 @if($nivel === 1)
                                     @php
                                         $pickingPartidas = $picking ? $picking->existencias : collect();
-                                        $pickingOcupada = $pickingPartidas->isNotEmpty();
+                                        $pickingOcupada = $pickingPartidas->contains(fn ($item) => (float) $item->cantidad > 0);
                                         $pickingEstado = $estadoDe($pickingPartidas);
                                         $pickingCantidad = $pickingPartidas->sum('cantidad');
                                     @endphp
@@ -2272,7 +2273,7 @@ async function saveSlot() {
     }
 }
 
-function clearSlot() {
+async function clearSlot() {
     if (!IS_ADMIN) return;
 
     const id = currentEl?.dataset?.id;
@@ -2282,44 +2283,51 @@ function clearSlot() {
         return;
     }
 
-    if (!confirm('¿Deseas eliminar todas las partidas de esta ubicación?')) {
+    const partidas = getPartidasActuales();
+    if (!partidas.length) {
+        showToast('Esta ubicación no tiene partidas registradas para eliminar.');
+        return;
+    }
+
+    if (!confirm('¿Deseas eliminar todas las partidas de esta ubicación, incluso las que tienen cantidad cero?')) {
         return;
     }
 
     const button = document.getElementById('mBtnClear');
-
     button.disabled = true;
+    const textoOriginal = button.textContent;
+    button.textContent = 'Vaciando...';
 
-    fetch(`/warehouse/${id}/clear`, {
-        method: 'DELETE',
+    try {
+        const response = await fetch(`/warehouse/${id}/clear`, {
+            method: 'DELETE',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': CSRF
+            }
+        });
 
-        headers: {
-            'Accept': 'application/json',
-            'X-CSRF-TOKEN': CSRF
+        if (!response.ok) {
+            let message = 'No se pudo vaciar la ubicación.';
+            try {
+                const data = await response.json();
+                message = data.message || message;
+            } catch (_) {}
+            throw new Error(message);
         }
-    })
-    .then(async response => {
-        const data = await response.json();
 
-        if (!response.ok || !data.success) {
-            throw new Error(data.message || 'No se pudo vaciar la ubicación.');
-        }
-
-        showToast('✅ ' + (data.message || 'Ubicación vaciada.'));
-
+        // El controlador clear() actual devuelve redirect()->route(),
+        // por lo que la respuesta final normalmente es HTML y no JSON.
+        showToast('✅ Ubicación vaciada correctamente.');
         closeModal();
-
-        setTimeout(() => {
-            location.reload();
-        }, 700);
-    })
-    .catch(error => {
+        setTimeout(() => location.reload(), 500);
+    } catch (error) {
         console.error(error);
         showToast('❌ ' + error.message);
-    })
-    .finally(() => {
+    } finally {
         button.disabled = false;
-    });
+        button.textContent = textoOriginal;
+    }
 }
 
 function closeModal() {
