@@ -13,9 +13,26 @@ class WarehouseController extends Controller
 {
     public function index()
     {
+        // Una única ubicación especial para almacenamiento libre de picking.
+        WarehouseLocation::firstOrCreate(
+            ['tipo' => 'PICKING'],
+            [
+                'nivel' => 1,
+                'fila' => 'P',
+                'espacio' => 1,
+                'slot' => 1,
+                'product_id' => null,
+                'cantidad' => 0,
+                'observaciones' => 'Ubicación especial de almacenamiento libre.',
+            ]
+        );
+
         $locations = WarehouseLocation::with([
             'existencias.product'
         ])->get();
+
+        $picking = $locations->firstWhere('tipo', 'PICKING');
+        $mapLocations = $locations->where('tipo', '!=', 'PICKING');
 
         $racks = $locations->where('tipo', 'RACK')
             ->keyBy(fn ($l) => "{$l->nivel}-{$l->fila}-{$l->espacio}-{$l->slot}");
@@ -30,9 +47,9 @@ class WarehouseController extends Controller
                 'lote', 'fecha_vencimiento', 'marca'
             ]);
 
-        $totalSlots = $locations->count();
+        $totalSlots = $mapLocations->count();
 
-        $ocupados = $locations->filter(
+        $ocupados = $mapLocations->filter(
             fn ($location) => $location->existencias->contains(
                 fn ($item) => (float) $item->cantidad > 0
             )
@@ -40,18 +57,19 @@ class WarehouseController extends Controller
 
         $libres = $totalSlots - $ocupados;
 
-        $productosDistintos = $locations
+        $productosDistintos = $mapLocations
             ->flatMap(fn ($location) => $location->existencias->pluck('product_id'))
             ->unique()
             ->count();
 
-        $totalUbicado = $locations
+        $totalUbicado = $mapLocations
             ->flatMap(fn ($location) => $location->existencias)
             ->sum(fn ($item) => (float) $item->cantidad);
 
         return view('warehouse.index', compact(
             'racks',
             'rotacion',
+            'picking',
             'products',
             'totalSlots',
             'ocupados',
