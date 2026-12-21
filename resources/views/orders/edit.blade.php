@@ -1806,6 +1806,18 @@ html, body {
     .oc-panel .oc-separator-row{grid-template-columns:minmax(0,1fr) 84px 44px;}
 }
 
+
+/* Reserva de lotes: ocupa todo el ancho del panel de edición */
+.oc-panel > .oc-reservation-panel{grid-column:1 / -1 !important;grid-row:auto !important;width:100%;min-width:0;box-sizing:border-box;margin-top:0 !important;padding:20px 22px !important;border:1px solid #dbe5f1 !important;border-radius:14px !important;background:#fff !important;box-shadow:0 1px 3px rgba(15,23,42,.05);}
+.oc-reservation-panel > div:first-child strong{display:block;font-size:16px;font-weight:800;}
+.oc-reservation-panel > div:first-child div{max-width:760px;font-size:13px !important;line-height:1.5;}
+.oc-reservation-panel [data-reservation-content]{width:100%;min-width:0;margin-top:16px !important;}
+.oc-reservation-panel [data-reservation-content] table{width:100% !important;font-size:13px !important;}
+.oc-reservation-panel [data-reservation-content] th{padding:12px 14px !important;background:#f1f5f9;font-size:12px;font-weight:800;border-bottom:1px solid #cbd5e1;}
+.oc-reservation-panel [data-reservation-content] td{padding:12px 14px !important;font-size:13px;vertical-align:middle;}
+.oc-reservation-panel [data-reservation-content] input[type="number"]{width:130px !important;max-width:100%;height:40px;padding:8px 10px !important;font-size:14px;border:1px solid #cbd5e1 !important;border-radius:8px !important;}
+.oc-reservation-panel [data-reservation-content] [data-save-reservation]{min-height:42px;padding:0 20px;font-size:13px;font-weight:700;}
+@media(max-width:700px){.oc-panel > .oc-reservation-panel{padding:14px !important;}.oc-reservation-panel [data-reservation-content] input[type="number"]{width:105px !important;}}
 </style>
 
 {{-- ══════════ CABECERA ══════════ --}}
