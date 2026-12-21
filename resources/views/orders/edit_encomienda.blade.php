@@ -187,26 +187,6 @@
 .alert-err{background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;}
 .alert-ok{background:#dcfce7;color:#15803d;border:1px solid #bbf7d0;}
 
-/* ── Scanner ── */
-.scanner-wrap{
-    background:linear-gradient(90deg,#0f2a5c,#16377a);
-    border-radius:12px;padding:.8rem 1rem;margin-bottom:.9rem;
-    display:flex;align-items:center;gap:12px;
-}
-.scanner-ico{color:#fff;display:flex;flex-shrink:0;}
-.scanner-ico .ic{width:30px;height:30px;stroke-width:1.6;}
-.scanner-input{
-    flex:1;min-width:0;padding:9px 14px;font-size:14px;border-radius:8px;
-    border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.1);
-    color:#f8fafc;outline:none;letter-spacing:.5px;transition:border-color .2s,background .2s;
-}
-.scanner-input:focus{border-color:#60a5fa;background:rgba(255,255,255,.16);}
-.scanner-input::placeholder{color:#a9bddb;font-size:12px;letter-spacing:0;}
-.scanner-hint{font-size:10.5px;color:#a9bddb;white-space:nowrap;line-height:1.25;}
-@media(max-width:600px){.scanner-hint{display:none;}}
-.cam-box{display:none;background:#0f172a;border-radius:12px;padding:.75rem;margin-bottom:.9rem;}
-.cam-box .btn{margin-top:.6rem;}
-
 /* ── Pestañas ── */
 .enc-tabs{display:flex;gap:6px;margin-bottom:.9rem;overflow-x:auto;scrollbar-width:none;}
 .enc-tabs::-webkit-scrollbar{display:none;}
@@ -245,7 +225,7 @@
 .plist{overflow-x:auto;}
 .phead,.prow-grid{
     display:grid;
-    grid-template-columns:24px minmax(130px,1.7fr) 64px 50px 52px minmax(92px,1fr) 62px 64px 78px;
+    grid-template-columns:24px minmax(155px,1.8fr) 76px 82px 68px 68px 88px 78px minmax(105px,1fr) 72px;
     gap:6px;align-items:center;
 }
 .phead{
@@ -404,17 +384,6 @@
 .tl-prog .pbar{max-width:200px;}
 .hist-note{font-size:11px;color:#94a3b8;margin-top:.4rem;}
 
-/* ── Cámara (comportamiento original) ── */
-#btnCamara,
-#cameraScanner {
-    display: none;
-}
-
-@media (max-width: 768px) {
-    #btnCamara {
-        display: inline-flex;
-    }
-}
 </style>
 
 @php
@@ -646,36 +615,7 @@
     </div>
 </div>
 
-@if($order->estado != 'COMPLETO')
 
-{{-- ── Scanner ── --}}
-<div class="scanner-wrap">
-    <div class="scanner-ico"><svg class="ic"><use href="#i-barcode"/></svg></div>
-    <input type="text" id="scanner" class="scanner-input"
-           placeholder="Escanea un producto para ver su estado en la orden...">
-    <span class="scanner-hint">Enter para<br>confirmar</span>
-    <button
-    type="button"
-    id="btnCamara"
-    class="btn"
-    style="
-        background:#2563eb;
-        color:white;
-        white-space:nowrap;
-        min-height:38px;
-    "
->
-    <svg class="ic"><use href="#i-camera"/></svg> Cámara
-</button>
-</div>
-
-{{-- Lector de cámara (los ids los usa el script de más abajo) --}}
-<div id="cameraScanner" class="cam-box">
-    <div id="reader" style="width:100%;"></div>
-    <button type="button" id="cerrarCamara" class="btn btn-gray">Cerrar cámara</button>
-</div>
-
-@endif
 
 {{-- ── Pestañas ── --}}
 <div class="enc-tabs" role="tablist">
@@ -739,8 +679,8 @@
         {{-- Lista de productos --}}
         <div class="plist">
             <div class="phead">
-                <span>#</span><span>Producto</span><span>Solicitado</span><span>En bultos</span>
-                <span>Faltante</span><span>Progreso</span><span>Peso emb.</span><span>Precio</span><span>Acciones</span>
+                <span>#</span><span>Producto</span><span>Solicitado</span><span>Despachado</span>
+                <span>En bultos</span><span>Faltante</span><span>Subtotal</span><span>Peso emb.</span><span>Progreso</span><span>Acciones</span>
             </div>
 
             @foreach($order->details as $item)
@@ -755,8 +695,12 @@
                         }
                     }
                 }
-                $faltante   = $item->cantidad_solicitada - $enBultos;
-                $pct        = $item->cantidad_solicitada > 0 ? ($enBultos / $item->cantidad_solicitada) * 100 : 0;
+                $cantidadSolicitada = (float) $item->cantidad_solicitada;
+                $cantidadDespachada = (float) ($item->cantidad_despachada ?? 0);
+                $precioUnitario = (float) ($item->precio_unitario ?? 0);
+                $subtotalDespachado = $cantidadSolicitada * $precioUnitario;
+                $faltante   = $cantidadSolicitada - $enBultos;
+                $pct        = $cantidadSolicitada > 0 ? ($enBultos / $cantidadSolicitada) * 100 : 0;
                 $lc         = $pct >= 100 ? '#22c55e' : ($pct > 0 ? '#f59e0b' : '#ef4444');
                 $pesoItem   = isset($item->product->peso) ? ($item->product->peso / 1000) * $item->cantidad_solicitada : 0;
                 $pesoEmb    = isset($item->product->peso) ? ($item->product->peso / 1000) * $enBultos : 0;
@@ -785,10 +729,14 @@
 
                     <div data-l="Solicitado">
                         <input type="number" name="cantidad_solicitada" class="cell-in"
-                               value="{{ $item->cantidad_solicitada }}">
+                               min="0" step="0.01" value="{{ $item->cantidad_solicitada }}">
                     </div>
 
-                    <div data-l="En bultos">{{ $enBultos }}</div>
+                    <div data-l="Despachado" style="font-weight:700;color:#1d4ed8;">
+                        {{ number_format($cantidadDespachada, 2) }}
+                    </div>
+
+                    <div data-l="En bultos"><strong>{{ number_format($enBultos, 2) }}</strong></div>
 
                     <div data-l="Faltante">
                         @if($faltante > 0)
@@ -800,16 +748,15 @@
                         @endif
                     </div>
 
-                    <div class="c-prog" data-l="Progreso">
-                        <div class="pbar"><i style="width:{{ min(100,$pct) }}%;background:{{ $lc }};"></i></div>
-                        <span class="pbar-t" style="color:{{ $lc }};">{{ number_format($pct,0) }}%</span>
+                    <div data-l="Subtotal" style="font-weight:800;color:#0f766e;">
+                        S/ {{ number_format($subtotalDespachado, 2) }}
                     </div>
 
                     <div data-l="Peso emb.">{{ number_format($pesoEmb,2) }} kg</div>
 
-                    <div data-l="Precio">
-                        <input type="number" step="0.01" name="precio_unitario" class="cell-in cell-price"
-                               value="{{ $item->precio_unitario }}" placeholder="Precio">
+                    <div class="c-prog" data-l="Progreso">
+                        <div class="pbar"><i style="width:{{ min(100,$pct) }}%;background:{{ $lc }};"></i></div>
+                        <span class="pbar-t" style="color:{{ $lc }};">{{ number_format($pct,0) }}%</span>
                     </div>
 
                     <div class="c-act">
@@ -875,13 +822,13 @@
                 </div>
 
                 <div class="prow-extra">
-                    <label for="cd{{ $item->id }}">Cant. despachada</label>
-                    <input type="number" id="cd{{ $item->id }}" name="cantidad_despachada" class="finput"
-                           value="{{ $item->cantidad_despachada }}">
+                    <label for="pu{{ $item->id }}">Precio unitario (S/)</label>
+                    <input type="number" id="pu{{ $item->id }}" name="precio_unitario" class="finput"
+                           min="0" step="0.01" value="{{ number_format($precioUnitario, 2, '.', '') }}">
                     @if($faltante > 0)
-                        <span class="falt-tag">Faltan {{ $faltante }}</span>
+                        <span class="falt-tag">Faltan {{ number_format($faltante, 2) }} en bultos</span>
                     @endif
-                    <span style="margin-left:auto;">Se guarda con el botón azul</span>
+                    <span style="margin-left:auto;">Guarda los cambios con el botón azul</span>
                 </div>
             </form>
             @endforeach
@@ -1131,39 +1078,7 @@
 </div>
 
 </div>
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
-
 <script>
-let scanner = document.getElementById('scanner');
-if(scanner){
-    scanner.addEventListener('keydown', function(e){
-        if(e.key !== 'Enter') return;
-        e.preventDefault();
-        const codigo = this.value.trim();
-        if(!codigo) return;
-
-        fetch(`/api/producto/${codigo}`)
-        .then(r => r.json())
-        .then(prod => {
-            if(!prod){ alert('❌ Producto no encontrado'); this.value=''; return; }
-            const items = document.querySelectorAll('.prod-item');
-            let found = false;
-            items.forEach(el => {
-                if(el.textContent.includes(prod.nombre)){
-                    el.scrollIntoView({behavior:'smooth',block:'center'});
-                    el.style.boxShadow = '0 0 0 2px #2563eb';
-                    setTimeout(()=>{ el.style.boxShadow=''; }, 1500);
-                    found = true;
-                }
-            });
-            if(!found) alert('⚠ Producto no está en esta orden');
-        })
-        .catch(()=>{ alert('❌ Error al buscar producto'); });
-
-        this.value = '';
-    });
-}
-
 function confirmarCierre(){
     @php
         $faltantesJs = $order->details->filter(function($item) use ($order){
@@ -1186,162 +1101,6 @@ function confirmarCierre(){
         return confirm('✅ Todo embalado.\n\n¿Cerrar la encomienda?');
     const lista = faltantes.map(f => `• ${f.nombre} (faltan ${f.falta})`).join('\n');
     return confirm('⚠️ Productos sin embalaje completo:\n\n' + lista + '\n\n¿Cerrar encomienda de todas formas?');
-}
-/*
-|--------------------------------------------------------------------------
-| ACTIVAR ESCÁNER DE CÁMARA SOLO EN DISPOSITIVOS PEQUEÑOS
-|--------------------------------------------------------------------------
-*/
-
-function configurarCamaraMovil()
-{
-    const btn =
-        document.getElementById('btnCamara');
-
-    const camera =
-        document.getElementById('cameraScanner');
-
-    if(!btn || !camera){
-        return;
-    }
-
-    if(esDispositivoPequeno()){
-
-        btn.style.display =
-            'inline-flex';
-
-    }else{
-
-        btn.style.display =
-            'none';
-
-        camera.style.display =
-            'none';
-
-    }
-}
-let lectorCamara = null;
-
-const btnCamara = document.getElementById('btnCamara');
-const cameraScanner = document.getElementById('cameraScanner');
-const cerrarCamara = document.getElementById('cerrarCamara');
-
-if (btnCamara) {
-
-    btnCamara.addEventListener('click', async function () {
-
-        cameraScanner.style.display = 'block';
-
-        btnCamara.disabled = true;
-
-        lectorCamara = new Html5Qrcode('reader');
-
-        try {
-
-            await lectorCamara.start(
-                {
-                    facingMode: 'environment'
-                },
-                {
-                    fps: 10,
-                    qrbox: {
-                        width: 280,
-                        height: 120
-                    }
-                },
-                function (codigo) {
-
-                    codigo = codigo.trim();
-
-                    if (!codigo) {
-                        return;
-                    }
-
-                    /*
-                     * Colocamos el código detectado
-                     * en el mismo campo del scanner.
-                     */
-                    scanner.value = codigo;
-
-                    cerrarLectorCamara();
-
-                    /*
-                     * Ejecutamos exactamente el mismo
-                     * proceso que utiliza el lector físico.
-                     */
-                    scanner.dispatchEvent(
-                        new KeyboardEvent('keydown', {
-                            key: 'Enter',
-                            code: 'Enter',
-                            bubbles: true
-                        })
-                    );
-
-                },
-                function () {
-                    // Ignorar errores normales de lectura
-                }
-            );
-
-        } catch (error) {
-
-            console.error(error);
-
-            alert(
-                'No se pudo acceder a la cámara. ' +
-                'Verifica que hayas permitido el acceso.'
-            );
-
-            cerrarLectorCamara();
-        }
-
-    });
-
-}
-
-
-if (cerrarCamara) {
-
-    cerrarCamara.addEventListener(
-        'click',
-        function () {
-
-            cerrarLectorCamara();
-
-        }
-    );
-
-}
-
-
-async function cerrarLectorCamara()
-{
-    if (lectorCamara) {
-
-        try {
-
-            await lectorCamara.stop();
-
-        } catch (error) {
-
-            console.log(
-                'La cámara ya estaba detenida.'
-            );
-
-        }
-
-        try {
-
-            await lectorCamara.clear();
-
-        } catch (error) {}
-
-        lectorCamara = null;
-    }
-
-    cameraScanner.style.display = 'none';
-
-    btnCamara.disabled = false;
 }
 </script>
 
@@ -1371,14 +1130,6 @@ async function cerrarLectorCamara()
     var tabGuardada = sget(kTab);
     if (tabGuardada && document.getElementById('panel-' + tabGuardada)) {
         window.mostrarTabEnc(tabGuardada);
-    }
-
-    /* El lector/cámara siempre te lleva a la pestaña de armado */
-    var sc = document.getElementById('scanner');
-    if (sc) {
-        sc.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') window.mostrarTabEnc('armado');
-        });
     }
 
     /* ── Bultos: seleccionar uno para ver su detalle ── */
