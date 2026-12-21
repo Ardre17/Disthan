@@ -1075,10 +1075,10 @@ public function pdfEncomienda(Order $order)
 }
 
 
-/** Existencias ubicadas disponibles para asignación manual en pedidos LOCAL. */
+/** Existencias ubicadas disponibles para asignación manual en pedidos LOCAL y ENCOMIENDA. */
 public function localReservationStocks(OrderDetail $detail)
 {
-    abort_unless(strtoupper(trim((string) $detail->order->tipo_orden)) === 'LOCAL', 404);
+    abort_unless(in_array(strtoupper(trim((string) $detail->order->tipo_orden)), ['LOCAL', 'ENCOMIENDA'], true), 404);
     abort_unless(strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin', 403);
 
     $stocks = DB::table('almacen_existencias as ae')
@@ -1104,10 +1104,10 @@ public function localReservationStocks(OrderDetail $detail)
     })]);
 }
 
-/** Guarda la asignación manual de partidas sin descontar inventario. */
+/** Guarda la asignación manual de partidas LOCAL y ENCOMIENDA sin descontar inventario. */
 public function saveLocalReservations(Request $request, OrderDetail $detail)
 {
-    abort_unless(strtoupper(trim((string) $detail->order->tipo_orden)) === 'LOCAL', 404);
+    abort_unless(in_array(strtoupper(trim((string) $detail->order->tipo_orden)), ['LOCAL', 'ENCOMIENDA'], true), 404);
     abort_unless(strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin', 403);
     $data = $request->validate(['partidas'=>'required|array','partidas.*.existencia_id'=>'required|integer|exists:almacen_existencias,id','partidas.*.cantidad'=>'required|numeric|gt:0']);
 
