@@ -955,9 +955,48 @@ public function pdfEncomienda(Order $order)
             ->get()
             ->groupBy('order_detail_id');
 
+        // Trazabilidad de lotes realmente despachados para SUPERMERCADO.
+        // Se consulta el detalle físico del despacho; no se modifica inventario.
+        $lotesDespachadosPorDetalle = collect();
+        if ($order->details->isNotEmpty()) {
+            $lotesDespachadosPorDetalle = DB::table('order_dispatch_details as odd')
+                ->join('order_dispatches as od', 'od.id', '=', 'odd.order_dispatch_id')
+                ->where('od.order_id', $order->id)
+                ->whereIn('odd.order_detail_id', $order->details->pluck('id'))
+                ->select([
+                    'odd.id',
+                    'odd.order_detail_id',
+                    'odd.product_id',
+                    'odd.almacen_existencia_id',
+                    'odd.ubicacion_id',
+                    'odd.lote',
+                    'odd.fecha_vencimiento',
+                    'odd.cantidad',
+                    'od.confirmed_at',
+                ])
+                ->orderBy('odd.order_detail_id')
+                ->orderByRaw('CASE WHEN odd.fecha_vencimiento IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('odd.fecha_vencimiento', 'desc')
+                ->orderBy('odd.id')
+                ->get()
+                ->groupBy('order_detail_id');
+        }
+
+        // Fecha principal del producto: la más lejana entre los lotes
+        // efectivamente despachados. Se conserva el detalle completo por lote.
+        foreach ($order->details as $detail) {
+            $lotes = $lotesDespachadosPorDetalle->get($detail->id, collect())->values();
+            $fechas = $lotes->pluck('fecha_vencimiento')->filter()->sort()->values();
+            $detail->lotes_despachados = $lotes;
+            $detail->fecha_vencimiento_reporte = $fechas->isNotEmpty()
+                ? $fechas->last()
+                : $detail->fecha_vencimiento;
+        }
+
         return view('orders.edit', compact(
             'order', 'products', 'cajasInventario',
-            'separadoresInventario', 'suministrosDetalle'
+            'separadoresInventario', 'suministrosDetalle',
+            'lotesDespachadosPorDetalle'
         ));
     }
 
