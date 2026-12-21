@@ -1084,7 +1084,32 @@ public function pdfEncomienda(Order $order)
             ));
         }
 
-        return view($vista, compact('order', 'products', 'fefoPorDetalle'));
+        // LOCAL y ENCOMIENDA comparten el registro de suministros por detalle.
+        // Se cargan cajas, separadores y consumos existentes para que la vista
+        // pueda mostrar el formulario sin alterar el inventario al consultar.
+        $cajasInventario = Caja::where('activo', true)
+            ->whereRaw('LOWER(nombre) NOT LIKE ?', ['separador%'])
+            ->orderBy('nombre')
+            ->get();
+
+        $separadoresInventario = Caja::where('activo', true)
+            ->whereRaw('LOWER(nombre) LIKE ?', ['separador%'])
+            ->orderBy('nombre')
+            ->get();
+
+        $suministrosDetalle = DB::table('order_detail_supplies')
+            ->whereIn('order_detail_id', $order->details->pluck('id'))
+            ->get()
+            ->groupBy('order_detail_id');
+
+        return view($vista, compact(
+            'order',
+            'products',
+            'fefoPorDetalle',
+            'cajasInventario',
+            'separadoresInventario',
+            'suministrosDetalle'
+        ));
     }
 
     if ($tipo == 'EXPORTACION') {
