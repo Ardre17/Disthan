@@ -4,6 +4,10 @@
 
 @php
     $lcEsAdmin = strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin';
+    // Los importes visibles se calculan desde las cantidades realmente despachadas.
+    $lcSubtotalCalculado = (float) $order->details->sum(fn ($d) => (float) ($d->cantidad_despachada ?? 0) * (float) ($d->precio_unitario ?? 0));
+    $lcIgvCalculado = round($lcSubtotalCalculado * 0.18, 2);
+    $lcTotalCalculado = round($lcSubtotalCalculado + $lcIgvCalculado, 2);
 @endphp
 
 {{-- DISTAN: avance de armado sincronizado (independiente del despacho) --}}
@@ -30,6 +34,18 @@
 .lc-fefo-details summary{cursor:pointer;list-style:none;padding:9px 12px;font-size:11px;font-weight:800;color:#1e3a5f;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
 .lc-fefo-details summary::-webkit-details-marker{display:none}.lc-fefo-summary{color:#15803d;font-weight:700}.lc-fefo-warning{color:#b45309;background:#fff7ed;border-radius:20px;padding:3px 8px}
 .lc-fefo-retired{margin-top:8px;border:1px solid #bbd7c7;border-radius:9px;background:#f0fdf4;overflow:hidden}.lc-fefo-retired-title{padding:9px 12px;color:#166534;font-size:11px;font-weight:800}.lc-fefo-scroll{overflow-x:auto}.lc-fefo-table{width:100%;border-collapse:collapse;font-size:11px}.lc-fefo-table th{background:#eef3f9;color:#52647a;text-align:left;padding:7px 10px;white-space:nowrap}.lc-fefo-table td{padding:7px 10px;border-top:1px solid #edf1f6;white-space:nowrap}.lc-fefo-table .lc-fefo-take{font-weight:800;color:#166534}.lc-fefo-empty{padding:12px;color:#92400e;font-size:11px;background:#fffbeb}
+/* Suministros opcionales por producto LOCAL */
+.lc-supplies{margin:10px 0 4px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;}
+.lc-supplies-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.lc-supplies-head strong{font-size:12px;color:#1e3a5f}.lc-supplies-head small{font-size:10px;color:#64748b}
+.lc-supplies-grid{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(280px,1.2fr);gap:12px;}
+.lc-supply-field{display:flex;flex-direction:column;gap:6px;min-width:0}.lc-supply-field label{font-size:10px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.04em}
+.lc-supply-field select,.lc-supply-field input{width:100%;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;font-size:11px;color:#1e293b}
+.lc-separator-row{display:grid;grid-template-columns:minmax(0,1fr) 76px 30px;gap:6px;margin-bottom:6px;align-items:center}
+.lc-separator-remove{height:34px;border:1px solid #fecaca;border-radius:7px;background:#fff1f2;color:#be123c;font-size:18px;cursor:pointer}
+.lc-add-separator{margin-top:5px;padding:7px 10px;border:1px dashed #93c5fd;border-radius:7px;background:#eff6ff;color:#1d4ed8;font-size:10px;font-weight:800;cursor:pointer}
+.lc-supply-save{margin-top:10px;border:0;border-radius:7px;background:#0f766e;color:#fff;padding:8px 12px;font-size:11px;font-weight:800;cursor:pointer}
+@media(max-width:760px){.lc-supplies-grid{grid-template-columns:1fr}}
 .lc-action-select{max-width:118px;border:1px solid #cbd5e1;border-radius:7px;padding:6px 7px;background:#fff;color:#334155;font-size:11px;font-weight:700}
 @media print{.lc-fefo-details{break-inside:avoid}}
 
@@ -40,6 +56,21 @@
   <div class="dpl-progress"><i id="dplBar"></i></div><div class="dpl-pct" id="dplPercent">0%</div>
 </div>
 <script>
+function lcAgregarSeparador(detailId){
+    const list=document.getElementById('lc-separadores-'+detailId);
+    const tpl=document.getElementById('lc-separador-template-'+detailId);
+    if(!list||!tpl)return;
+    const idx=Date.now().toString()+Math.floor(Math.random()*1000).toString();
+    const html=tpl.innerHTML.replaceAll('__IDX__',idx);
+    list.insertAdjacentHTML('beforeend',html);
+}
+document.addEventListener('change',function(e){
+    if(e.target.matches('select[id^="lc-caja-"]')){
+        const id=e.target.id.replace('lc-caja-','');
+        const qty=document.getElementById('lc-caja-cantidad-'+id);
+        if(qty){qty.disabled=!e.target.value;if(!e.target.value)qty.value=1;}
+    }
+});
 (function(){
   const box=document.getElementById('distanPrepLive'); if(!box) return;
   const url=box.dataset.progressUrl;
@@ -169,6 +200,15 @@
           }
         }
       });
+      const subtotal=Array.from(document.querySelectorAll('.lc-row')).reduce((sum,row)=>sum+(Number(row.dataset.sub)||0),0);
+      const igv=Math.round(subtotal*18)/100;
+      const total=subtotal+igv;
+      const money=n=>'S/ '+n.toFixed(2);
+      const kSub=document.getElementById('lcKpiSubtotal'); if(kSub)kSub.textContent=money(subtotal);
+      const kTot=document.getElementById('lcKpiTotal'); if(kTot)kTot.textContent=money(total);
+      const sSub=document.getElementById('lcSummarySubtotal'); if(sSub)sSub.textContent=money(subtotal);
+      const sIgv=document.getElementById('lcSummaryIgv'); if(sIgv)sIgv.textContent=money(igv);
+      const sTot=document.getElementById('lcSummaryTotal'); if(sTot)sTot.textContent=money(total);
     }catch(e){ console.warn('No se pudo actualizar el avance de armado.',e); }
   }
   refreshPreparation();
@@ -947,8 +987,8 @@ hr.dv{border-top-color:#e8eef6;}
     <div class="lc-k t-blue"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-box"/></svg></div><div><small class="l">Productos</small><b>{{ $totalItems }}</b><small class="s">líneas de pedido</small></div></div>
     <div class="lc-k t-green"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-shield"/></svg></div><div><small class="l">Completos</small><b>{{ $completados }}</b><small class="s">ítems OK</small></div></div>
     <div class="lc-k t-red"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-alert"/></svg></div><div><small class="l">Pendientes</small><b>{{ $pendientes }}</b><small class="s">sin despachar</small></div></div>
-    <div class="lc-k t-orange t-money"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-money"/></svg></div><div><small class="l">Subtotal</small><b>S/ {{ number_format($order->subtotal,2) }}</b><small class="s">sin IGV</small></div></div>
-    <div class="lc-k t-navy t-money"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-money"/></svg></div><div><small class="l">Total</small><b>S/ {{ number_format($order->total,2) }}</b><small class="s">con IGV 18%</small></div></div>
+    <div class="lc-k t-orange t-money"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-money"/></svg></div><div><small class="l">Subtotal</small><b id="lcKpiSubtotal">S/ {{ number_format($lcSubtotalCalculado,2) }}</b><small class="s">sin IGV</small></div></div>
+    <div class="lc-k t-navy t-money"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-money"/></svg></div><div><small class="l">Total</small><b id="lcKpiTotal">S/ {{ number_format($lcTotalCalculado,2) }}</b><small class="s">con IGV 18%</small></div></div>
 </div>
 
 {{-- ══════════ PERSONAL QUE ARMÓ + TIEMPO DE ARMADO ══════════ --}}
@@ -1162,7 +1202,7 @@ hr.dv{border-top-color:#e8eef6;}
 
                 $lcArmoN  = $lcArmo($item);
                 $lcUltD   = $lcDesp > 0 ? ($item->updated_at ?? null) : null;
-                $lcSubt   = $item->subtotal ?? ($item->cantidad_despachada * $item->precio_unitario);
+                $lcSubt   = round($lcDesp * (float) ($item->precio_unitario ?? 0), 2);
                 $lcStockRaw = $item->product->stock ?? null;
                 $lcStockCero = $lcStockRaw !== null && (float) $lcStockRaw <= 0;
                 $lcPerdidaItem = ((bool) ($item->despacho_confirmado ?? false) || !empty($item->informacion_migrada_at) || ($lcStockCero && $lcPend > 0))
@@ -1374,6 +1414,63 @@ hr.dv{border-top-color:#e8eef6;}
                                 </div>
                             </div>
                         @endif
+                        @if($lcEsAdmin)
+                            @php
+                                $lcConsumos = collect(($suministrosDetalle ?? collect())->get($item->id, collect()));
+                                $lcCajaConsumo = $lcConsumos->firstWhere('tipo_material', 'CAJA');
+                                $lcSeparadoresConsumo = $lcConsumos->where('tipo_material', 'SEPARADOR')->values();
+                            @endphp
+                            <div class="lc-supplies">
+                                <div class="lc-supplies-head">
+                                    <strong>📦 Suministros opcionales de este producto</strong>
+                                    <small>El consumo se descuenta al guardar; solo se ajusta la diferencia.</small>
+                                </div>
+                                <div class="lc-supplies-grid">
+                                    <div class="lc-supply-field">
+                                        <label for="lc-caja-{{ $item->id }}">Caja utilizada</label>
+                                        <select id="lc-caja-{{ $item->id }}" name="caja_id" form="form-{{ $item->id }}">
+                                            <option value="">No utiliza caja</option>
+                                            @foreach(($cajasInventario ?? collect()) as $lcCaja)
+                                                <option value="{{ $lcCaja->id }}" @selected((int)($lcCajaConsumo->caja_id ?? 0) === (int)$lcCaja->id)>{{ $lcCaja->nombre }} · Stock: {{ number_format($lcCaja->stock_actual, 0) }}</option>
+                                            @endforeach
+                                        </select>
+                                        <label for="lc-caja-cantidad-{{ $item->id }}">Cantidad de cajas</label>
+                                        <input id="lc-caja-cantidad-{{ $item->id }}" type="number" min="1" step="1" name="caja_cantidad" form="form-{{ $item->id }}" value="{{ $lcCajaConsumo->cantidad ?? 1 }}" {{ $lcCajaConsumo ? '' : 'disabled' }}>
+                                    </div>
+                                    <div class="lc-supply-field">
+                                        <label>Separadores utilizados</label>
+                                        <div id="lc-separadores-{{ $item->id }}">
+                                            @foreach($lcSeparadoresConsumo as $lcIdx => $lcSep)
+                                                <div class="lc-separator-row">
+                                                    <select name="separadores[{{ $lcIdx }}][caja_id]" form="form-{{ $item->id }}">
+                                                        <option value="">Seleccionar separador</option>
+                                                        @foreach(($separadoresInventario ?? collect()) as $lcSepInv)
+                                                            <option value="{{ $lcSepInv->id }}" @selected((int)$lcSep->caja_id === (int)$lcSepInv->id)>{{ $lcSepInv->nombre }} · Stock: {{ number_format($lcSepInv->stock_actual, 0) }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <input type="number" min="1" step="1" name="separadores[{{ $lcIdx }}][cantidad]" form="form-{{ $item->id }}" value="{{ $lcSep->cantidad }}" aria-label="Cantidad de separadores">
+                                                    <button type="button" class="lc-separator-remove" onclick="this.parentElement.remove()" title="Quitar">×</button>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                        <button type="button" class="lc-add-separator" onclick="lcAgregarSeparador({{ $item->id }})">＋ Agregar separador</button>
+                                    </div>
+                                </div>
+                                <button type="button" class="lc-supply-save" onclick="document.getElementById('form-{{ $item->id }}').requestSubmit()">Guardar suministros y cambios del producto</button>
+                            </div>
+                            <template id="lc-separador-template-{{ $item->id }}">
+                                <div class="lc-separator-row">
+                                    <select name="separadores[__IDX__][caja_id]" form="form-{{ $item->id }}">
+                                        <option value="">Seleccionar separador</option>
+                                        @foreach(($separadoresInventario ?? collect()) as $lcSepInv)
+                                            <option value="{{ $lcSepInv->id }}">{{ $lcSepInv->nombre }} · Stock: {{ number_format($lcSepInv->stock_actual, 0) }}</option>
+                                        @endforeach
+                                    </select>
+                                    <input type="number" min="1" step="1" name="separadores[__IDX__][cantidad]" form="form-{{ $item->id }}" value="1" aria-label="Cantidad de separadores">
+                                    <button type="button" class="lc-separator-remove" onclick="this.parentElement.remove()" title="Quitar">×</button>
+                                </div>
+                            </template>
+                        @endif
                     </td>
                 </tr>
             @endforeach
@@ -1412,10 +1509,10 @@ hr.dv{border-top-color:#e8eef6;}
             <div class="lc-box">
                 <h4>Importes</h4>
                 <table class="summary-table">
-                    <tr><td>Subtotal</td><td>S/ {{ number_format($order->subtotal,2) }}</td></tr>
-                    <tr><td>IGV (18%)</td><td>S/ {{ number_format($order->igv,2) }}</td></tr>
+                    <tr><td>Subtotal</td><td id="lcSummarySubtotal">S/ {{ number_format($lcSubtotalCalculado,2) }}</td></tr>
+                    <tr><td>IGV (18%)</td><td id="lcSummaryIgv">S/ {{ number_format($lcIgvCalculado,2) }}</td></tr>
                     <tr><td style="color:#b91c1c;font-weight:700;">Monto de pérdida</td><td style="color:#b91c1c;font-weight:800;">S/ {{ number_format($lcMontoPerdidaOrden,2) }}</td></tr>
-                    <tr class="total-row"><td>TOTAL</td><td>S/ {{ number_format($order->total,2) }}</td></tr>
+                    <tr class="total-row"><td>TOTAL</td><td id="lcSummaryTotal">S/ {{ number_format($lcTotalCalculado,2) }}</td></tr>
                 </table>
 
                 <hr class="dv">
