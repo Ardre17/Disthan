@@ -229,8 +229,10 @@
     gap:6px;align-items:center;
 }
 .phead{
-    background:#f1f5f9;border-radius:8px;padding:8px 10px;margin-bottom:6px;
-    font-size:10.5px;font-weight:700;color:#475569;text-align:center;
+    position:sticky;top:0;z-index:20;
+    background:#e8eef6;border:1px solid #d5deea;border-radius:8px;padding:9px 10px;margin-bottom:6px;
+    font-size:10.5px;font-weight:800;color:#334155;text-align:center;
+    box-shadow:0 2px 5px rgba(15,23,42,.08);
 }
 .phead > :nth-child(2){text-align:left;}
 .prod-item{
@@ -268,9 +270,20 @@
 .sq-btn:hover{background:#f1f5f9;}
 .sq-btn.primary{background:#2563eb;border-color:#2563eb;color:#fff;}
 .sq-btn.primary:hover{background:#1d4ed8;}
-.prow-extra{display:none;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;color:#64748b;}
+.prow-extra{display:flex;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;color:#64748b;}
+/* El panel de suministros debe quedar visible sin abrir "Más opciones". */
+.prod-item .prow-extra{display:flex !important;}
 .prod-item.open .prow-extra{display:flex;}
-.prow-extra .finput{width:90px;text-align:center;}
+.prow-extra .finput{width:100%;text-align:left;}
+.enc-supply-editor{flex:1 1 100%;display:grid;grid-template-columns:minmax(180px,1fr) minmax(260px,1.5fr);gap:12px;width:100%;padding:12px;background:#f8fafc;border:1px solid #dbe5f0;border-radius:10px;}
+.enc-supply-title{grid-column:1/-1;font-weight:800;color:#0f172a;font-size:12px;}
+.enc-supply-field label{display:block;font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin:0 0 4px;}
+.enc-supply-field input,.enc-supply-field select{width:100%;min-width:0;}
+.enc-separator-row{display:grid;grid-template-columns:minmax(0,1fr) 82px 30px;gap:6px;margin-bottom:6px;align-items:center;}
+.enc-separator-remove{height:32px;border:0;border-radius:7px;background:#fee2e2;color:#b91c1c;font-weight:800;cursor:pointer;}
+.enc-add-separator{border:1px solid #0f766e;background:#fff;color:#0f766e;border-radius:7px;padding:7px 10px;font-size:11px;font-weight:800;cursor:pointer;margin-top:5px;}
+.enc-save-detail{border:0;border-radius:7px;background:#0f766e;color:#fff;padding:8px 12px;font-weight:800;font-size:11px;cursor:pointer;}
+@media(max-width:700px){.enc-supply-editor{grid-template-columns:1fr;}.phead{position:static;}}
 .falt-tag{font-size:10px;font-weight:700;color:#b91c1c;background:#fee2e2;padding:1px 7px;border-radius:99px;}
 
 /* Productos en móvil → tarjeta */
@@ -706,6 +719,9 @@
                 $pesoEmb    = isset($item->product->peso) ? ($item->product->peso / 1000) * $enBultos : 0;
                 $bultosStr  = count($bultosUsados) ? implode(', ', array_unique($bultosUsados)) : 'Sin bulto';
                 $rowClass   = $pct >= 100 ? 'row-ok' : ($pct > 0 ? 'row-part' : 'row-pend');
+                $consumosItem = collect(($suministrosDetalle ?? collect())->get($item->id, collect()));
+                $consumoCaja = $consumosItem->firstWhere('tipo_material', 'CAJA');
+                $consumosSeparadores = $consumosItem->where('tipo_material', 'SEPARADOR')->values();
             @endphp
 
             <form method="POST" action="{{ route('orders.updateDetail',$item) }}"
@@ -760,7 +776,7 @@
                     </div>
 
                     <div class="c-act">
-                        <button type="submit" class="sq-btn primary" title="Guardar cambios"><svg class="ic"><use href="#i-file"/></svg></button>
+                        <a href="{{ route('orders.etiqueta.local', $item) }}" target="_blank" rel="noopener" class="sq-btn primary" title="Imprimir etiqueta"><svg class="ic"><use href="#i-print"/></svg></a>
                         <button type="button" class="sq-btn js-more" title="Más opciones"><svg class="ic"><use href="#i-more"/></svg></button>
                     </div>
                 </div>
@@ -822,13 +838,60 @@
                 </div>
 
                 <div class="prow-extra">
-                    <label for="pu{{ $item->id }}">Precio unitario (S/)</label>
-                    <input type="number" id="pu{{ $item->id }}" name="precio_unitario" class="finput"
-                           min="0" step="0.01" value="{{ number_format($precioUnitario, 2, '.', '') }}">
+                    <div style="min-width:150px;">
+                        <label for="pu{{ $item->id }}">Precio unitario (S/)</label>
+                        <input type="number" id="pu{{ $item->id }}" name="precio_unitario" class="finput"
+                               min="0" step="0.01" value="{{ number_format($precioUnitario, 2, '.', '') }}">
+                    </div>
                     @if($faltante > 0)
                         <span class="falt-tag">Faltan {{ number_format($faltante, 2) }} en bultos</span>
                     @endif
-                    <span style="margin-left:auto;">Guarda los cambios con el botón azul</span>
+
+                    <div class="enc-supply-editor">
+                        <div class="enc-supply-title">📦 Suministros utilizados en este producto <span style="font-weight:500;color:#64748b;">· el inventario se ajusta al guardar</span></div>
+                        <div class="enc-supply-field">
+                            <label for="encCaja{{ $item->id }}">Caja utilizada (opcional)</label>
+                            <select id="encCaja{{ $item->id }}" name="caja_id" class="finput" onchange="encToggleCajaCantidad(this)">
+                                <option value="">No utiliza caja</option>
+                                @foreach(($cajasInventario ?? collect()) as $cajaInv)
+                                    <option value="{{ $cajaInv->id }}" @selected((int)($consumoCaja->caja_id ?? 0) === (int)$cajaInv->id)>{{ $cajaInv->nombre }} · Stock: {{ number_format($cajaInv->stock_actual,0) }}</option>
+                                @endforeach
+                            </select>
+                            <label style="margin-top:8px;" for="encCajaQty{{ $item->id }}">Cantidad de cajas usadas</label>
+                            <input id="encCajaQty{{ $item->id }}" type="number" min="1" step="1" name="caja_cantidad" class="finput" value="{{ $consumoCaja->cantidad ?? 1 }}" @disabled(!$consumoCaja)>
+                        </div>
+                        <div class="enc-supply-field">
+                            <label>Separadores utilizados</label>
+                            <div class="enc-separators-list" data-enc-separators>
+                                @foreach($consumosSeparadores as $idx => $sep)
+                                    <div class="enc-separator-row">
+                                        <select name="separadores[{{ $idx }}][caja_id]" class="finput">
+                                            <option value="">Seleccionar separador</option>
+                                            @foreach(($separadoresInventario ?? collect()) as $sepInv)
+                                                <option value="{{ $sepInv->id }}" @selected((int)$sep->caja_id === (int)$sepInv->id)>{{ $sepInv->nombre }} · Stock: {{ number_format($sepInv->stock_actual,0) }}</option>
+                                            @endforeach
+                                        </select>
+                                        <input type="number" min="1" step="1" name="separadores[{{ $idx }}][cantidad]" class="finput" value="{{ $sep->cantidad }}" aria-label="Cantidad de separadores">
+                                        <button type="button" class="enc-separator-remove" onclick="this.closest('.enc-separator-row').remove()" title="Quitar separador">×</button>
+                                    </div>
+                                @endforeach
+                            </div>
+                            <button type="button" class="enc-add-separator" onclick="encAgregarSeparador(this, {{ $item->id }})">＋ Agregar separador</button>
+                            <template data-enc-separator-template>
+                                <div class="enc-separator-row">
+                                    <select name="separadores[__INDEX__][caja_id]" class="finput">
+                                        <option value="">Seleccionar separador</option>
+                                        @foreach(($separadoresInventario ?? collect()) as $sepInv)
+                                            <option value="{{ $sepInv->id }}">{{ $sepInv->nombre }} · Stock: {{ number_format($sepInv->stock_actual,0) }}</option>
+                                        @endforeach
+                                    </select>
+                                    <input type="number" min="1" step="1" name="separadores[__INDEX__][cantidad]" class="finput" value="1" aria-label="Cantidad de separadores">
+                                    <button type="button" class="enc-separator-remove" onclick="this.closest('.enc-separator-row').remove()" title="Quitar separador">×</button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                    <button type="submit" class="enc-save-detail">💾 Guardar cambios del producto</button>
                 </div>
             </form>
             @endforeach
@@ -1078,6 +1141,24 @@
 </div>
 
 </div>
+<script>
+function encToggleCajaCantidad(select){
+    const form=select.closest('form');
+    const qty=form ? form.querySelector('input[name="caja_cantidad"]') : null;
+    if(qty){qty.disabled=!select.value;if(select.value && Number(qty.value)<=0)qty.value=1;}
+}
+function encAgregarSeparador(button, detailId){
+    const form=button.closest('form');
+    const list=form ? form.querySelector('[data-enc-separators]') : null;
+    const template=form ? form.querySelector('[data-enc-separator-template]') : null;
+    if(!list || !template) return;
+    const index=Date.now().toString()+Math.floor(Math.random()*1000).toString();
+    const html=template.innerHTML.replaceAll('__INDEX__',index);
+    const wrap=document.createElement('div');wrap.innerHTML=html.trim();
+    list.appendChild(wrap.firstElementChild);
+}
+</script>
+
 <script>
 function confirmarCierre(){
     @php
