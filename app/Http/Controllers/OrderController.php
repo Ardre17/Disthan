@@ -932,7 +932,7 @@ public function pdfEncomienda(Order $order)
         ));
     }
 
-    if ($tipo == 'LOCAL') {
+    if (in_array($tipo, ['LOCAL', 'ENCOMIENDA'], true)) {
         // Existencias reales por lote y ubicación para mostrar la ruta FEFO
         // en la vista local. Esta consulta es informativa: no reserva ni
         // descuenta inventario.
@@ -1054,11 +1054,8 @@ public function pdfEncomienda(Order $order)
             }
         }
 
-        return view('orders.edit_local', compact('order', 'products', 'fefoPorDetalle'));
-    }
-
-    if ($tipo == 'ENCOMIENDA') {
-        return view('orders.edit_encomienda', compact('order','products'));
+        $vista = $tipo === 'LOCAL' ? 'orders.edit_local' : 'orders.edit_encomienda';
+        return view($vista, compact('order', 'products', 'fefoPorDetalle'));
     }
 
     if ($tipo == 'EXPORTACION') {
