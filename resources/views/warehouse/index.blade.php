@@ -1299,6 +1299,14 @@
 
                                     @php
                                         $espaciosFila = $espaciosPorFila[$fila] ?? $espacios;
+
+                                        // A5 existe únicamente en el Nivel 1.
+                                        if ($nivel !== 1 && $fila === 'A') {
+                                            $espaciosFila = array_values(array_filter(
+                                                $espaciosFila,
+                                                fn ($espacio) => $espacio !== 5
+                                            ));
+                                        }
                                     @endphp
 
                                     <div class="wh-sector" data-sector-key="{{ $fila }}">
@@ -1332,7 +1340,7 @@
 
                                         </div>
 
-                                        <div class="wh-racks" style="grid-template-columns:{{ $fila === 'A' ? 'repeat(' . (count($espaciosFila) - 1) . ',minmax(0,1fr)) minmax(0,.5fr)' : 'repeat(' . count($espaciosFila) . ',minmax(0,1fr))' }};">
+                                        <div class="wh-racks" style="grid-template-columns:{{ ($fila === 'A' && $nivel === 1) ? 'repeat(' . (count($espaciosFila) - 1) . ',minmax(0,1fr)) minmax(0,.5fr)' : 'repeat(' . count($espaciosFila) . ',minmax(0,1fr))' }};">
 
                                             @foreach($espaciosFila as $espacio)
 
