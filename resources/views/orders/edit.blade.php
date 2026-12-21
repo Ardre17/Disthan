@@ -2187,7 +2187,9 @@ html, body {
                         $ocSinStock  = $ocStockCero && $ocPend > 0;
                         $ocPalH      = $ocPalHue($detail->paleta);
 
-                        $ocVenc = $detail->fecha_vencimiento ?? ($detail->product->fecha_vencimiento ?? null);
+                        $ocLotesDespachados = collect($detail->lotes_despachados ?? []);
+                        $ocVenc = $detail->fecha_vencimiento_reporte
+                            ?? ($detail->fecha_vencimiento ?? ($detail->product->fecha_vencimiento ?? null));
                         $ocVencado = $ocVenc && \Carbon\Carbon::parse($ocVenc)->isPast();
 
                         $ocImg = $detail->product->imagen ?? $detail->product->image ?? $detail->product->foto ?? null;
@@ -2250,8 +2252,35 @@ html, body {
                             </div>
                         </td>
 
-                        <td class="oc-num">{{ $detail->lote ?: '—' }}</td>
-                        <td class="oc-num" @if($ocVencado) style="color:#dc2626;font-weight:700;" title="Vencido" @endif>{{ $ocFecha($ocVenc) }}</td>
+                        <td class="oc-num" style="min-width:150px;">
+                            @if($ocLotesDespachados->isNotEmpty())
+                                <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-start;">
+                                    @foreach($ocLotesDespachados as $loteDespachado)
+                                        <span style="display:inline-block;padding:3px 7px;border-radius:6px;background:#eef2ff;color:#3730a3;font-size:11px;font-weight:700;">
+                                            {{ $loteDespachado->lote ?: 'SIN LOTE' }} · {{ $ocN($loteDespachado->cantidad) }} un.
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @else
+                                {{ $detail->lote ?: '—' }}
+                            @endif
+                        </td>
+                        <td class="oc-num" @if($ocVencado) style="color:#dc2626;font-weight:700;" title="Vencido" @endif>
+                            @if($ocLotesDespachados->isNotEmpty())
+                                <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start;">
+                                    @foreach($ocLotesDespachados as $loteDespachado)
+                                        <span style="font-size:11px;white-space:nowrap;">
+                                            {{ $loteDespachado->lote ?: 'SIN LOTE' }}: {{ $ocFecha($loteDespachado->fecha_vencimiento) }}
+                                        </span>
+                                    @endforeach
+                                    <span style="margin-top:3px;padding:3px 7px;border-radius:6px;background:#dcfce7;color:#166534;font-size:10px;font-weight:800;">
+                                        PRINCIPAL: {{ $ocFecha($ocVenc) }}
+                                    </span>
+                                </div>
+                            @else
+                                {{ $ocFecha($ocVenc) }}
+                            @endif
+                        </td>
 
                         <td>
                             <div class="oc-octos-imgs">
