@@ -189,6 +189,49 @@ class WarehouseController extends Controller
                 }
             }
 
+            // Detectar saldo que ya fue trasladado a PICKING desde esta u otra ubicación.
+            // Si el usuario vuelve a asignar ese mismo lote, se debe mover ese saldo,
+            // no contabilizarlo como una entrada nueva ni duplicarlo.
+            $pickingTransfers = [];
+            $pickingCreditsByProduct = [];
+            $pickingRows = WarehouseStock::where('ubicacion_id', $picking->id)
+                ->orderBy('id')->lockForUpdate()->get();
+
+            $pickingAvailable = $pickingRows->mapWithKeys(fn ($row) => [$row->id => (float) $row->cantidad])->all();
+            foreach ($incoming as $index => $partida) {
+                $remainingToRestore = (float) $partida['cantidad'];
+                $targetLot = trim((string) ($partida['lote'] ?? ''));
+                $targetDate = !empty($partida['fecha_vencimiento'])
+                    ? \Carbon\Carbon::parse($partida['fecha_vencimiento'])->format('Y-m-d')
+                    : null;
+
+                foreach ($pickingRows as $pickingRow) {
+                    if ($remainingToRestore <= 0.000001) break;
+                    if ((int) $pickingRow->product_id !== (int) $partida['product_id']) continue;
+                    if (trim((string) ($pickingRow->lote ?? '')) !== $targetLot) continue;
+                    $pickingDate = $pickingRow->fecha_vencimiento
+                        ? \Carbon\Carbon::parse($pickingRow->fecha_vencimiento)->format('Y-m-d')
+                        : null;
+                    if ($pickingDate !== $targetDate) continue;
+
+                    // Solo mover partidas de PICKING sin referencias históricas propias.
+                    $hasPickingReservation = $hasReservations && DB::table('order_stock_reservations')
+                        ->where('almacen_existencia_id', $pickingRow->id)->exists();
+                    $hasPickingRetirement = $hasPickings && DB::table('order_reservation_pickings')
+                        ->where('almacen_existencia_id', $pickingRow->id)->exists();
+                    if ($hasPickingReservation || $hasPickingRetirement) continue;
+
+                    $availableHere = (float) ($pickingAvailable[$pickingRow->id] ?? 0.0);
+                    $take = min($remainingToRestore, $availableHere);
+                    if ($take <= 0.000001) continue;
+                    $pickingTransfers[$index][] = ['id' => $pickingRow->id, 'quantity' => $take];
+                    $pickingCreditsByProduct[$partida['product_id']] =
+                        ($pickingCreditsByProduct[$partida['product_id']] ?? 0.0) + $take;
+                    $pickingAvailable[$pickingRow->id] = $availableHere - $take;
+                    $remainingToRestore -= $take;
+                }
+            }
+
             // Validar stock global considerando partidas históricas que se trasladarán a PICKING.
             $proposedByProduct = [];
             foreach ($remainingExisting as $row) {
@@ -203,10 +246,27 @@ class WarehouseController extends Controller
                 $product = Product::whereKey($productId)->lockForUpdate()->firstOrFail();
                 $outside = (float) WarehouseStock::where('product_id', $productId)
                     ->where('ubicacion_id', '!=', $location->id)->sum('cantidad');
+                // Restar del cálculo el saldo de PICKING que se está trasladando a esta ubicación.
+                $outside -= (float) ($pickingCreditsByProduct[$productId] ?? 0.0);
+                $outside = max(0.0, $outside);
                 if ($outside + $quantity > (float) $product->stock + 0.000001) {
                     throw ValidationException::withMessages([
                         'partidas' => "El producto {$product->nombre} supera su stock global disponible al guardar esta ubicación.",
                     ]);
+                }
+            }
+
+            // Aplicar los traslados desde PICKING después de validar el stock global.
+            foreach ($pickingTransfers as $transfers) {
+                foreach ($transfers as $transfer) {
+                    $source = WarehouseStock::whereKey($transfer['id'])->lockForUpdate()->first();
+                    if (!$source) continue;
+                    $source->cantidad = max(0.0, (float) $source->cantidad - (float) $transfer['quantity']);
+                    if ((float) $source->cantidad <= 0.000001) {
+                        $source->delete();
+                    } else {
+                        $source->save();
+                    }
                 }
             }
 
