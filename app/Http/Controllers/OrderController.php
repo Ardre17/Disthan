@@ -316,15 +316,31 @@ public function etiqueta(OrderDetail $item)
                 : $observacionesActuales . "\n" . $notaCierre;
         }
 
-        // LOCAL: sincronizar los importes del encabezado antes de cerrar.
-        // Los subtotales de cada detalle ya representan la cantidad realmente
-        // despachada por producto; no se recalcula ni altera ENCOMIENDA.
+        // LOCAL: el retiro real se registra en order_reservation_pickings.
+        // cantidad_despachada/subtotal pueden seguir en cero porque el retiro
+        // Mobile no pasa por la confirmación formal de despacho. Por eso el
+        // importe se calcula con la cantidad efectivamente retirada por línea.
+        // Si una línea no tiene pickings, se conserva el respaldo histórico
+        // de cantidad_despachada. ENCOMIENDA no se modifica.
         if ($tipoOrden === 'LOCAL') {
-            $subtotalLocal = (float) OrderDetail::where('order_id', $lockedOrder->id)
-                ->sum('subtotal');
+            $subtotalLocal = 0.0;
+
+            foreach ($details as $detail) {
+                $cantidadRetirada = (float) DB::table('order_reservation_pickings')
+                    ->where('order_detail_id', $detail->id)
+                    ->sum('cantidad');
+
+                if ($cantidadRetirada <= 0) {
+                    $cantidadRetirada = (float) ($detail->cantidad_despachada ?? 0);
+                }
+
+                $subtotalLocal += $cantidadRetirada * (float) ($detail->precio_unitario ?? 0);
+            }
+
+            $subtotalLocal = round($subtotalLocal, 2);
             $igvLocal = round($subtotalLocal * 0.18, 2);
 
-            $lockedOrder->subtotal = round($subtotalLocal, 2);
+            $lockedOrder->subtotal = $subtotalLocal;
             $lockedOrder->igv = $igvLocal;
             $lockedOrder->total = round($subtotalLocal + $igvLocal, 2);
         }
