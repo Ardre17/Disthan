@@ -264,8 +264,8 @@ class MobileOrderController extends Controller
         abort_unless((int) $detail->order_id === (int) $order->id, 404);
 
         $tipoOrden = strtoupper(trim((string) ($order->tipo_orden ?? '')));
-        abort_unless(in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true), 422,
-            'El retiro por reservas móviles solo está habilitado para pedidos LOCAL y ENCOMIENDA.');
+        abort_unless(in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA', 'SUPERMERCADO'], true), 422,
+            'El retiro por reservas móviles solo está habilitado para pedidos LOCAL, ENCOMIENDA y SUPERMERCADO.');
 
         if (!Schema::hasColumn('order_details', 'cantidad_preparada')
             || !Schema::hasTable('order_stock_reservations')
