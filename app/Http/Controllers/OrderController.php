@@ -316,6 +316,19 @@ public function etiqueta(OrderDetail $item)
                 : $observacionesActuales . "\n" . $notaCierre;
         }
 
+        // LOCAL: sincronizar los importes del encabezado antes de cerrar.
+        // Los subtotales de cada detalle ya representan la cantidad realmente
+        // despachada por producto; no se recalcula ni altera ENCOMIENDA.
+        if ($tipoOrden === 'LOCAL') {
+            $subtotalLocal = (float) OrderDetail::where('order_id', $lockedOrder->id)
+                ->sum('subtotal');
+            $igvLocal = round($subtotalLocal * 0.18, 2);
+
+            $lockedOrder->subtotal = round($subtotalLocal, 2);
+            $lockedOrder->igv = $igvLocal;
+            $lockedOrder->total = round($subtotalLocal + $igvLocal, 2);
+        }
+
         $lockedOrder->estado = 'COMPLETO';
 
         // Registrar la fecha real del primer cierre sin sobrescribirla
@@ -1084,32 +1097,7 @@ public function pdfEncomienda(Order $order)
             ));
         }
 
-        // LOCAL y ENCOMIENDA comparten el registro de suministros por detalle.
-        // Se cargan cajas, separadores y consumos existentes para que la vista
-        // pueda mostrar el formulario sin alterar el inventario al consultar.
-        $cajasInventario = Caja::where('activo', true)
-            ->whereRaw('LOWER(nombre) NOT LIKE ?', ['separador%'])
-            ->orderBy('nombre')
-            ->get();
-
-        $separadoresInventario = Caja::where('activo', true)
-            ->whereRaw('LOWER(nombre) LIKE ?', ['separador%'])
-            ->orderBy('nombre')
-            ->get();
-
-        $suministrosDetalle = DB::table('order_detail_supplies')
-            ->whereIn('order_detail_id', $order->details->pluck('id'))
-            ->get()
-            ->groupBy('order_detail_id');
-
-        return view($vista, compact(
-            'order',
-            'products',
-            'fefoPorDetalle',
-            'cajasInventario',
-            'separadoresInventario',
-            'suministrosDetalle'
-        ));
+        return view($vista, compact('order', 'products', 'fefoPorDetalle'));
     }
 
     if ($tipo == 'EXPORTACION') {
