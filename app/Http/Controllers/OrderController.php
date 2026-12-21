@@ -1055,6 +1055,35 @@ public function pdfEncomienda(Order $order)
         }
 
         $vista = $tipo === 'LOCAL' ? 'orders.edit_local' : 'orders.edit_encomienda';
+
+        // Suministros exclusivos de la vista ENCOMIENDA. Se reutiliza el
+        // inventario de cajas/separadores y el consumo por detalle existente.
+        if ($tipo === 'ENCOMIENDA') {
+            $cajasInventario = Caja::where('activo', true)
+                ->whereRaw('LOWER(nombre) NOT LIKE ?', ['separador%'])
+                ->orderBy('nombre')
+                ->get();
+
+            $separadoresInventario = Caja::where('activo', true)
+                ->whereRaw('LOWER(nombre) LIKE ?', ['separador%'])
+                ->orderBy('nombre')
+                ->get();
+
+            $suministrosDetalle = DB::table('order_detail_supplies')
+                ->whereIn('order_detail_id', $order->details->pluck('id'))
+                ->get()
+                ->groupBy('order_detail_id');
+
+            return view($vista, compact(
+                'order',
+                'products',
+                'fefoPorDetalle',
+                'cajasInventario',
+                'separadoresInventario',
+                'suministrosDetalle'
+            ));
+        }
+
         return view($vista, compact('order', 'products', 'fefoPorDetalle'));
     }
 
@@ -1272,7 +1301,11 @@ public function updateDetail(Request $request, OrderDetail $detail)
                     'caja_id' => $material->id,
                     'tipo' => $diferencia > 0 ? 'SALIDA' : 'ENTRADA',
                     'cantidad' => abs($diferencia),
-                    'motivo' => 'Despacho supermercado',
+                    'motivo' => strtoupper(trim((string) $detail->order->tipo_orden)) === 'ENCOMIENDA'
+                        ? 'Consumo de suministros - Encomienda'
+                        : (strtoupper(trim((string) $detail->order->tipo_orden)) === 'LOCAL'
+                            ? 'Consumo de suministros - Local'
+                            : 'Despacho supermercado'),
                     'referencia' => 'Orden ' . $detail->order_id . ' / Detalle ' . $detail->id . ' / ' . $tipoMaterial,
                     'saldo_post' => $nuevoSaldo,
                 ]);
