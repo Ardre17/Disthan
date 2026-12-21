@@ -49,7 +49,13 @@
 
     // Partidas serializadas para el modal y el panel lateral
     $mapPartidas = function ($partidas) {
-        return $partidas->map(function ($item) {
+        // Mostrar y administrar únicamente existencias con saldo físico positivo.
+        // Las filas en cero se conservan en BD para trazabilidad, pero no deben
+        // aparecer como mercancía presente en el plano ni en el panel lateral.
+        return $partidas
+            ->filter(fn ($item) => (float) $item->cantidad > 0.000001)
+            ->values()
+            ->map(function ($item) {
             return [
                 'product_id'        => $item->product_id,
                 'product_nombre'    => optional($item->product)->nombre,
@@ -1376,7 +1382,7 @@
                                                                 $cantidadTotal = $partidas->sum('cantidad');
 
                                                                 $etiq = $ocupada
-                                                                    ? $partidas->count() . ' partidas · ' . number_format((float)$cantidadTotal, 2) . ' u.'
+                                                                    ? $partidas->filter(fn ($item) => (float) $item->cantidad > 0.000001)->count() . ' partidas · ' . number_format((float)$cantidadTotal, 2) . ' u.'
                                                                     : '— libre';
 
                                                                 $cid = $cell ? $cell->id : '';
