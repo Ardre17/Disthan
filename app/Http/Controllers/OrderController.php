@@ -258,8 +258,11 @@ public function etiqueta(OrderDetail $item)
         $tipoOrden = strtoupper(trim((string) $lockedOrder->tipo_orden));
         $esLocalOEncomiendaAdmin = $esAdmin
             && in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true);
+        // SUPERMERCADO también permite cierre administrativo con faltantes,
+        // aunque todavía no exista un despacho formal.
+        $esSupermercadoAdmin = $esAdmin && $tipoOrden === 'SUPERMERCADO';
 
-        if (!$esLocalOEncomiendaAdmin && ($totalDespachado <= 0 || !$tieneDespacho)) {
+        if (!$esLocalOEncomiendaAdmin && !$esSupermercadoAdmin && ($totalDespachado <= 0 || !$tieneDespacho)) {
             throw ValidationException::withMessages([
                 'order' => 'No se puede cerrar el pedido porque todavía no existe un despacho físico confirmado.',
             ]);
@@ -1169,10 +1172,10 @@ public function pdfEncomienda(Order $order)
 }
 
 
-/** Existencias ubicadas disponibles para asignación manual en pedidos LOCAL y ENCOMIENDA. */
+/** Existencias ubicadas disponibles para asignación manual en pedidos LOCAL, ENCOMIENDA y SUPERMERCADO. */
 public function localReservationStocks(OrderDetail $detail)
 {
-    abort_unless(in_array(strtoupper(trim((string) $detail->order->tipo_orden)), ['LOCAL', 'ENCOMIENDA'], true), 404);
+    abort_unless(in_array(strtoupper(trim((string) $detail->order->tipo_orden)), ['LOCAL', 'ENCOMIENDA', 'SUPERMERCADO'], true), 404);
     abort_unless(strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin', 403);
 
     $stocks = DB::table('almacen_existencias as ae')
@@ -1198,10 +1201,10 @@ public function localReservationStocks(OrderDetail $detail)
     })]);
 }
 
-/** Guarda la asignación manual de partidas LOCAL y ENCOMIENDA sin descontar inventario. */
+/** Guarda la asignación manual de partidas sin descontar inventario. */
 public function saveLocalReservations(Request $request, OrderDetail $detail)
 {
-    abort_unless(in_array(strtoupper(trim((string) $detail->order->tipo_orden)), ['LOCAL', 'ENCOMIENDA'], true), 404);
+    abort_unless(in_array(strtoupper(trim((string) $detail->order->tipo_orden)), ['LOCAL', 'ENCOMIENDA', 'SUPERMERCADO'], true), 404);
     abort_unless(strtolower(trim((string) (auth()->user()->role ?? ''))) === 'admin', 403);
     $data = $request->validate(['partidas'=>'required|array','partidas.*.existencia_id'=>'required|integer|exists:almacen_existencias,id','partidas.*.cantidad'=>'required|numeric|gt:0']);
 
