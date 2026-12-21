@@ -90,7 +90,7 @@
     @if($errors->any())<div class="flash error">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
 
     @php
-        $usaRetiroPorReserva = in_array(strtoupper(trim((string) ($order->tipo_orden ?? ''))), ['LOCAL', 'ENCOMIENDA'], true);
+        $usaRetiroPorReserva = in_array(strtoupper(trim((string) ($order->tipo_orden ?? ''))), ['LOCAL', 'ENCOMIENDA', 'SUPERMERCADO'], true);
         $totalProductos = $order->details->count();
         $totalSolicitado = (float) $order->details->sum('cantidad_solicitada');
         $totalArmado = 0; $completos = 0; $parciales = 0; $pendientes = 0;
