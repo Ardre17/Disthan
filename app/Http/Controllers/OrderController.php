@@ -1195,7 +1195,9 @@ public function localReservationStocks(OrderDetail $detail)
     if (Schema::hasTable('almacen_exterior_existencias')) {
         $exterior = DB::table('almacen_exterior_existencias as ae')
             ->leftJoin('almacen_exterior_ubicaciones as au', 'au.id', '=', 'ae.ubicacion_id')
-            ->where('ae.tipo_item', 'PRODUCTO')->where('ae.product_id', $detail->product_id)
+            // El product_id identifica el producto terminado; no limitar tipo_item
+            // a un único literal porque puede variar entre registros existentes.
+            ->where('ae.product_id', $detail->product_id)
             ->where('ae.cantidad', '>', 0)
             ->select('ae.id', 'ae.lote', 'ae.fecha_vencimiento', 'ae.cantidad', 'ae.ubicacion_id',
                 'au.nivel', 'au.tipo', 'au.fila', 'au.espacio', 'au.slot')
