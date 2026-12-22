@@ -171,17 +171,29 @@ class WarehouseController extends Controller
             }
 
             // Relacionar las líneas recibidas con partidas existentes del mismo producto/lote/vencimiento.
+            // Normalizar las fechas a Y-m-d para evitar que una fecha SQL con hora
+            // (por ejemplo, 2029-12-28 00:00:00) se considere distinta de la fecha
+            // enviada por el formulario (2029-12-28).
             $remainingExisting = $existingRows->keyBy('id');
             $incoming = collect($validated['partidas']);
             $matched = [];
+
             foreach ($incoming as $index => $partida) {
-                $lote = (string) ($partida['lote'] ?? '');
-                $fecha = $partida['fecha_vencimiento'] ?? null;
+                $lote = trim((string) ($partida['lote'] ?? ''));
+                $fecha = !empty($partida['fecha_vencimiento'])
+                    ? \Carbon\Carbon::parse($partida['fecha_vencimiento'])->format('Y-m-d')
+                    : null;
+
                 $match = $remainingExisting->first(function ($row) use ($partida, $lote, $fecha) {
+                    $fechaExistente = $row->fecha_vencimiento
+                        ? \Carbon\Carbon::parse($row->fecha_vencimiento)->format('Y-m-d')
+                        : null;
+
                     return (int) $row->product_id === (int) $partida['product_id']
-                        && (string) ($row->lote ?? '') === $lote
-                        && (string) ($row->fecha_vencimiento ?? '') === (string) ($fecha ?? '');
+                        && trim((string) ($row->lote ?? '')) === $lote
+                        && $fechaExistente === $fecha;
                 });
+
                 if ($match) {
                     $matched[$match->id] = $index;
                     $remainingExisting->forget($match->id);
