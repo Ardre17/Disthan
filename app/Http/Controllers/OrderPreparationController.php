@@ -656,21 +656,9 @@ class OrderPreparationController extends Controller
                     ];
                 }
 
-                // El stock global se descuenta aquí, al confirmar el despacho, una sola vez por producto.
-                foreach ($productTotals as $productId => $quantity) {
-                    $product = Product::query()->whereKey($productId)->lockForUpdate()->firstOrFail();
-                    $before = (float) ($product->stock ?? 0);
-                    if ($before + 0.000001 < $quantity) throw ValidationException::withMessages(['despacho' => "Stock global insuficiente para el producto {$productId}."]);
-                    $after = $before - $quantity;
-                    $product->stock = $after;
-                    $product->save();
-                    DB::table('inventory_movements')->insert([
-                        'product_id' => $productId, 'raw_material_id' => null, 'client_id' => $lockedOrder->client_id,
-                        'user_id' => Auth::id(), 'movement_type' => 'SALIDA_PEDIDO', 'entry' => 0, 'exit' => $quantity,
-                        'stock_before' => $before, 'stock_after' => $after, 'document_number' => $lockedOrder->numero_orden,
-                        'observation' => 'Despacho DISTAN #' . $dispatchId, 'created_at' => now(), 'updated_at' => now(),
-                    ]);
-                }
+                // No modificar products.stock ni crear otro SALIDA_PEDIDO aquí:
+                // Mobile ya descontó el stock global al registrar cada retiro
+                // (RETIRO_PREPARACION_PEDIDO). Esta etapa solo formaliza el despacho.
 
                 $details = OrderDetail::query()
                     ->where('order_id', $lockedOrder->id)
