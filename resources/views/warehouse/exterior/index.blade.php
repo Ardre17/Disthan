@@ -1,17 +1,289 @@
+
 @extends('layouts.app')
 
 @section('content')
-<div class="container mx-auto px-4 py-6">
-    <div class="mb-6">
-        <h1 class="text-2xl font-bold text-gray-800">Almacén Exterior</h1>
-        <p class="mt-1 text-sm text-gray-500">
-            Plano independiente del almacén principal. La interfaz del mapa se incorporará en esta vista.
-        </p>
+
+<div class="min-h-screen bg-slate-100 px-4 py-6">
+
+    {{-- ENCABEZADO --}}
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-800">
+                Almacén Exterior
+            </h1>
+            <p class="text-sm text-slate-500">
+                Administración de ubicaciones y existencias
+            </p>
+        </div>
+
+        <a href="{{ route('warehouse.index') }}"
+           class="rounded-lg border bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            Volver al almacén principal
+        </a>
     </div>
 
-    <div class="rounded-xl border border-dashed border-gray-300 bg-white p-8 text-center">
-        <p class="font-medium text-gray-700">Vista del Almacén Exterior creada.</p>
-        <p class="mt-2 text-sm text-gray-500">Pendiente integrar el diseño interactivo del plano y sus ubicaciones.</p>
+    {{-- INDICADORES --}}
+    <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+
+        <div class="rounded-xl bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Ubicaciones</p>
+            <p class="mt-2 text-2xl font-bold text-slate-800">
+                {{ $resumen['ubicaciones'] }}
+            </p>
+        </div>
+
+        <div class="rounded-xl bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Ocupadas</p>
+            <p class="mt-2 text-2xl font-bold text-blue-600">
+                {{ $resumen['ocupadas'] }}
+            </p>
+        </div>
+
+        <div class="rounded-xl bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Libres</p>
+            <p class="mt-2 text-2xl font-bold text-emerald-600">
+                {{ $resumen['libres'] }}
+            </p>
+        </div>
+
+        <div class="rounded-xl bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Alertas</p>
+            <p class="mt-2 text-2xl font-bold text-red-600">
+                {{ $resumen['alertas'] }}
+            </p>
+        </div>
+
     </div>
+
+    {{-- CONTENIDO --}}
+    <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
+
+        {{-- PLANO --}}
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
+
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-bold text-slate-800">Plano de ubicaciones</h2>
+                    <p class="text-xs text-slate-500">
+                        Selecciona un espacio para consultar su contenido.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap gap-3 text-xs">
+                    <span class="flex items-center gap-1">
+                        <span class="h-3 w-3 rounded bg-emerald-500"></span>
+                        Libre
+                    </span>
+                    <span class="flex items-center gap-1">
+                        <span class="h-3 w-3 rounded bg-blue-500"></span>
+                        Ocupado
+                    </span>
+                    <span class="flex items-center gap-1">
+                        <span class="h-3 w-3 rounded bg-red-500"></span>
+                        Alerta
+                    </span>
+                </div>
+            </div>
+
+            <div class="rounded-xl border-2 border-slate-200 bg-slate-50 p-4">
+
+                <div class="mb-4 flex items-center justify-center rounded-lg border-2 border-dashed border-slate-300 p-3">
+                    <span class="text-xs font-bold uppercase tracking-widest text-slate-400">
+                        Acceso al almacén
+                    </span>
+                </div>
+
+                @forelse($ubicaciones->groupBy('zona') as $zona => $espacios)
+
+                    <div class="mb-5">
+
+                        <h3 class="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
+                            {{ $zona ?: 'Zona general' }}
+                        </h3>
+
+                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+
+                            @foreach($espacios as $ubicacion)
+
+                                @php
+                                    $color = match($ubicacion->estado) {
+                                        'OCUPADO' => 'border-blue-400 bg-blue-50 text-blue-800',
+                                        'ALERTA' => 'border-red-400 bg-red-50 text-red-800',
+                                        'INACTIVO' => 'border-slate-300 bg-slate-200 text-slate-500',
+                                        default => 'border-emerald-400 bg-emerald-50 text-emerald-800'
+                                    };
+                                @endphp
+
+                                <button
+                                    type="button"
+                                    onclick="seleccionarUbicacion({{ $ubicacion->id }})"
+                                    class="ubicacion-card min-h-28 rounded-xl border-2 p-3 text-left transition hover:-translate-y-1 hover:shadow-md {{ $color }}"
+                                    data-id="{{ $ubicacion->id }}"
+                                    data-codigo="{{ $ubicacion->codigo }}"
+                                    data-nombre="{{ $ubicacion->nombre }}"
+                                    data-zona="{{ $ubicacion->zona }}"
+                                    data-tipo="{{ $ubicacion->tipo }}"
+                                    data-estado="{{ $ubicacion->estado }}"
+                                    data-total="{{ $ubicacion->total_unidades }}"
+                                    data-productos="{{ $ubicacion->productos_distintos }}"
+                                >
+
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-sm font-extrabold">
+                                            {{ $ubicacion->codigo }}
+                                        </span>
+
+                                        <span class="h-2 w-2 rounded-full bg-current"></span>
+                                    </div>
+
+                                    <p class="mt-3 text-xs font-medium">
+                                        {{ $ubicacion->nombre }}
+                                    </p>
+
+                                    <p class="mt-1 text-[10px] opacity-75">
+                                        {{ $ubicacion->productos_distintos }} referencias
+                                    </p>
+
+                                    <p class="mt-1 text-xs font-bold">
+                                        {{ number_format($ubicacion->total_unidades, 2) }} unidades
+                                    </p>
+
+                                </button>
+
+                            @endforeach
+
+                        </div>
+                    </div>
+
+                @empty
+
+                    <div class="rounded-xl border-2 border-dashed border-slate-300 p-12 text-center">
+                        <p class="font-semibold text-slate-600">
+                            Todavía no hay ubicaciones registradas.
+                        </p>
+                        <p class="mt-2 text-sm text-slate-400">
+                            Las ubicaciones aparecerán aquí cuando se creen en el sistema.
+                        </p>
+                    </div>
+
+                @endforelse
+
+            </div>
+
+        </div>
+
+        {{-- PANEL DE DETALLE --}}
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+
+            <h2 class="font-bold text-slate-800">
+                Información de ubicación
+            </h2>
+
+            <p class="mt-1 text-xs text-slate-500">
+                Detalle del espacio seleccionado.
+            </p>
+
+            <div id="detalle-vacio"
+                 class="mt-8 rounded-xl bg-slate-50 p-8 text-center">
+
+                <div class="text-4xl text-slate-300">▦</div>
+
+                <p class="mt-3 text-sm font-medium text-slate-500">
+                    Selecciona una ubicación del plano.
+                </p>
+
+            </div>
+
+            <div id="detalle-ubicacion" class="mt-5 hidden">
+
+                <div class="rounded-xl bg-slate-900 p-4 text-white">
+                    <p class="text-xs text-slate-400">Ubicación seleccionada</p>
+                    <h3 id="detalle-codigo" class="mt-1 text-2xl font-bold"></h3>
+                    <p id="detalle-nombre" class="mt-1 text-sm text-slate-300"></p>
+                </div>
+
+                <div class="mt-4 space-y-3 text-sm">
+
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Zona</span>
+                        <strong id="detalle-zona"></strong>
+                    </div>
+
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Tipo</span>
+                        <strong id="detalle-tipo"></strong>
+                    </div>
+
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Estado</span>
+                        <strong id="detalle-estado"></strong>
+                    </div>
+
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Productos distintos</span>
+                        <strong id="detalle-productos"></strong>
+                    </div>
+
+                    <div class="flex justify-between border-b pb-2">
+                        <span class="text-slate-500">Cantidad total</span>
+                        <strong id="detalle-total"></strong>
+                    </div>
+
+                </div>
+
+                <div class="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                    <p class="text-xs text-amber-800">
+                        La consulta de productos y lotes se conectará en la siguiente etapa.
+                    </p>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
 </div>
+
+<script>
+function seleccionarUbicacion(id) {
+
+    const tarjeta = document.querySelector(
+        '.ubicacion-card[data-id="' + id + '"]'
+    );
+
+    if (!tarjeta) return;
+
+    document.querySelectorAll('.ubicacion-card').forEach(card => {
+        card.classList.remove('ring-4', 'ring-indigo-400');
+    });
+
+    tarjeta.classList.add('ring-4', 'ring-indigo-400');
+
+    document.getElementById('detalle-vacio').classList.add('hidden');
+    document.getElementById('detalle-ubicacion').classList.remove('hidden');
+
+    document.getElementById('detalle-codigo').textContent =
+        tarjeta.dataset.codigo;
+
+    document.getElementById('detalle-nombre').textContent =
+        tarjeta.dataset.nombre;
+
+    document.getElementById('detalle-zona').textContent =
+        tarjeta.dataset.zona || 'Sin zona';
+
+    document.getElementById('detalle-tipo').textContent =
+        tarjeta.dataset.tipo;
+
+    document.getElementById('detalle-estado').textContent =
+        tarjeta.dataset.estado;
+
+    document.getElementById('detalle-productos').textContent =
+        tarjeta.dataset.productos;
+
+    document.getElementById('detalle-total').textContent =
+        Number(tarjeta.dataset.total).toLocaleString('es-PE');
+}
+</script>
+
 @endsection
