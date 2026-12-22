@@ -1,160 +1,341 @@
 @extends('layouts.app')
 @section('content')
 @php
-    $niveles = [1, 2];
-    $porNivel = $ubicaciones->groupBy('nivel');
-    $ubicacion = fn($codigo) => $ubicaciones->firstWhere('codigo', $codigo);
+    $esAdmin = auth()->user()->role === 'admin';
+    $filaGrid = [1=>1, 2=>2, 3=>3, 4=>4, 5=>5, 6=>7, 7=>8, 8=>9, 9=>10, 10=>11, 11=>12, 12=>13, 13=>14, 14=>15];
+    $columnas = ['A','B','C','D','E','F','G','H','I','J','L'];
+    $mapa = $ubicaciones->keyBy('id')->map(fn ($u) => [
+        'codigo' => $u->etiqueta, 'nivel' => $u->nivel, 'fila' => $u->tipo === 'AREA' ? '—' : $u->espacio,
+        'columna' => $u->tipo === 'AREA' ? 'Sector C' : $u->fila, 'estado' => $u->visual,
+        'parcial' => $u->estado === 'PARCIAL', 'items' => $u->items,
+    ]);
+    $pct = fn ($n) => $resumen['ubicaciones'] ? round($n * 100 / $resumen['ubicaciones'], 1) : 0;
 @endphp
 <style>
-.ex-page{background:#f3f6fb;min-height:100vh;padding:18px;color:#334155}
-.ex-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.ex-title{font-size:22px;font-weight:800;color:#1e3a5f}
-.ex-sub{font-size:12px;color:#64748b}
-.ex-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
-.ex-kpi,.ex-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 1px 2px #0f172a08}
-.ex-kpi{padding:12px 15px}.ex-kpi span{font-size:11px;color:#64748b}.ex-kpi strong{display:block;font-size:22px;color:#0f172a}
-.ex-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
-.ex-map{padding:14px}.ex-map-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-.ex-tabs{display:flex;gap:4px;background:#f1f5f9;padding:3px;border-radius:9px}
-.ex-tabs button{border:0;border-radius:7px;padding:7px 14px;font-size:12px;font-weight:700;color:#64748b;background:transparent;cursor:pointer}
-.ex-tabs button.active{background:#2563eb;color:white}
-.ex-floor-scroll{overflow-x:auto}.ex-floor{min-width:850px;display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:12px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px}
-.ex-main{display:flex;flex-direction:column;gap:9px}.ex-row{display:grid;grid-template-columns:88px minmax(0,1fr);gap:9px;align-items:stretch}
-.ex-aux{display:flex;align-items:center;justify-content:center;text-align:center;border:1px dashed #cbd5e1;border-radius:9px;background:#fff;color:#64748b;font-size:10px;font-weight:700;padding:8px;min-height:74px}
-.ex-aux.office{background:#f1f5f9}.ex-racks{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.ex-rack{background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:5px;display:flex;flex-direction:column;gap:4px}
-.ex-rack.a5{grid-column:auto}.ex-rack-name{text-align:center;font-size:10px;font-weight:800;color:#1e3a5f}
-.ex-slots{display:grid;grid-template-columns:1fr 1fr;gap:4px;flex:1}
-.ex-slot{min-height:43px;position:relative;border-radius:5px;border:1px dashed #cbd5e1;background:#f8fafc;color:#94a3b8;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:pointer;font-size:10px;font-weight:800}
-.ex-slot .num{position:absolute;top:2px;left:4px;font-size:8px;opacity:.7}
-.ex-slot:hover,.ex-slot.selected{outline:2px solid #2563eb;outline-offset:1px;z-index:2}
-.ex-slot.product{background:#dbeafe;border:1px solid #93c5fd;color:#1d4ed8}
-.ex-slot.raw{background:#dcfce7;border:1px solid #86efac;color:#166534}
-.ex-slot.material{background:#ffedd5;border:1px solid #fdba74;color:#9a3412}
-.ex-slot.packaging{background:#f3e8ff;border:1px solid #d8b4fe;color:#7e22ce}
-.ex-slot.mixed{background:#fef3c7;border:1px solid #fcd34d;color:#92400e}
-.ex-slot.alert{background:#fee2e2;border:1px solid #fca5a5;color:#991b1b}
-.ex-aisle{height:30px;border:1px dashed #cbd5e1;border-radius:7px;background:repeating-linear-gradient(90deg,#eef2f7 0,#eef2f7 10px,#f8fafc 10px,#f8fafc 20px);display:flex;align-items:center;justify-content:center;color:#64748b;font-size:10px;font-weight:700}
-.ex-side{display:flex;flex-direction:column;gap:10px}
-.ex-zone{border:1px solid #cbd5e1;background:#f1f5f9;border-radius:10px;padding:9px;min-height:170px}
-.ex-zone h4{text-align:center;font-size:11px;font-weight:800;color:#1e3a5f;margin-bottom:7px}
-.ex-zone p{text-align:center;font-size:9px;color:#64748b;margin-bottom:8px}
-.ex-free{width:100%;min-height:100px;border:1px dashed #cbd5e1;border-radius:9px;background:#fff;color:#64748b;font-size:11px;font-weight:700;cursor:pointer}
-.ex-picking{background:#fff7ed;border-color:#fdba74;color:#9a3412}
-.ex-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;padding:10px;border:1px solid #e2e8f0;background:#fafbfd;border-radius:9px;font-size:10px;color:#475569}
-.ex-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
-.ex-panel{padding:15px;position:sticky;top:12px}.ex-panel-empty{text-align:center;padding:40px 10px;color:#64748b;font-size:12px}
-.ex-panel-head{background:#0f172a;color:white;border-radius:10px;padding:14px;margin:12px 0}
-.ex-panel-head strong{display:block;font-size:21px}.ex-meta{display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding:8px 0;font-size:11px}
-.ex-lines{margin-top:12px;display:grid;gap:7px}.ex-line{border:1px solid #e2e8f0;border-radius:8px;padding:9px;font-size:11px}
-.ex-line.product{background:#eff6ff;border-color:#bfdbfe}.ex-line.raw{background:#f0fdf4;border-color:#bbf7d0}
-.ex-line strong{display:block;margin-bottom:3px}.ex-total{margin-top:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;font-size:11px}
-@media(max-width:1100px){.ex-layout{grid-template-columns:1fr}.ex-panel{position:static}.ex-kpis{grid-template-columns:repeat(2,1fr)}}
+.ax{background:#f3f6fb;min-height:100vh;padding:18px;color:#334155}
+.ax *{box-sizing:border-box}
+.ax-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ax h1{font-size:22px;font-weight:800;color:#0f1f4b;margin:0}
+.ax-tabs{display:flex;flex-wrap:wrap}
+.ax-tabs>*{border:1px solid #cbd5e1;background:#fff;padding:8px 18px;font-size:12px;font-weight:700;color:#334155;text-decoration:none;cursor:pointer}
+.ax-tabs>:first-child{border-radius:8px 0 0 8px}.ax-tabs>:last-child{border-radius:0 8px 8px 0}
+.ax-tabs>.on{background:#1d5ff0;border-color:#1d5ff0;color:#fff}
+.ax-tools{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:11px}
+.ax select,.ax input{border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;font-size:12px;background:#fff;width:100%}
+.ax-sub{font-size:12px;color:#64748b;margin:4px 0 12px}
+.ax-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.ax-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px}
+.ax-kpi{padding:10px 14px;font-size:11px;display:flex;gap:12px;align-items:center}
+.ax-kpi i{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;font-style:normal;font-size:19px}
+.ax-kpi b{display:block;font-size:20px;color:#0f172a;font-family:monospace;line-height:1.2}
+.ax-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;align-items:start}
+.ax-scroll{overflow-x:auto;padding:12px}
+.ax-top{min-width:840px;display:flex;align-items:center}
+.ax-top strong{flex:1;text-align:center;font-size:12px;color:#0f1f4b}
+.ax-grid{min-width:840px;display:grid;grid-template-columns:30px repeat(11,minmax(0,1fr));grid-template-rows:24px repeat(14,32px);gap:4px}
+.ax-grid>span{font-size:11px;font-weight:800;color:#0f172a;display:grid;place-items:center}
+.ax-slot{border:1px solid #cbd5e1;border-radius:6px;background:#fff;font:700 11px monospace;color:#334155;cursor:pointer}
+.ax .ocupado{background:#dcfce7;border-color:#86efac;color:#14532d}
+.ax .parcial{background:#fef9c3;border-color:#fde047;color:#713f12}
+.ax .alerta{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.ax .libre{background:#fff}
+.ax-slot.sel,.ax-slot:focus-visible{outline:2px solid #1d5ff0;outline-offset:1px}
+.ax-block{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:8px;color:#0f1f4b;font-weight:800}
+.ax-aisle{border:1px dashed #cbd5e1;background:#f1f5fd;font-size:12px}
+.ax-wh{background:#e2e8f0;border:1px solid #94a3b8;font-size:17px}
+.ax-tag{background:#e2e8f0;border:1px solid #94a3b8;font-size:11px}
+.ax-void{border:1px dashed #94a3b8;border-radius:6px}
+.ax-c{padding:6px 16px;border:1px dashed #94a3b8;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer}
+.ax-c small{display:block;font-weight:500;font-size:9px}
+.ax .dim{opacity:.18}
+.ax-panel{padding:13px}
+.ax-panel h3{font-size:13px;font-weight:800;color:#0f172a;margin:10px 0 6px}
+.ax-code{border:1px solid #86efac;background:#f0fdf4;border-radius:8px;padding:8px 12px;font:800 16px monospace}
+.ax-info{display:flex;gap:16px;align-items:center;font-size:11px;line-height:1.8;padding:8px 0}
+.ax-item{display:flex;gap:9px;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:11px;margin-bottom:6px}
+.ax-btn{display:block;width:100%;border:1px solid #cbd5e1;border-radius:7px;background:#fff;padding:8px;font-size:12px;font-weight:700;cursor:pointer;margin-top:6px}
+.ax-btn.pri{background:#1d5ff0;border-color:#1d5ff0;color:#fff}.ax-btn.red{color:#b91c1c}
+.ax-btn:disabled{opacity:.45;cursor:not-allowed}
+.ax-legend{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:9px;text-align:center}
+.ax-legend div{border-radius:8px;padding:8px 3px;border:1px solid}
+.ax dialog{border:0;border-radius:12px;padding:18px;width:min(620px,95vw);max-height:90vh}
+.ax dialog::backdrop{background:#0f172a99}
+.ax-row{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:8px;font-size:10px}
+.ax-row .wide{grid-column:span 2}.ax [hidden]{display:none!important}
+@media(max-width:1150px){.ax-layout{grid-template-columns:1fr}}
+@media(max-width:520px){.ax-row{grid-template-columns:1fr}.ax-row .wide{grid-column:auto}}
 </style>
-<div class="ex-page">
- <div class="ex-head">
-  <div><div class="ex-title">Mapa del Almacén Exterior</div><div class="ex-sub">Plano físico precargado · Selecciona una ubicación para consultar su contenido</div></div>
-  <a href="{{ route('warehouse.index') }}" style="background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:9px 13px;font-size:12px;font-weight:700;color:#334155;text-decoration:none">← Almacén principal</a>
- </div>
- @if(session('success'))<div style="padding:10px;background:#ecfdf5;color:#166534;border-radius:8px;margin-bottom:10px">{{ session('success') }}</div>@endif
- @if(session('error'))<div style="padding:10px;background:#fef2f2;color:#991b1b;border-radius:8px;margin-bottom:10px">{{ session('error') }}</div>@endif
- <div class="ex-kpis">
-  <div class="ex-kpi"><span>Total de paletas</span><strong>{{ $resumen['ubicaciones'] }}</strong></div>
-  <div class="ex-kpi"><span>Ocupadas</span><strong style="color:#2563eb">{{ $resumen['ocupadas'] }}</strong></div>
-  <div class="ex-kpi"><span>Libres</span><strong style="color:#16a34a">{{ $resumen['libres'] }}</strong></div>
-  <div class="ex-kpi"><span>Alertas</span><strong style="color:#dc2626">{{ $resumen['alertas'] }}</strong></div>
- </div>
- <div class="ex-layout">
-  <section class="ex-card ex-map">
-   <div class="ex-map-top"><div><strong style="font-size:14px;color:#0f172a">Plano de ubicaciones</strong><div class="ex-sub">Distribución por racks, pasillos y zonas de disposición libre.</div></div>
-    <div class="ex-tabs">@foreach($niveles as $n)<button type="button" class="{{ $loop->first?'active':'' }}" onclick="exNivel({{ $n }},this)">Nivel {{ $n }}</button>@endforeach</div>
-   </div>
-   @foreach($niveles as $nivel)
-   <div class="ex-level" id="ex-level-{{ $nivel }}" style="{{ $nivel===1?'':'display:none' }}">
-    <div class="ex-floor-scroll"><div class="ex-floor">
-     <div class="ex-main">
-      <div class="ex-row">
-       <div class="ex-aux">Zona de armado<br>Uso temporal</div>
-       <div class="ex-racks" style="grid-template-columns:repeat(4,minmax(0,1fr))">
-        @foreach([1,2,3,4,5] as $rack)
-        <div class="ex-rack {{ $rack===5?'a5':'' }}"><div class="ex-rack-name">A{{ $rack }}</div><div class="ex-slots">
-         @foreach(($rack===5?[1,2]:[1,2,3,4]) as $slot)
-          @php $u=$ubicacion("N{$nivel}-A{$rack}-".str_pad((string)$slot,2,'0',STR_PAD_LEFT)); @endphp
-          @if($u)
-          @php $cat=$u->estado_visual; $cls=match($cat){'MATERIA_PRIMA'=>'raw','MATERIAL'=>'material','ENVASE'=>'packaging','MIXTO'=>'mixed','PRODUCTO_TERMINADO'=>'product','ALERTA'=>'alert',default=>'empty'}; @endphp
-          <button type="button" class="ex-slot {{ $cls }}" data-id="{{ $u->id }}" data-code="{{ $u->codigo }}" data-name="{{ $u->nombre }}" data-zone="{{ $u->zona }}" data-type="{{ $u->tipo }}" data-state="{{ $u->estado }}" data-total="{{ $u->total_unidades }}" data-lines='@json($u->existencias)' onclick="exSelect(this)"><span class="num">{{ $slot }}</span>{{ $u->productos_distintos ? number_format($u->total_unidades,0) : '' }}</button>
-          @endif
-         @endforeach
-        </div></div>
-        @endforeach
-       </div>
-      </div>
-      <div class="ex-aisle">← PASILLO PRINCIPAL · CIRCULACIÓN →</div>
-      <div class="ex-row">
-       <div class="ex-aux">Mesa de empaque<br>(B1) <br><br>Oficina (B2)</div>
-       <div class="ex-racks" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-        @foreach([3,4,5] as $rack)
-        <div class="ex-rack"><div class="ex-rack-name">B{{ $rack }}</div><div class="ex-slots">
-         @foreach([1,2,3,4] as $slot)
-          @php $u=$ubicacion("N{$nivel}-B{$rack}-".str_pad((string)$slot,2,'0',STR_PAD_LEFT)); @endphp
-          @if($u)
-          @php $cat=$u->estado_visual; $cls=match($cat){'MATERIA_PRIMA'=>'raw','MATERIAL'=>'material','ENVASE'=>'packaging','MIXTO'=>'mixed','PRODUCTO_TERMINADO'=>'product','ALERTA'=>'alert',default=>'empty'}; @endphp
-          <button type="button" class="ex-slot {{ $cls }}" data-id="{{ $u->id }}" data-code="{{ $u->codigo }}" data-name="{{ $u->nombre }}" data-zone="{{ $u->zona }}" data-type="{{ $u->tipo }}" data-state="{{ $u->estado }}" data-total="{{ $u->total_unidades }}" data-lines='@json($u->existencias)' onclick="exSelect(this)"><span class="num">{{ $slot }}</span>{{ $u->productos_distintos ? number_format($u->total_unidades,0) : '' }}</button>
-          @endif
-         @endforeach
-        </div></div>
-        @endforeach
-       </div>
-      </div>
-     </div>
-     <div class="ex-side">
-      @php $c=$ubicacion("N{$nivel}-SECTOR-C"); @endphp
-      <div class="ex-zone"><h4>SECTOR C</h4><p>Disposición libre · Nivel {{ $nivel }}</p>
-       @if($c)<button class="ex-free" type="button" data-id="{{ $c->id }}" data-code="{{ $c->codigo }}" data-name="{{ $c->nombre }}" data-zone="{{ $c->zona }}" data-type="{{ $c->tipo }}" data-state="{{ $c->estado }}" data-total="{{ $c->total_unidades }}" data-lines='@json($c->existencias)' onclick="exSelect(this)">Área libre de distribución<br>{{ $c->productos_distintos }} referencias</button>@endif
-      </div>
-      @if($nivel===1)
-      @php $pick=$ubicacion('PICKING'); @endphp
-      <div class="ex-zone" style="background:#fff7ed;border-color:#fdba74"><h4 style="color:#9a3412">ZONA DE PICKING</h4><p>Disposición libre</p>
-       @if($pick)<button class="ex-free ex-picking" type="button" data-id="{{ $pick->id }}" data-code="{{ $pick->codigo }}" data-name="{{ $pick->nombre }}" data-zone="{{ $pick->zona }}" data-type="{{ $pick->tipo }}" data-state="{{ $pick->estado }}" data-total="{{ $pick->total_unidades }}" data-lines='@json($pick->existencias)' onclick="exSelect(this)">Picking<br>{{ $pick->productos_distintos }} referencias</button>@endif
-      </div>
-      @endif
-     </div>
-    </div></div>
-   </div>
-   @endforeach
-   <div class="ex-legend">
-    <span><i style="background:#dbeafe"></i>Producto terminado</span><span><i style="background:#dcfce7"></i>Materia prima</span><span><i style="background:#ffedd5"></i>Materiales</span><span><i style="background:#f8fafc;border:1px dashed #cbd5e1"></i>Paleta vacía</span><span><i style="background:#f3e8ff"></i>Envases</span><span><i style="background:#fef3c7"></i>Mixta</span>
-   </div>
-  </section>
-  <aside class="ex-card ex-panel">
-   <strong style="font-size:14px;color:#0f172a">Ubicación seleccionada</strong>
-   <div class="ex-sub">Detalle del espacio y mercadería registrada.</div>
-   <div id="ex-empty" class="ex-panel-empty">▦<br><br>Selecciona una ubicación del plano.</div>
-   <div id="ex-detail" style="display:none">
-    <div class="ex-panel-head"><span style="font-size:10px;color:#cbd5e1">Código de ubicación</span><strong id="ex-code"></strong><span id="ex-name" style="font-size:11px;color:#cbd5e1"></span><div id="ex-zone" style="font-size:10px;color:#94a3b8;margin-top:5px"></div></div>
-    <div class="ex-meta"><span>Estado</span><strong id="ex-state"></strong></div>
-    <div class="ex-meta"><span>Referencias</span><strong id="ex-count"></strong></div>
-    <div style="font-size:12px;font-weight:800;margin-top:14px;color:#0f172a">Mercadería en la ubicación</div>
-    <div id="ex-lines" class="ex-lines"></div>
-    <div class="ex-total">Total registrado: <strong id="ex-total"></strong></div>
-    <p style="font-size:10px;color:#64748b;margin-top:10px">La asignación y retiro se conectarán con el flujo de movimientos del almacén exterior.</p>
-   </div>
-  </aside>
- </div>
+
+<div class="ax">
+    <div class="ax-head">
+        <h1>Mapa del Almacén</h1>
+        <nav class="ax-tabs">
+            <a href="{{ route('warehouse.index') }}">▣ Almacén de producto terminado</a>
+            <a class="on" href="{{ route('warehouse.exterior.index') }}">▤ Almacén exterior</a>
+        </nav>
+        <div class="ax-tools">
+            <div class="ax-tabs">
+                <button type="button" class="ax-lv on" onclick="axNivel(1,this)">Nivel 1</button>
+                <button type="button" class="ax-lv" onclick="axNivel(2,this)">Nivel 2</button>
+            </div>
+            <select style="width:auto" onchange="axSector(this.value)">
+                <option value="">Todos los sectores</option>
+                <option value="A">Sector A - Racks</option>
+                <option value="C">Sector C</option>
+            </select>
+            <span>{{ now('America/Lima')->format('d/m/Y H:i') }}</span>
+        </div>
+    </div>
+    <div class="ax-sub">Haz clic en una ubicación para ver su contenido y asignar partidas</div>
+
+    @if(session('success'))<div class="ax-item" style="background:#ecfdf5;color:#166534">{{ session('success') }}</div>@endif
+    @if(session('error'))<div class="ax-item" style="background:#fef2f2;color:#991b1b">{{ session('error') }}</div>@endif
+    @if($errors->any())<div class="ax-item" style="background:#fef2f2;color:#991b1b">{{ implode(' ', $errors->all()) }}</div>@endif
+
+    <div class="ax-kpis">
+        <div class="ax-card ax-kpi"><i style="background:#eff6ff;color:#2563eb">⬡</i><div>Total slots<b>{{ $resumen['ubicaciones'] }}</b></div></div>
+        <div class="ax-card ax-kpi"><i style="background:#f0fdf4;color:#16a34a">✓</i><div>Ocupados<b>{{ $resumen['ocupadas'] }}</b>{{ $pct($resumen['ocupadas']) }} %</div></div>
+        <div class="ax-card ax-kpi"><i style="background:#f1f5f9">▦</i><div>Libres<b>{{ $resumen['libres'] }}</b>{{ $pct($resumen['libres']) }} %</div></div>
+        <div class="ax-card ax-kpi"><i style="background:#f5f3ff;color:#7c3aed">◈</i><div>Productos distintos<b>{{ $resumen['productos'] }}</b></div></div>
+        <div class="ax-card ax-kpi"><i style="background:#fef2f2;color:#dc2626">⚠</i><div>Alertas<b>{{ $resumen['alertas'] }}</b>Vencidas o por vencer</div></div>
+    </div>
+
+    <div class="ax-layout">
+        <section class="ax-card ax-scroll">
+            @foreach([1,2] as $nivel)
+            <div class="ax-level" data-level="{{ $nivel }}" @if($nivel === 2) hidden @endif>
+                @php $c = $ubicaciones->get("EX-N{$nivel}-SECTOR-C"); @endphp
+                <div class="ax-top">
+                    <strong>Sector A - Racks</strong>
+                    @if($c)
+                    <button type="button" class="ax-slot ax-c {{ $c->visual }}" data-id="{{ $c->id }}" data-sector="C" onclick="axSelect({{ $c->id }})">
+                        Sector C<small>Disposición libre · Nivel {{ $nivel }}</small>
+                    </button>
+                    @endif
+                </div>
+                <div class="ax-grid">
+                    @foreach($columnas as $i => $letra)<span style="grid-area:1/{{ $i + 2 }}">{{ $letra }}</span>@endforeach
+                    @foreach($filaGrid as $fila => $numero)<span style="grid-area:{{ $fila + 1 }}/1">{{ $numero }}</span>@endforeach
+
+                    <div class="ax-block ax-aisle" style="grid-area:4/2/5/12;flex-direction:row;gap:30px">🚜 <span>– – – –</span> Pasadizo <span>– – – – →</span></div>
+                    <div class="ax-block ax-aisle" style="grid-area:5/11/15/12">↑<br>Pasadizo<br>↓</div>
+                    <div class="ax-void" style="grid-area:5/5"></div>
+                    <div class="ax-block ax-wh" style="grid-area:6/2/16/8"><span style="font-size:42px">📦</span>Almacén de producto<br>terminado<span style="font-size:36px">📦📦📦</span></div>
+                    <div class="ax-block ax-tag" style="grid-area:9/8/11/11">🖨<br>Almacén de<br>etiquetas</div>
+
+                    @foreach($plano as $etiqueta => [$col, $fila])
+                        @php $u = $ubicaciones->get("EX-N{$nivel}-{$etiqueta}"); @endphp
+                        @if($u)
+                        <button type="button" class="ax-slot {{ $u->visual }}" style="grid-area:{{ $fila + 1 }}/{{ $col + 1 }}"
+                            data-id="{{ $u->id }}" data-sector="A" title="{{ $u->total ? number_format($u->total, 2).' registrados' : 'Libre' }}"
+                            onclick="axSelect({{ $u->id }})">{{ $etiqueta }}</button>
+                        @endif
+                    @endforeach
+                </div>
+            </div>
+            @endforeach
+        </section>
+
+        <aside class="ax-card ax-panel">
+            <h3 style="margin-top:0">Ubicación seleccionada</h3>
+            <div class="ax-code" id="axCode">Elige un espacio</div>
+            <div class="ax-info"><span style="font-size:44px">📦</span><div id="axInfo"></div></div>
+            <h3 id="axTitle">Mercadería en la ubicación</h3>
+            <div id="axItems"></div>
+            @if($esAdmin)
+            <button type="button" class="ax-btn pri ax-act" onclick="axAsignar()" disabled>＋ Asignar mercadería</button>
+            <button type="button" class="ax-btn ax-act" onclick="axRetirar()" disabled>⤓ Retirar mercadería</button>
+            @endif
+            <button type="button" class="ax-btn ax-act" onclick="axHistorial()" disabled>◷ Ver historial</button>
+            <h3>Leyenda de estado</h3>
+            <div class="ax-legend">
+                <div class="ocupado"><b>Ocupado</b><br>Con mercadería</div>
+                <div class="parcial"><b>Parcial</b><br>Uso parcial</div>
+                <div style="border-color:#93c5fd"><b>Libre</b><br>Sin mercadería</div>
+                <div class="alerta"><b>Alerta</b><br>Por vencer / vencido</div>
+            </div>
+        </aside>
+    </div>
+
+    @if($esAdmin)
+    <dialog id="dlgAsignar">
+        <form method="POST" id="formAsignar">
+            @csrf
+            <h3>Asignar mercadería · <span class="ax-dcode"></span></h3>
+            <div id="axRows"></div>
+            <button type="button" class="ax-btn" onclick="axFila()">＋ Agregar partida</button>
+            <label style="display:flex;gap:8px;font-size:12px;margin:12px 0">
+                <input type="checkbox" name="parcial" value="1" id="axParcial" style="width:auto"> Aún queda espacio (uso parcial)
+            </label>
+            <button class="ax-btn pri">Guardar partidas</button>
+            <button type="button" class="ax-btn" onclick="this.closest('dialog').close()">Cerrar</button>
+        </form>
+        <form method="POST" id="formClear" onsubmit="return confirm('¿Vaciar toda la ubicación?')">
+            @csrf @method('DELETE')
+            <button class="ax-btn red">Vaciar ubicación</button>
+        </form>
+    </dialog>
+
+    <dialog id="dlgRetirar">
+        <form method="POST" id="formRetirar">
+            @csrf
+            <h3>Retirar mercadería · <span class="ax-dcode"></span></h3>
+            <select name="existencia_id" id="axRetSel" onchange="axMax()" required></select>
+            <input type="number" name="cantidad" id="axRetCant" min="0.01" step="0.01" placeholder="Cantidad a retirar" required style="margin-top:8px">
+            <input type="text" name="documento" maxlength="100" placeholder="Documento o motivo (opcional)" style="margin-top:8px">
+            <button class="ax-btn pri">Retirar</button>
+            <button type="button" class="ax-btn" onclick="this.closest('dialog').close()">Cerrar</button>
+        </form>
+    </dialog>
+    @endif
+
+    <dialog id="dlgHistorial">
+        <h3>Historial · <span class="ax-dcode"></span></h3>
+        <div id="axHist"></div>
+        <button type="button" class="ax-btn" onclick="this.closest('dialog').close()">Cerrar</button>
+    </dialog>
+
+    <template id="tplFila">
+        <div class="ax-row">
+            <input type="hidden" data-f="id">
+            <label>Tipo
+                <select data-f="tipo_item" onchange="axTipo(this.closest('.ax-row'))">
+                    <option value="PRODUCTO_TERMINADO">Producto terminado</option>
+                    <option value="MATERIA_PRIMA">Materia prima</option>
+                    <option value="SUMINISTRO">Suministro</option>
+                </select>
+            </label>
+            <label class="wide solo-prod">Producto
+                <select data-f="product_id" onchange="axProducto(this)">
+                    <option value="">Seleccionar producto</option>
+                    @foreach($products as $p)
+                    <option value="{{ $p->id }}" data-lote="{{ $p->lote }}" data-vence="{{ $p->fecha_vencimiento ? \Carbon\Carbon::parse($p->fecha_vencimiento)->format('Y-m-d') : '' }}">{{ $p->nombre }} ({{ $p->sku }}) · Stock: {{ $p->stock }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="wide solo-otro">Descripción<input data-f="descripcion" maxlength="200" placeholder="Ej. Sal industrial, cajas, etiquetas"></label>
+            <label>Cantidad<input type="number" data-f="cantidad" min="0.01" step="0.01" required></label>
+            <label class="solo-otro">Unidad<input data-f="unidad" maxlength="20" placeholder="kg, sacos, u."></label>
+            <label>Lote<input data-f="lote" maxlength="100"></label>
+            <label>Vencimiento<input type="date" data-f="fecha_vencimiento"></label>
+            <label class="wide">Observaciones<input data-f="observaciones" maxlength="500"></label>
+            <button type="button" class="ax-btn red" onclick="this.closest('.ax-row').remove()">Quitar</button>
+        </div>
+    </template>
 </div>
+
 <script>
-function exNivel(n,btn){document.querySelectorAll('.ex-level').forEach(x=>x.style.display='none');document.getElementById('ex-level-'+n).style.display='block';document.querySelectorAll('.ex-tabs button').forEach(x=>x.classList.remove('active'));btn.classList.add('active');}
-function exSelect(el){
- document.querySelectorAll('.ex-slot,.ex-free').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');
- document.getElementById('ex-empty').style.display='none';document.getElementById('ex-detail').style.display='block';
- document.getElementById('ex-code').textContent=el.dataset.code;document.getElementById('ex-name').textContent=el.dataset.name;
- document.getElementById('ex-zone').textContent=el.dataset.zone+' · '+el.dataset.type;document.getElementById('ex-state').textContent=el.dataset.state;
- let lines=[];try{lines=JSON.parse(el.dataset.lines||'[]')}catch(e){}
- document.getElementById('ex-count').textContent=lines.length;
- document.getElementById('ex-total').textContent=Number(el.dataset.total||0).toLocaleString('es-PE')+' unidades';
- const target=document.getElementById('ex-lines');target.innerHTML='';
- if(!lines.length){target.innerHTML='<div class="ex-line">Paleta vacía · Disponible para asignar mercadería.</div>';return;}
- lines.forEach(x=>{const div=document.createElement('div');div.className='ex-line '+(x.tipo_item==='MATERIA_PRIMA'?'raw':'product');const title=document.createElement('strong');title.textContent=x.tipo_item==='MATERIA_PRIMA'?'Materia prima':'Producto terminado';div.append(title);const q=document.createElement('span');q.textContent=Number(x.cantidad||0).toLocaleString('es-PE')+' unidades';div.append(q);if(x.lote){const l=document.createElement('div');l.textContent='Lote: '+x.lote;div.append(l)}if(x.fecha_vencimiento){const f=document.createElement('div');f.textContent='Vence: '+x.fecha_vencimiento;div.append(f)}target.append(div);});
+const AX = @json($mapa);
+const AX_HIST = @json($historial);
+const AX_URL = {
+    assign: "{{ route('warehouse.exterior.assign', '__ID__', false) }}",
+    retirar: "{{ route('warehouse.exterior.retirar', '__ID__', false) }}",
+    clear: "{{ route('warehouse.exterior.clear', '__ID__', false) }}",
+};
+let axId = null, axN = 0;
+const $ax = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fecha = f => f ? f.split('-').reverse().join('/') : '—';
+const num = n => Number(n).toLocaleString('es-PE', {minimumFractionDigits: 2});
+
+function axNivel(n, btn) {
+    document.querySelectorAll('.ax-level').forEach(x => x.hidden = x.dataset.level != n);
+    document.querySelectorAll('.ax-lv').forEach(x => x.classList.toggle('on', x === btn));
+    axId = null;
+    document.querySelectorAll('.ax-slot').forEach(x => x.classList.remove('sel'));
+    document.querySelectorAll('.ax-act').forEach(x => x.disabled = true);
+    $ax('axCode').textContent = 'Elige un espacio';
+    $ax('axInfo').innerHTML = $ax('axItems').innerHTML = '';
+    $ax('axTitle').textContent = 'Mercadería en la ubicación';
+}
+
+function axSector(s) {
+    document.querySelectorAll('.ax-slot').forEach(x => x.classList.toggle('dim', s !== '' && x.dataset.sector !== s));
+}
+
+function axSelect(id) {
+    const u = AX[id];
+    axId = id;
+    document.querySelectorAll('.ax-slot').forEach(x => x.classList.toggle('sel', x.dataset.id == id));
+    $ax('axCode').textContent = u.codigo;
+    $ax('axInfo').innerHTML = `Estado: <b>${esc(u.estado)}</b><br>Fila: <b>${esc(u.fila)}</b><br>Columna: <b>${esc(u.columna)}</b><br>Nivel: <b>${esc(u.nivel)}</b>`;
+    $ax('axTitle').textContent = `Mercadería en la ubicación (${u.items.length})`;
+    $ax('axItems').innerHTML = u.items.map(i => `
+        <div class="ax-item"><span style="font-size:24px">${i.tipo_item === 'PRODUCTO_TERMINADO' ? '🫙' : i.tipo_item === 'MATERIA_PRIMA' ? '🌶️' : '🧰'}</span>
+        <div><b>${esc(i.nombre)}</b><br>${i.sku ? 'SKU: ' + esc(i.sku) + ' · ' : ''}Lote: ${esc(i.lote || '—')}<br>Cant.: ${num(i.cantidad)} ${esc(i.unidad)} · Vence: ${fecha(i.fecha_vencimiento)}</div></div>`).join('')
+        || '<div class="ax-item">Espacio libre.</div>';
+    document.querySelectorAll('.ax-act').forEach(x => x.disabled = false);
+}
+
+function axAbrir(dialogo) {
+    const d = $ax(dialogo);
+    d.querySelector('.ax-dcode').textContent = AX[axId].codigo;
+    d.showModal();
+}
+
+function axAsignar() {
+    $ax('axRows').innerHTML = '';
+    AX[axId].items.forEach(axFila);
+    if (!AX[axId].items.length) axFila();
+    $ax('axParcial').checked = AX[axId].parcial;
+    $ax('formAsignar').action = AX_URL.assign.replace('__ID__', axId);
+    $ax('formClear').action = AX_URL.clear.replace('__ID__', axId);
+    axAbrir('dlgAsignar');
+}
+
+function axFila(data) {
+    const fila = $ax('tplFila').content.firstElementChild.cloneNode(true);
+    const n = axN++;
+    fila.querySelectorAll('[data-f]').forEach(el => {
+        el.name = `partidas[${n}][${el.dataset.f}]`;
+        if (data && data.id) el.value = data[el.dataset.f] ?? '';
+    });
+    $ax('axRows').append(fila);
+    axTipo(fila);
+    // En partidas ya guardadas no se cambia qué artículo es.
+    if (data && data.id) {
+        fila.querySelectorAll('[data-f=tipo_item],[data-f=product_id],[data-f=descripcion],[data-f=unidad]').forEach(el => {
+            el.style.pointerEvents = 'none';
+            el.tabIndex = -1;
+            el.style.background = '#f1f5f9';
+        });
+    }
+}
+
+function axTipo(fila) {
+    const prod = fila.querySelector('[data-f=tipo_item]').value === 'PRODUCTO_TERMINADO';
+    fila.querySelectorAll('.solo-prod').forEach(x => x.hidden = !prod);
+    fila.querySelectorAll('.solo-otro').forEach(x => x.hidden = prod);
+    fila.querySelector('[data-f=product_id]').required = prod;
+    fila.querySelector('[data-f=lote]').required = prod;
+    fila.querySelector('[data-f=descripcion]').required = !prod;
+}
+
+function axProducto(sel) {
+    const fila = sel.closest('.ax-row'), o = sel.selectedOptions[0];
+    fila.querySelector('[data-f=lote]').value = o.dataset.lote || '';
+    fila.querySelector('[data-f=fecha_vencimiento]').value = o.dataset.vence || '';
+}
+
+function axRetirar() {
+    const items = AX[axId].items;
+    if (!items.length) return alert('Este espacio no tiene mercadería.');
+    $ax('axRetSel').innerHTML = items.map(i => `<option value="${i.id}" data-max="${i.cantidad}">${esc(i.nombre)} · ${esc(i.lote || 'sin lote')} · ${num(i.cantidad)}</option>`).join('');
+    $ax('formRetirar').action = AX_URL.retirar.replace('__ID__', axId);
+    axMax();
+    axAbrir('dlgRetirar');
+}
+
+function axMax() {
+    $ax('axRetCant').max = $ax('axRetSel').selectedOptions[0].dataset.max;
+}
+
+function axHistorial() {
+    $ax('axHist').innerHTML = AX_HIST.filter(m => m.ubicacion_id == axId).map(m => `
+        <div class="ax-item"><b style="color:${m.tipo === 'INGRESO' ? '#166534' : '#b91c1c'}">${esc(m.tipo)}</b>
+        <div>${esc(m.nombre)} · ${num(m.cantidad)}<br>${esc(m.fecha)} · ${esc(m.usuario || '—')}${m.lote ? ' · Lote ' + esc(m.lote) : ''}${m.documento ? ' · ' + esc(m.documento) : ''}</div></div>`).join('')
+        || '<div class="ax-item">Sin movimientos registrados.</div>';
+    axAbrir('dlgHistorial');
 }
 </script>
 @endsection
