@@ -138,94 +138,82 @@ class MobileOrderController extends Controller
                 });
         }
 
-        // Existencias físicas ubicadas por producto. Esto es independiente
-        // de las reservas FEFO del pedido: mostrar una ubicación no autoriza
-        // por sí solo el retiro ni modifica el inventario.
+        // Existencias físicas de ambos almacenes. La clave incluye origen para evitar colisiones de ID.
         $physicalStockLocations = collect();
-        if ($detailIds->isNotEmpty()
-            && Schema::hasTable('almacen_existencias')
-            && Schema::hasTable('almacen_ubicaciones')) {
-            $reservedByStock = Schema::hasTable('order_stock_reservations')
-                ? DB::table('order_stock_reservations')
-                    ->select('almacen_existencia_id')
-                    ->selectRaw('SUM(cantidad) as cantidad_reservada')
-                    ->where('estado', 'ACTIVA')
-                    ->groupBy('almacen_existencia_id')
-                : DB::table('almacen_existencias')
-                    ->selectRaw('NULL as almacen_existencia_id, 0 as cantidad_reservada')
-                    ->whereRaw('1 = 0');
-
-            $physicalStockLocations = DB::table('almacen_existencias as ae')
-                ->join('almacen_ubicaciones as au', 'au.id', '=', 'ae.ubicacion_id')
+        $productIds = $order->details->pluck('product_id')->filter()->unique()->values();
+        if ($productIds->isNotEmpty()) {
+            $principal = DB::table('almacen_existencias as ae')
+                ->leftJoin('almacen_ubicaciones as au', 'au.id', '=', 'ae.ubicacion_id')
                 ->leftJoin('products as pr', 'pr.id', '=', 'ae.product_id')
-                ->leftJoinSub($reservedByStock, 'rs', function ($join) {
-                    $join->on('rs.almacen_existencia_id', '=', 'ae.id');
-                })
-                ->whereIn('ae.product_id', $order->details->pluck('product_id')->filter()->unique())
-                ->where('ae.cantidad', '>', 0)
-                ->orderByRaw('CASE WHEN ae.fecha_vencimiento IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('ae.fecha_vencimiento')
-                ->orderBy('au.nivel')
-                ->orderBy('au.fila')
-                ->orderBy('au.espacio')
-                ->select(
-                    'ae.id as existencia_id',
-                    'ae.product_id',
-                    'ae.lote',
-                    'ae.fecha_vencimiento',
-                    'ae.cantidad as cantidad_existencia',
-                    DB::raw('COALESCE(rs.cantidad_reservada, 0) as cantidad_reservada'),
-                    DB::raw('GREATEST(ae.cantidad - COALESCE(rs.cantidad_reservada, 0), 0) as cantidad_disponible'),
-                    'au.nivel',
-                    'au.tipo as tipo_ubicacion',
-                    'au.fila',
-                    'au.espacio',
-                    'au.slot',
-                    'pr.sku',
-                    'pr.nombre as producto_nombre'
-                )
-                ->get()
-                ->groupBy('product_id');
+                ->whereIn('ae.product_id', $productIds)->where('ae.cantidad', '>', 0)
+                ->select('ae.id as existencia_id', 'ae.product_id', 'ae.lote', 'ae.fecha_vencimiento',
+                    'ae.cantidad as cantidad_existencia', 'ae.ubicacion_id', 'au.nivel', 'au.tipo as tipo_ubicacion',
+                    'au.fila', 'au.espacio', 'au.slot', 'pr.sku', 'pr.nombre as producto_nombre')
+                ->get()->map(function ($r) { $r->almacen_origen = 'PRINCIPAL'; return $r; });
+            $physicalStockLocations = $physicalStockLocations->concat($principal);
+
+            if (Schema::hasTable('almacen_exterior_existencias')) {
+                $exterior = DB::table('almacen_exterior_existencias as ae')
+                    ->leftJoin('almacen_exterior_ubicaciones as au', 'au.id', '=', 'ae.ubicacion_id')
+                    ->leftJoin('products as pr', 'pr.id', '=', 'ae.product_id')
+                    ->where('ae.tipo_item', 'PRODUCTO')->whereIn('ae.product_id', $productIds)
+                    ->where('ae.cantidad', '>', 0)
+                    ->select('ae.id as existencia_id', 'ae.product_id', 'ae.lote', 'ae.fecha_vencimiento',
+                        'ae.cantidad as cantidad_existencia', 'ae.ubicacion_id', 'au.nivel', 'au.tipo as tipo_ubicacion',
+                        'au.fila', 'au.espacio', 'au.slot', 'pr.sku', 'pr.nombre as producto_nombre')
+                    ->get()->map(function ($r) { $r->almacen_origen = 'EXTERIOR'; return $r; });
+                $physicalStockLocations = $physicalStockLocations->concat($exterior);
+            }
+
+            $reservedRows = DB::table('order_stock_reservations')->where('estado', 'ACTIVA')->get();
+            $reservedMap = $reservedRows->groupBy(function ($r) {
+                $origin = strtoupper($r->almacen_origen ?? 'PRINCIPAL');
+                $id = $origin === 'EXTERIOR' ? $r->almacen_exterior_existencia_id : $r->almacen_existencia_id;
+                return $origin . ':' . $id;
+            })->map(fn ($rows) => (float) $rows->sum('cantidad'));
+
+            $physicalStockLocations = $physicalStockLocations->map(function ($r) use ($reservedMap) {
+                $key = $r->almacen_origen . ':' . $r->existencia_id;
+                $reserved = (float) ($reservedMap[$key] ?? 0);
+                $r->cantidad_reservada = $reserved;
+                $r->cantidad_disponible = max(0, (float) $r->cantidad_existencia - $reserved);
+                return $r;
+            })->groupBy('product_id');
         }
 
-        // Partidas FEFO reservadas para este pedido. Solo lectura: esta consulta
-        // no crea reservas ni descuenta existencias.
+        // Asignaciones de reserva de ambos almacenes, con origen explícito.
         $pickingAssignments = collect();
-        if (Schema::hasTable('order_stock_reservations')
-            && Schema::hasTable('almacen_existencias')
-            && Schema::hasTable('almacen_ubicaciones')) {
-            $pickingAssignments = DB::table('order_stock_reservations as r')
-                ->join('almacen_existencias as ae', 'ae.id', '=', 'r.almacen_existencia_id')
-                ->join('almacen_ubicaciones as au', 'au.id', '=', 'ae.ubicacion_id')
-                ->leftJoin('products as pr', 'pr.id', '=', 'ae.product_id')
-                ->where('r.order_id', $order->id)
-                ->whereIn('r.estado', ['ACTIVA', 'CONSUMIDA'])
-                ->orderByRaw('CASE WHEN ae.fecha_vencimiento IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('ae.fecha_vencimiento')
-                ->orderBy('au.nivel')
-                ->orderBy('au.fila')
-                ->orderBy('au.espacio')
+        if (Schema::hasTable('order_stock_reservations')) {
+            $rows = DB::table('order_stock_reservations as r')
+                ->leftJoin('almacen_existencias as ap', function ($join) {
+                    $join->on('ap.id', '=', 'r.almacen_existencia_id')->whereRaw("COALESCE(r.almacen_origen, 'PRINCIPAL') = 'PRINCIPAL'");
+                })
+                ->leftJoin('almacen_ubicaciones as up', 'up.id', '=', 'ap.ubicacion_id')
+                ->leftJoin('almacen_exterior_existencias as ae', function ($join) {
+                    $join->on('ae.id', '=', 'r.almacen_exterior_existencia_id')->where('r.almacen_origen', '=', 'EXTERIOR');
+                })
+                ->leftJoin('almacen_exterior_ubicaciones as ue', 'ue.id', '=', 'ae.ubicacion_id')
+                ->where('r.order_id', $order->id)->whereIn('r.estado', ['ACTIVA', 'CONSUMIDA'])
                 ->orderBy('r.id')
-                ->select(
-                    'r.id as reservation_id',
-                    'r.order_detail_id',
-                    'r.cantidad as cantidad_asignada',
-                    'r.cantidad_retirada',
-                    'r.estado as estado_reserva',
-                    'ae.id as existencia_id',
-                    'ae.lote',
-                    'ae.fecha_vencimiento',
-                    'ae.cantidad as cantidad_existencia',
-                    'au.nivel',
-                    'au.tipo as tipo_ubicacion',
-                    'au.fila',
-                    'au.espacio',
-                    'au.slot',
-                    'pr.sku',
-                    'pr.nombre as producto_nombre'
-                )
-                ->get()
-                ->groupBy('order_detail_id');
+                ->select('r.id as reservation_id', 'r.order_detail_id', 'r.cantidad as cantidad_asignada',
+                    'r.cantidad_retirada', 'r.estado as estado_reserva', 'r.almacen_origen',
+                    DB::raw("CASE WHEN r.almacen_origen = 'EXTERIOR' THEN ae.id ELSE ap.id END as existencia_id"),
+                    DB::raw("CASE WHEN r.almacen_origen = 'EXTERIOR' THEN ae.lote ELSE ap.lote END as lote"),
+                    DB::raw("CASE WHEN r.almacen_origen = 'EXTERIOR' THEN ae.fecha_vencimiento ELSE ap.fecha_vencimiento END as fecha_vencimiento"),
+                    DB::raw("CASE WHEN r.almacen_origen = 'EXTERIOR' THEN ae.cantidad ELSE ap.cantidad END as cantidad_existencia"),
+                    DB::raw("CASE WHEN r.almacen_origen = 'EXTERIOR' THEN ue.nivel ELSE up.nivel END as nivel"),
+                    DB::raw("CASE WHEN r.almacen_origen = 'EXTERIOR' THEN ue.tipo ELSE up.tipo END as tipo_ubicacion"),
+                    DB::raw("CASE WHEN r.almacen_origen = 'EXTERIOR' THEN ue.fila ELSE up.fila END as fila"),
+                    DB::raw("CASE WHEN r.almacen_origen = 'EXTERIOR' THEN ue.espacio ELSE up.espacio END as espacio"),
+                    DB::raw("CASE WHEN r.almacen_origen = 'EXTERIOR' THEN ue.slot ELSE up.slot END as slot"))
+                ->get();
+            $productNames = $order->details->keyBy('id');
+            $pickingAssignments = $rows->map(function ($r) use ($productNames) {
+                $detail = $productNames->get($r->order_detail_id);
+                $r->sku = $detail?->product?->sku;
+                $r->producto_nombre = $detail?->product?->nombre;
+                return $r;
+            })->groupBy('order_detail_id');
         }
 
         $userIds = collect($preparationMeta)
@@ -270,7 +258,7 @@ class MobileOrderController extends Controller
         if (!Schema::hasColumn('order_details', 'cantidad_preparada')
             || !Schema::hasTable('order_stock_reservations')
             || !Schema::hasTable('order_reservation_pickings')
-            || !Schema::hasTable('almacen_existencias')) {
+            || (!Schema::hasTable('almacen_existencias') && !Schema::hasTable('almacen_exterior_existencias'))) {
             return back()->withErrors([
                 'preparacion' => 'Falta una tabla o columna requerida para registrar retiros por lote. Verifica la estructura de la base de datos.',
             ]);
@@ -355,20 +343,8 @@ class MobileOrderController extends Controller
                 $sessionId = $activeSession->id ?? null;
             }
 
-            // Bloquear producto y existencias antes de modificar cantidades.
-            $product = \App\Models\Product::query()
-                ->whereKey($lockedDetail->product_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $productStockBefore = (float) ($product->stock ?? 0);
-            if ($productStockBefore + 0.000001 < $totalToPick) {
-                throw ValidationException::withMessages([
-                    'retiros' => 'El stock global del producto es insuficiente para registrar este retiro.',
-                ]);
-            }
-
-            $productStockAfter = $productStockBefore - $totalToPick;
+            // El retiro móvil descuenta solo la existencia física del almacén de origen.
+            // products.stock se descuenta posteriormente al confirmar el despacho.
             $dispatchLines = [];
 
             foreach ($retirosSolicitados as $reservationId => $quantity) {
@@ -388,10 +364,17 @@ class MobileOrderController extends Controller
                     ]);
                 }
 
-                $stockRow = DB::table('almacen_existencias')
-                    ->where('id', $reservation->almacen_existencia_id)
-                    ->lockForUpdate()
-                    ->first();
+                $origin = strtoupper((string) ($reservation->almacen_origen ?? 'PRINCIPAL'));
+                $stockTable = $origin === 'EXTERIOR' ? 'almacen_exterior_existencias' : 'almacen_existencias';
+                $stockId = $origin === 'EXTERIOR'
+                    ? ($reservation->almacen_exterior_existencia_id ?? null)
+                    : ($reservation->almacen_existencia_id ?? null);
+                if (!$stockId || !Schema::hasTable($stockTable)) {
+                    throw ValidationException::withMessages([
+                        'retiros' => "No se encontró la existencia {$origin} de la asignación {$reservationId}.",
+                    ]);
+                }
+                $stockRow = DB::table($stockTable)->where('id', $stockId)->lockForUpdate()->first();
                 if (!$stockRow || (float) $stockRow->cantidad + 0.000001 < $quantity) {
                     throw ValidationException::withMessages([
                         'retiros' => "La existencia de la asignación {$reservationId} ya no tiene saldo físico suficiente.",
@@ -400,10 +383,33 @@ class MobileOrderController extends Controller
 
                 $physicalBefore = (float) $stockRow->cantidad;
                 $physicalAfter = $physicalBefore - $quantity;
-                DB::table('almacen_existencias')->where('id', $stockRow->id)->update([
+                DB::table($stockTable)->where('id', $stockRow->id)->update([
                     'cantidad' => $physicalAfter,
                     'updated_at' => $ahora,
                 ]);
+
+                if ($origin === 'EXTERIOR' && Schema::hasTable('almacen_exterior_movimientos')) {
+                    DB::table('almacen_exterior_movimientos')->insert([
+                        'existencia_id' => $stockRow->id,
+                        'tipo_item' => $stockRow->tipo_item ?? 'PRODUCTO',
+                        'product_id' => $lockedDetail->product_id,
+                        'raw_material_id' => null,
+                        'ubicacion_origen_id' => $stockRow->ubicacion_id,
+                        'ubicacion_destino_id' => null,
+                        'tipo_movimiento' => 'RETIRO_PREPARACION_PEDIDO',
+                        'cantidad' => $quantity,
+                        'stock_anterior' => $physicalBefore,
+                        'stock_posterior' => $physicalAfter,
+                        'documento' => $lockedOrder->numero_orden,
+                        'observaciones' => 'Retiro Mobile. Detalle #' . $lockedDetail->id,
+                        'user_id' => auth()->id(),
+                        'created_at' => $ahora,
+                        'updated_at' => $ahora,
+                        'descripcion' => $stockRow->descripcion ?? null,
+                        'unidad' => $stockRow->unidad ?? null,
+                        'lote' => $stockRow->lote ?? null,
+                    ]);
+                }
 
                 $newPicked = $alreadyPicked + $quantity;
                 $fullyPicked = $newPicked + 0.000001 >= $assigned;
@@ -418,7 +424,9 @@ class MobileOrderController extends Controller
                     'reservation_id' => $reservationId,
                     'order_id' => $lockedOrder->id,
                     'order_detail_id' => $lockedDetail->id,
-                    'almacen_existencia_id' => $stockRow->id,
+                    'almacen_existencia_id' => $origin === 'PRINCIPAL' ? $stockRow->id : null,
+                    'almacen_exterior_existencia_id' => $origin === 'EXTERIOR' ? $stockRow->id : null,
+                    'almacen_origen' => $origin,
                     'product_id' => $lockedDetail->product_id,
                     'ubicacion_id' => $stockRow->ubicacion_id,
                     'lote' => $stockRow->lote,
@@ -439,26 +447,6 @@ class MobileOrderController extends Controller
                     'stock_after' => $physicalAfter,
                 ];
             }
-
-            // Descontar stock global una sola vez por producto y registrar movimiento.
-            $product->stock = $productStockAfter;
-            $product->save();
-
-            DB::table('inventory_movements')->insert([
-                'product_id' => $lockedDetail->product_id,
-                'raw_material_id' => null,
-                'client_id' => $lockedOrder->client_id,
-                'user_id' => auth()->id(),
-                'movement_type' => 'RETIRO_PREPARACION_PEDIDO',
-                'entry' => 0,
-                'exit' => $totalToPick,
-                'stock_before' => $productStockBefore,
-                'stock_after' => $productStockAfter,
-                'document_number' => $lockedOrder->numero_orden,
-                'observation' => 'Retiro Mobile por reserva/lote. Detalle #' . $lockedDetail->id,
-                'created_at' => $ahora,
-                'updated_at' => $ahora,
-            ]);
 
             $preparedAfter = $preparedBefore + $totalToPick;
             $complete = $requested > 0 && $preparedAfter + 0.000001 >= $requested;
@@ -534,7 +522,7 @@ class MobileOrderController extends Controller
         }
 
         return redirect()->route('mobile.orders.show', $order)
-            ->with('success', 'Retiro de ' . $resultado['quantity'] . ' unidades registrado. Inventario actualizado por lote y producto.');
+            ->with('success', 'Retiro de ' . $resultado['quantity'] . ' unidades registrado en el almacén de origen. El stock global se actualizará al confirmar el despacho.');
     }
 
     private const PAUSE_REASONS = [
