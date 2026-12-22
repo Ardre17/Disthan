@@ -1266,7 +1266,7 @@ public function saveLocalReservations(Request $request, OrderDetail $detail)
             if (isset($seen[$key])) throw ValidationException::withMessages(['partidas' => 'No repitas una misma partida; suma su cantidad en una sola línea.']);
             $seen[$key] = true;
             $table = $origin === 'EXTERIOR' ? 'almacen_exterior_existencias' : 'almacen_existencias';
-            $stock = DB::table($table)->where('id', $id)->where('product_id', $line->product_id)->when($origin === 'EXTERIOR', fn ($q) => $q->where('tipo_item', 'PRODUCTO'))->lockForUpdate()->first();
+            $stock = DB::table($table)->where('id', $id)->where('product_id', $line->product_id)->lockForUpdate()->first();
             if (!$stock) throw ValidationException::withMessages(['partidas' => 'Una partida seleccionada no corresponde al producto de esta línea.']);
             $query = DB::table('order_stock_reservations')->where('almacen_origen', $origin)->where('estado', 'ACTIVA');
             $query = $origin === 'EXTERIOR' ? $query->where('almacen_exterior_existencia_id', $id) : $query->where('almacen_existencia_id', $id);
