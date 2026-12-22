@@ -454,53 +454,62 @@ class OrderPreparationController extends Controller
                 // Serializa las reservas del mismo producto para evitar sobreasignación concurrente.
                 Product::query()->whereKey($detail->product_id)->lockForUpdate()->firstOrFail();
 
-                $stocks = DB::table('almacen_existencias')
-                    ->where('product_id', $detail->product_id)
-                    ->where('cantidad', '>', 0)
-                    ->orderByRaw('CASE WHEN fecha_vencimiento IS NULL THEN 1 ELSE 0 END')
-                    ->orderBy('fecha_vencimiento')
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get();
+                $stocks = collect();
+                $principalStocks = DB::table('almacen_existencias')
+                    ->where('product_id', $detail->product_id)->where('cantidad', '>', 0)
+                    ->get()->map(function ($row) { $row->almacen_origen = 'PRINCIPAL'; return $row; });
+                $stocks = $stocks->concat($principalStocks);
+                if (Schema::hasTable('almacen_exterior_existencias')) {
+                    $exteriorStocks = DB::table('almacen_exterior_existencias')
+                        ->where('tipo_item', 'PRODUCTO')->where('product_id', $detail->product_id)
+                        ->where('cantidad', '>', 0)
+                        ->get()->map(function ($row) { $row->almacen_origen = 'EXTERIOR'; return $row; });
+                    $stocks = $stocks->concat($exteriorStocks);
+                }
+                $stocks = $stocks->sortBy(fn ($row) => [
+                    $row->fecha_vencimiento ? 0 : 1,
+                    $row->fecha_vencimiento ?? '9999-12-31',
+                    $row->almacen_origen,
+                    $row->id,
+                ])->values();
 
                 $remaining = $toReserve;
-
                 foreach ($stocks as $stockRow) {
-                    $alreadyReserved = (float) DB::table('order_stock_reservations')
-                        ->where('almacen_existencia_id', $stockRow->id)
-                        ->where('estado', 'ACTIVA')
-                        ->sum('cantidad');
-
+                    $origin = $stockRow->almacen_origen;
+                    $reservedQuery = DB::table('order_stock_reservations')
+                        ->where('estado', 'ACTIVA')->where('almacen_origen', $origin);
+                    $reservedQuery = $origin === 'EXTERIOR'
+                        ? $reservedQuery->where('almacen_exterior_existencia_id', $stockRow->id)
+                        : $reservedQuery->where('almacen_existencia_id', $stockRow->id);
+                    $alreadyReserved = (float) $reservedQuery->sum('cantidad');
                     $available = max(0, (float) $stockRow->cantidad - $alreadyReserved);
-                    if ($available <= 0) {
-                        continue;
-                    }
+                    if ($available <= 0) continue;
 
                     $take = min($remaining, $available);
                     DB::table('order_stock_reservations')->insert([
                         'order_id' => $lockedOrder->id,
                         'order_detail_id' => $detail->id,
-                        'almacen_existencia_id' => $stockRow->id,
+                        'almacen_existencia_id' => $origin === 'PRINCIPAL' ? $stockRow->id : null,
+                        'almacen_exterior_existencia_id' => $origin === 'EXTERIOR' ? $stockRow->id : null,
+                        'almacen_origen' => $origin,
                         'cantidad' => $take,
+                        'cantidad_retirada' => 0,
                         'estado' => 'ACTIVA',
                         'reserved_by' => Auth::id(),
                         'created_at' => now(),
                         'updated_at' => now(),
                     ]);
-
                     $reservedSummary[] = [
                         'order_detail_id' => $detail->id,
                         'existencia_id' => $stockRow->id,
+                        'almacen_origen' => $origin,
                         'lote' => $stockRow->lote,
                         'fecha_vencimiento' => $stockRow->fecha_vencimiento,
                         'ubicacion_id' => $stockRow->ubicacion_id,
                         'cantidad' => $take,
                     ];
-
                     $remaining -= $take;
-                    if ($remaining <= 0.000001) {
-                        break;
-                    }
+                    if ($remaining <= 0.000001) break;
                 }
 
                 if ($remaining > 0.000001) {
@@ -602,18 +611,22 @@ class OrderPreparationController extends Controller
                 ]);
 
                 $detailTotals = [];
+                $productTotals = [];
                 $dispatchLines = [];
                 foreach ($pickings as $picking) {
-                    $stockRow = DB::table('almacen_existencias')
-                        ->where('id', $picking->almacen_existencia_id)
-                        ->first();
+                    $origin = strtoupper((string) ($picking->almacen_origen ?? 'PRINCIPAL'));
+                    $stockId = $origin === 'EXTERIOR' ? $picking->almacen_exterior_existencia_id : $picking->almacen_existencia_id;
+                    $stockTable = $origin === 'EXTERIOR' ? 'almacen_exterior_existencias' : 'almacen_existencias';
+                    $stockRow = $stockId ? DB::table($stockTable)->where('id', $stockId)->first() : null;
                     $currentPhysical = (float) ($stockRow->cantidad ?? 0);
 
                     DB::table('order_dispatch_details')->insert([
                         'order_dispatch_id' => $dispatchId,
                         'picking_id' => $picking->id,
                         'order_detail_id' => $picking->order_detail_id,
-                        'almacen_existencia_id' => $picking->almacen_existencia_id,
+                        'almacen_existencia_id' => $origin === 'PRINCIPAL' ? $stockId : null,
+                        'almacen_exterior_existencia_id' => $origin === 'EXTERIOR' ? $stockId : null,
+                        'almacen_origen' => $origin,
                         'product_id' => $picking->product_id,
                         'ubicacion_id' => $picking->ubicacion_id,
                         'lote' => $picking->lote,
@@ -629,6 +642,8 @@ class OrderPreparationController extends Controller
 
                     $detailId = (int) $picking->order_detail_id;
                     $detailTotals[$detailId] = ($detailTotals[$detailId] ?? 0) + (float) $picking->cantidad;
+                    $productId = (int) $picking->product_id;
+                    $productTotals[$productId] = ($productTotals[$productId] ?? 0) + (float) $picking->cantidad;
                     $dispatchLines[] = [
                         'picking_id' => $picking->id,
                         'detail_id' => $detailId,
@@ -637,7 +652,24 @@ class OrderPreparationController extends Controller
                         'lot' => $picking->lote,
                         'expiration' => $picking->fecha_vencimiento,
                         'location_id' => (int) $picking->ubicacion_id,
+                        'almacen_origen' => $origin,
                     ];
+                }
+
+                // El stock global se descuenta aquí, al confirmar el despacho, una sola vez por producto.
+                foreach ($productTotals as $productId => $quantity) {
+                    $product = Product::query()->whereKey($productId)->lockForUpdate()->firstOrFail();
+                    $before = (float) ($product->stock ?? 0);
+                    if ($before + 0.000001 < $quantity) throw ValidationException::withMessages(['despacho' => "Stock global insuficiente para el producto {$productId}."]);
+                    $after = $before - $quantity;
+                    $product->stock = $after;
+                    $product->save();
+                    DB::table('inventory_movements')->insert([
+                        'product_id' => $productId, 'raw_material_id' => null, 'client_id' => $lockedOrder->client_id,
+                        'user_id' => Auth::id(), 'movement_type' => 'SALIDA_PEDIDO', 'entry' => 0, 'exit' => $quantity,
+                        'stock_before' => $before, 'stock_after' => $after, 'document_number' => $lockedOrder->numero_orden,
+                        'observation' => 'Despacho DISTAN #' . $dispatchId, 'created_at' => now(), 'updated_at' => now(),
+                    ]);
                 }
 
                 $details = OrderDetail::query()
@@ -764,14 +796,13 @@ class OrderPreparationController extends Controller
             $dispatchLines = [];
 
             foreach ($reservations as $reservation) {
-                $stockRow = DB::table('almacen_existencias')
-                    ->where('id', $reservation->almacen_existencia_id)
-                    ->lockForUpdate()
-                    ->first();
-
+                $origin = strtoupper((string) ($reservation->almacen_origen ?? 'PRINCIPAL'));
+                $stockId = $origin === 'EXTERIOR' ? $reservation->almacen_exterior_existencia_id : $reservation->almacen_existencia_id;
+                $stockTable = $origin === 'EXTERIOR' ? 'almacen_exterior_existencias' : 'almacen_existencias';
+                $stockRow = $stockId ? DB::table($stockTable)->where('id', $stockId)->lockForUpdate()->first() : null;
                 if (!$stockRow) {
                     throw ValidationException::withMessages([
-                        'despacho' => "No se encontró la existencia reservada {$reservation->almacen_existencia_id}.",
+                        'despacho' => "No se encontró la existencia {$origin} reservada {$stockId}.",
                     ]);
                 }
 
@@ -794,15 +825,31 @@ class OrderPreparationController extends Controller
                 }
 
                 $physicalAfter = $physicalBefore - $quantity;
-                DB::table('almacen_existencias')->where('id', $stockRow->id)->update([
+                DB::table($stockTable)->where('id', $stockRow->id)->update([
                     'cantidad' => $physicalAfter,
                     'updated_at' => now(),
                 ]);
+                if ($origin === 'EXTERIOR' && Schema::hasTable('almacen_exterior_movimientos')) {
+                    DB::table('almacen_exterior_movimientos')->insert([
+                        'existencia_id' => $stockRow->id, 'tipo_item' => $stockRow->tipo_item ?? 'PRODUCTO',
+                        'product_id' => $reservation->product_id, 'raw_material_id' => null,
+                        'ubicacion_origen_id' => $stockRow->ubicacion_id, 'ubicacion_destino_id' => null,
+                        'tipo_movimiento' => 'SALIDA_PEDIDO', 'cantidad' => $quantity,
+                        'stock_anterior' => $physicalBefore, 'stock_posterior' => $physicalAfter,
+                        'documento' => $lockedOrder->numero_orden,
+                        'observaciones' => 'Despacho confirmado DISTAN #' . $dispatchId,
+                        'user_id' => Auth::id(), 'created_at' => now(), 'updated_at' => now(),
+                        'descripcion' => $stockRow->descripcion ?? null, 'unidad' => $stockRow->unidad ?? null,
+                        'lote' => $stockRow->lote ?? null,
+                    ]);
+                }
 
                 DB::table('order_dispatch_details')->insert([
                     'order_dispatch_id' => $dispatchId,
                     'order_detail_id' => $reservation->order_detail_id,
-                    'almacen_existencia_id' => $stockRow->id,
+                    'almacen_existencia_id' => $origin === 'PRINCIPAL' ? $stockRow->id : null,
+                    'almacen_exterior_existencia_id' => $origin === 'EXTERIOR' ? $stockRow->id : null,
+                    'almacen_origen' => $origin,
                     'product_id' => $reservation->product_id,
                     'ubicacion_id' => $stockRow->ubicacion_id,
                     'lote' => $stockRow->lote,
