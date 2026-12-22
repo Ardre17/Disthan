@@ -680,8 +680,23 @@ class OrderPreparationController extends Controller
                     $sentNow = (float) ($detailTotals[$detail->id] ?? 0);
                     if ($sentNow <= 0) continue;
 
-                    $newDispatched = (float) ($detail->cantidad_despachada ?? 0) + $sentNow;
+                    $currentDispatched = (float) ($detail->cantidad_despachada ?? 0);
                     $requested = (float) ($detail->cantidad_solicitada ?? 0);
+
+                    // Migrar información ya copia a cantidad_despachada el total
+                    // de retiros Mobile. En ese caso, sumar sentNow otra vez duplica
+                    // el despacho. Si no hubo migración, se agrega únicamente lo
+                    // retirado en esta confirmación (los pickings previos ya confirmados
+                    // están incluidos en currentDispatched).
+                    if (!empty($detail->informacion_migrada_at)) {
+                        $totalRetiradoMobile = (float) DB::table('order_reservation_pickings')
+                            ->where('order_detail_id', $detail->id)
+                            ->sum('cantidad');
+                        $newDispatched = max($currentDispatched, $totalRetiradoMobile);
+                    } else {
+                        $newDispatched = $currentDispatched + $sentNow;
+                    }
+
                     if ($newDispatched > $requested + 0.000001) {
                         throw ValidationException::withMessages([
                             'despacho' => "Los retiros registrados superan la cantidad solicitada del detalle {$detail->id}.",
