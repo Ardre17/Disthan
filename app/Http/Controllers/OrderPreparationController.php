@@ -656,42 +656,19 @@ class OrderPreparationController extends Controller
                     ];
                 }
 
-                // Mobile descuenta únicamente la existencia física del almacén.
-                // El stock global se descuenta aquí, una sola vez al confirmar despacho.
-                if (!Schema::hasTable('inventory_movements')) {
-                    throw ValidationException::withMessages([
-                        'despacho' => 'No existe la tabla inventory_movements para registrar la salida global.',
-                    ]);
-                }
-
+                // El stock global se descuenta aquí, al confirmar el despacho, una sola vez por producto.
                 foreach ($productTotals as $productId => $quantity) {
                     $product = Product::query()->whereKey($productId)->lockForUpdate()->firstOrFail();
-                    $globalBefore = (float) ($product->stock ?? 0);
-
-                    if ($globalBefore + 0.000001 < $quantity) {
-                        throw ValidationException::withMessages([
-                            'despacho' => "Stock global insuficiente para el producto {$productId}. Disponible: {$globalBefore}; salida: {$quantity}.",
-                        ]);
-                    }
-
-                    $globalAfter = $globalBefore - $quantity;
-                    $product->stock = $globalAfter;
+                    $before = (float) ($product->stock ?? 0);
+                    if ($before + 0.000001 < $quantity) throw ValidationException::withMessages(['despacho' => "Stock global insuficiente para el producto {$productId}."]);
+                    $after = $before - $quantity;
+                    $product->stock = $after;
                     $product->save();
-
                     DB::table('inventory_movements')->insert([
-                        'product_id' => $productId,
-                        'raw_material_id' => null,
-                        'client_id' => $lockedOrder->client_id,
-                        'user_id' => Auth::id(),
-                        'movement_type' => 'SALIDA_PEDIDO',
-                        'entry' => 0,
-                        'exit' => $quantity,
-                        'stock_before' => $globalBefore,
-                        'stock_after' => $globalAfter,
-                        'document_number' => $lockedOrder->numero_orden,
-                        'observation' => 'Despacho confirmado DISTAN #' . $dispatchId,
-                        'created_at' => now(),
-                        'updated_at' => now(),
+                        'product_id' => $productId, 'raw_material_id' => null, 'client_id' => $lockedOrder->client_id,
+                        'user_id' => Auth::id(), 'movement_type' => 'SALIDA_PEDIDO', 'entry' => 0, 'exit' => $quantity,
+                        'stock_before' => $before, 'stock_after' => $after, 'document_number' => $lockedOrder->numero_orden,
+                        'observation' => 'Despacho DISTAN #' . $dispatchId, 'created_at' => now(), 'updated_at' => now(),
                     ]);
                 }
 
@@ -703,23 +680,8 @@ class OrderPreparationController extends Controller
                     $sentNow = (float) ($detailTotals[$detail->id] ?? 0);
                     if ($sentNow <= 0) continue;
 
-                    $currentDispatched = (float) ($detail->cantidad_despachada ?? 0);
+                    $newDispatched = (float) ($detail->cantidad_despachada ?? 0) + $sentNow;
                     $requested = (float) ($detail->cantidad_solicitada ?? 0);
-
-                    // Migrar información ya copia a cantidad_despachada el total
-                    // de retiros Mobile. En ese caso, sumar sentNow otra vez duplica
-                    // el despacho. Si no hubo migración, se agrega únicamente lo
-                    // retirado en esta confirmación (los pickings previos ya confirmados
-                    // están incluidos en currentDispatched).
-                    if (!empty($detail->informacion_migrada_at)) {
-                        $totalRetiradoMobile = (float) DB::table('order_reservation_pickings')
-                            ->where('order_detail_id', $detail->id)
-                            ->sum('cantidad');
-                        $newDispatched = max($currentDispatched, $totalRetiradoMobile);
-                    } else {
-                        $newDispatched = $currentDispatched + $sentNow;
-                    }
-
                     if ($newDispatched > $requested + 0.000001) {
                         throw ValidationException::withMessages([
                             'despacho' => "Los retiros registrados superan la cantidad solicitada del detalle {$detail->id}.",
@@ -757,7 +719,7 @@ class OrderPreparationController extends Controller
                     'dispatch_id' => $dispatchId,
                     'order_id' => $lockedOrder->id,
                     'dispatched' => $dispatchLines,
-                    'message' => 'Despacho confirmado. Se descontó el stock global y se registró la salida; las existencias físicas ya habían sido descontadas desde Mobile.',
+                    'message' => 'Despacho confirmado a partir de los retiros Mobile. No se volvió a descontar inventario.',
                 ];
             }
 
@@ -1034,6 +996,51 @@ class OrderPreparationController extends Controller
         }, 3);
 
         return response()->json($result);
+    }
+
+    /**
+     * Cierre desde la pantalla general de pedidos.
+     * Para LOCAL/ENCOMIENDA primero formaliza los retiros Mobile y descuenta
+     * el stock global mediante confirmDispatch(); después ejecuta el cierre
+     * comercial existente para conservar sus reglas y redirección.
+     */
+    public function closeFromOrders(Request $request, Order $order)
+    {
+        $tipoOrden = strtoupper(trim((string) $order->tipo_orden));
+
+        if (!in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true)) {
+            return app(OrderController::class)->cerrar($order);
+        }
+
+        $pendingPickings = DB::table('order_reservation_pickings as p')
+            ->where('p.order_id', $order->id)
+            ->whereNotExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('order_dispatch_details as odd')
+                    ->whereColumn('odd.picking_id', 'p.id');
+            })
+            ->count();
+
+        $hasDispatch = DB::table('order_dispatches')
+            ->where('order_id', $order->id)
+            ->exists();
+
+        if ($pendingPickings > 0) {
+            // La clave se genera en servidor para cada intento; la vinculación
+            // picking_id impide que un retiro ya procesado vuelva a descontarse.
+            $request->merge([
+                'confirmation_key' => 'ORD-' . $order->id . '-' . bin2hex(random_bytes(16)),
+                'observation' => 'Cierre desde la pantalla general de pedidos.',
+            ]);
+
+            $this->confirmDispatch($request, $order);
+        } elseif (!$hasDispatch) {
+            throw ValidationException::withMessages([
+                'order' => 'No se puede cerrar: no hay retiros Mobile pendientes ni un despacho registrado.',
+            ]);
+        }
+
+        return app(OrderController::class)->cerrar($order->fresh());
     }
 
     /** Guarda el total preparado indicado por el asistente de escritorio. */
