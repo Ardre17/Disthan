@@ -53,7 +53,16 @@ use App\Http\Controllers\ProductPreparationTimesController;
 use App\Http\Controllers\MuestraController;
 // Agregar dentro del grupo middleware('auth') existente, sin duplicar el grupo.
 use App\Http\Controllers\DalsaWarehouseMapController;
+use App\Http\Controllers\AlmacenExteriorController;
 
+// 2. Agregar dentro del grupo protegido por middleware('auth') existente:
+Route::prefix('warehouse/exterior')
+    ->name('warehouse.exterior.')
+    ->middleware('auth')
+    ->controller(AlmacenExteriorController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('index');
+    });
 
 // Dentro del grupo middleware('auth'):
 Route::get('/muestras/crear', [MuestraController::class, 'create'])->name('muestras.create');
