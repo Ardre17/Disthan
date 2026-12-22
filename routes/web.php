@@ -664,7 +664,7 @@ Route::get(
     Route::get('/orders/{order}/pdf', [OrderController::class,'pdf'])->name('orders.pdf');
 
     Route::get('/orders/{order}/operario', [OrderController::class, 'operario'])->name('orders.operario');
-    Route::post('/orders/{order}/cerrar', [OrderController::class, 'cerrar'])->name('orders.cerrar');
+    Route::post('/orders/{order}/cerrar', [OrderPreparationController::class, 'closeFromOrders'])->name('orders.cerrar');
 
     Route::get('/pedidos', [OrderController::class, 'pedidos'])->name('pedidos.index');
     Route::get('/historial', [OrderController::class, 'historial'])->name('orders.historial');
