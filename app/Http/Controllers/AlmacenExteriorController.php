@@ -1,4 +1,3 @@
-
 <?php
 
 namespace App\Http\Controllers;
@@ -47,9 +46,6 @@ class AlmacenExteriorController extends Controller
         ));
     }
 
-    /**
-     * Registrar una ubicación física.
-     */
     public function store(Request $request): RedirectResponse
     {
         $datos = $request->validate([
