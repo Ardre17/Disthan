@@ -36,6 +36,13 @@ class AlmacenExteriorController extends Controller
         foreach ([4 => 3, 5 => 4, 6 => 5, 8 => 7, 9 => 8, 10 => 9, 11 => 10, 12 => 11, 13 => 12] as $num => $fila) {
             $plano["K{$num}-01"] = [11, $fila];
         }
+        // Paletas adicionales: bajo H4, junto a K1/J2, bajo J14 y bajo K13.
+        $plano['J5-01'] = [9, 5];
+        $plano['L1-01'] = [11, 1];
+        $plano['L2-01'] = [11, 2];
+        $plano['J15-01'] = [9, 14];
+        $plano['K14-01'] = [11, 13];
+
         $plano['J15-02'] = [10, 14];
         $plano['K15-03'] = [11, 14];
 
