@@ -62,6 +62,9 @@ Route::prefix('warehouse/exterior')
     ->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/ubicaciones', 'store')->name('ubicaciones.store');
+        Route::post('/{ubicacion}/assign', 'assign')->name('assign');
+        Route::post('/{ubicacion}/retirar', 'retirar')->name('retirar');
+        Route::delete('/{ubicacion}/clear', 'clear')->name('clear');
     });
 
 // Dentro del grupo middleware('auth'):
