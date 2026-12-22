@@ -628,7 +628,13 @@ class OrderPreparationController extends Controller
                         'almacen_exterior_existencia_id' => $origin === 'EXTERIOR' ? $stockId : null,
                         'almacen_origen' => $origin,
                         'product_id' => $picking->product_id,
-                        'ubicacion_id' => $picking->ubicacion_id,
+                        // La ubicación depende del almacén de origen.
+                        'ubicacion_id' => $origin === 'PRINCIPAL'
+                            ? $picking->ubicacion_id
+                            : null,
+                        'almacen_exterior_ubicacion_id' => $origin === 'EXTERIOR'
+                            ? $picking->ubicacion_id
+                            : null,
                         'lote' => $picking->lote,
                         'fecha_vencimiento' => $picking->fecha_vencimiento,
                         'cantidad' => $picking->cantidad,
@@ -863,7 +869,13 @@ class OrderPreparationController extends Controller
                     'almacen_exterior_existencia_id' => $origin === 'EXTERIOR' ? $stockRow->id : null,
                     'almacen_origen' => $origin,
                     'product_id' => $reservation->product_id,
-                    'ubicacion_id' => $stockRow->ubicacion_id,
+                    // La ubicación depende del almacén de origen.
+                    'ubicacion_id' => $origin === 'PRINCIPAL'
+                        ? $stockRow->ubicacion_id
+                        : null,
+                    'almacen_exterior_ubicacion_id' => $origin === 'EXTERIOR'
+                        ? $stockRow->ubicacion_id
+                        : null,
                     'lote' => $stockRow->lote,
                     'fecha_vencimiento' => $stockRow->fecha_vencimiento,
                     'cantidad' => $quantity,
