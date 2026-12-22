@@ -10,35 +10,80 @@ use Illuminate\Http\RedirectResponse;
 class AlmacenExteriorController extends Controller
 {
     /**
-     * Plano base: 4 sectores, 5 filas por sector y 4 espacios por fila.
-     * Se generan una sola vez; luego el usuario solo asigna mercadería.
+     * Plano físico inspirado en el mapa principal:
+     * dos niveles; sectores A y B con racks; A5 con dos espacios;
+     * B1 mesa de empaque, B2 oficina; Sector C y Picking de libre disposición.
      */
     private function asegurarPlanoBase(): void
     {
-        if (DB::table('almacen_exterior_ubicaciones')->exists()) {
-            return;
-        }
+        $base = [];
 
-        $registros = [];
-        foreach (['A', 'B', 'C', 'D'] as $sector) {
-            for ($fila = 1; $fila <= 5; $fila++) {
-                for ($espacio = 1; $espacio <= 4; $espacio++) {
-                    $codigo = $sector . $fila . '-' . str_pad((string) $espacio, 2, '0', STR_PAD_LEFT);
-                    $registros[] = [
-                        'codigo' => $codigo,
-                        'nombre' => 'Ubicación ' . $codigo,
-                        'zona' => 'Sector ' . $sector,
-                        'tipo' => 'PALETA',
-                        'estado' => 'LIBRE',
-                        'activo' => true,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ];
+        foreach ([1, 2] as $nivel) {
+            foreach (['A', 'B'] as $fila) {
+                $espacios = $fila === 'A' ? [1, 2, 3, 4, 5] : [3, 4, 5];
+
+                foreach ($espacios as $espacio) {
+                    $slots = ($fila === 'A' && $espacio === 5) ? [1, 2] : [1, 2, 3, 4];
+
+                    foreach ($slots as $slot) {
+                        $codigo = "N{$nivel}-{$fila}{$espacio}-" . str_pad((string) $slot, 2, '0', STR_PAD_LEFT);
+                        $base[] = [
+                            'codigo' => $codigo,
+                            'nombre' => "Nivel {$nivel} · Rack {$fila}{$espacio} · Espacio {$slot}",
+                            'zona' => "Nivel {$nivel} · Sector {$fila}",
+                            'nivel' => $nivel,
+                            'tipo' => 'PALETA',
+                            'fila' => $fila,
+                            'espacio' => $espacio,
+                            'slot' => $slot,
+                            'estado' => 'LIBRE',
+                            'activo' => true,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ];
+                    }
                 }
             }
+
+            // Sector C es una zona amplia de libre disposición, no se divide en paletas.
+            $base[] = [
+                'codigo' => "N{$nivel}-SECTOR-C",
+                'nombre' => "Sector C · Disposición libre · Nivel {$nivel}",
+                'zona' => "Nivel {$nivel} · Sector C",
+                'nivel' => $nivel,
+                'tipo' => 'AREA',
+                'fila' => 'C',
+                'espacio' => 1,
+                'slot' => 1,
+                'estado' => 'LIBRE',
+                'activo' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
         }
 
-        DB::table('almacen_exterior_ubicaciones')->insert($registros);
+        // Zonas generales sin divisiones de paletas.
+        $base[] = [
+            'codigo' => 'PICKING',
+            'nombre' => 'Zona de picking · Disposición libre',
+            'zona' => 'Zona de picking',
+            'nivel' => 1,
+            'tipo' => 'PICKING',
+            'fila' => 'P',
+            'espacio' => 1,
+            'slot' => 1,
+            'estado' => 'LIBRE',
+            'activo' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ];
+
+        foreach ($base as $item) {
+            DB::table('almacen_exterior_ubicaciones')->updateOrInsert(
+                ['codigo' => $item['codigo']],
+                $item
+            );
+        }
     }
 
     public function index(): View
@@ -47,17 +92,16 @@ class AlmacenExteriorController extends Controller
 
         $ubicaciones = DB::table('almacen_exterior_ubicaciones')
             ->where('activo', true)
-            ->orderBy('zona')->orderBy('codigo')->get()
+            ->orderBy('nivel')->orderBy('fila')->orderBy('espacio')->orderBy('slot')
+            ->get()
             ->map(function ($ubicacion) {
-                $ubicacion->existencias = DB::table('almacen_exterior_existencias as e')
-                    ->where('e.ubicacion_id', $ubicacion->id)
-                    ->where('e.cantidad', '>', 0)
+                $ubicacion->existencias = DB::table('almacen_exterior_existencias')
+                    ->where('ubicacion_id', $ubicacion->id)
+                    ->where('cantidad', '>', 0)
                     ->get();
 
                 $ubicacion->total_unidades = $ubicacion->existencias->sum('cantidad');
                 $ubicacion->productos_distintos = $ubicacion->existencias->count();
-
-                // La categoría se determina a partir de tipo_item; el detalle mostrará cada línea.
                 $ubicacion->categorias = $ubicacion->existencias->map(function ($e) {
                     return $e->tipo_item === 'MATERIA_PRIMA' ? 'MATERIA_PRIMA' : 'PRODUCTO_TERMINADO';
                 })->unique()->values();
@@ -74,9 +118,9 @@ class AlmacenExteriorController extends Controller
             });
 
         $resumen = [
-            'ubicaciones' => $ubicaciones->count(),
-            'ocupadas' => $ubicaciones->filter(fn($u) => $u->productos_distintos > 0)->count(),
-            'libres' => $ubicaciones->filter(fn($u) => $u->productos_distintos === 0)->count(),
+            'ubicaciones' => $ubicaciones->where('tipo', 'PALETA')->count(),
+            'ocupadas' => $ubicaciones->where('tipo', 'PALETA')->filter(fn ($u) => $u->productos_distintos > 0)->count(),
+            'libres' => $ubicaciones->where('tipo', 'PALETA')->filter(fn ($u) => $u->productos_distintos === 0)->count(),
             'alertas' => $ubicaciones->where('estado', 'ALERTA')->count(),
         ];
 
@@ -85,26 +129,7 @@ class AlmacenExteriorController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $datos = $request->validate([
-            'codigo' => ['required', 'string', 'max:50', 'unique:almacen_exterior_ubicaciones,codigo'],
-            'nombre' => ['required', 'string', 'max:150'],
-            'zona' => ['nullable', 'string', 'max:100'],
-            'tipo' => ['required', 'in:ESPACIO,PALETA,AREA,PICKING'],
-            'observaciones' => ['nullable', 'string'],
-        ]);
-
-        DB::table('almacen_exterior_ubicaciones')->insert([
-            'codigo' => strtoupper(trim($datos['codigo'])),
-            'nombre' => trim($datos['nombre']),
-            'zona' => $datos['zona'] ?? null,
-            'tipo' => $datos['tipo'],
-            'estado' => 'LIBRE',
-            'observaciones' => $datos['observaciones'] ?? null,
-            'activo' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return redirect()->route('warehouse.exterior.index')->with('success', 'Ubicación creada.');
+        return redirect()->route('warehouse.exterior.index')
+            ->with('error', 'El plano físico ya está precargado. Selecciona un espacio del mapa.');
     }
 }
