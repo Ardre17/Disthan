@@ -2567,7 +2567,7 @@ html, body {
                                     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                                         <div>
                                             <strong style="color:#0f172a;">📦 Reserva de lotes</strong>
-                                            <div style="font-size:12px;color:#64748b;margin-top:3px;">Selecciona las partidas y cantidades que quedarán reservadas para este producto. No se descuenta inventario.</div>
+                                            <div style="font-size:12px;color:#64748b;margin-top:3px;">Selecciona partidas del almacén principal o del Almacén Exterior y define las cantidades que quedarán reservadas. La reserva no descuenta inventario.</div>
                                         </div>
                                         <button type="button" class="btn btn-blue" data-load-reservation>Consultar lotes disponibles</button>
                                     </div>
@@ -5609,8 +5609,10 @@ function ocMarcarCierreCargando(form){
                 }
                 const stocks = Array.isArray(data.stocks) ? data.stocks : [];
                 if (!stocks.length) { content.innerHTML = '<p style="color:#b91c1c;">No hay existencias ubicadas disponibles para este producto.</p>'; return; }
-                content.innerHTML = '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="text-align:left;color:#475569;"><th style="padding:8px;">Lote</th><th style="padding:8px;">Vencimiento</th><th style="padding:8px;">Ubicación</th><th style="padding:8px;">Stock físico</th><th style="padding:8px;">Disponible</th><th style="padding:8px;">Reservar</th></tr></thead><tbody>' + stocks.map(function (s) {
-                    return '<tr style="border-top:1px solid #e2e8f0;"><td style="padding:8px;font-weight:700;">'+esc(s.lote || 'SIN-LOTE')+'</td><td style="padding:8px;">'+esc(s.fecha_vencimiento || 'Sin fecha')+'</td><td style="padding:8px;">'+esc(s.ubicacion || '—')+'</td><td style="padding:8px;">'+fmt(s.cantidad_fisica)+'</td><td style="padding:8px;">'+fmt(s.disponible)+'</td><td style="padding:8px;"><input type="number" min="0" max="'+Number(s.disponible || 0)+'" step="0.01" value="'+Number(s.reservado_pedido || 0)+'" data-stock-id="'+Number(s.id)+'" data-max="'+Number(s.disponible || 0)+'" style="width:100px;padding:7px;border:1px solid #cbd5e1;border-radius:7px;"></td></tr>';
+                content.innerHTML = '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="text-align:left;color:#475569;"><th style="padding:8px;">Lote</th><th style="padding:8px;">Vencimiento</th><th style="padding:8px;">Almacén</th><th style="padding:8px;">Ubicación</th><th style="padding:8px;">Stock físico</th><th style="padding:8px;">Disponible</th><th style="padding:8px;">Reservar</th></tr></thead><tbody>' + stocks.map(function (s) {
+                    const origen = String(s.almacen_origen || 'PRINCIPAL').toUpperCase();
+                    const origenLabel = origen === 'EXTERIOR' ? 'Almacén Exterior' : 'Almacén principal';
+                    return '<tr style="border-top:1px solid #e2e8f0;"><td style="padding:8px;font-weight:700;">'+esc(s.lote || 'SIN-LOTE')+'</td><td style="padding:8px;">'+esc(s.fecha_vencimiento || 'Sin fecha')+'</td><td style="padding:8px;"><span style="display:inline-block;padding:4px 8px;border-radius:999px;background:'+(origen === 'EXTERIOR' ? '#ede9fe' : '#dbeafe')+';color:'+(origen === 'EXTERIOR' ? '#6d28d9' : '#1d4ed8')+';font-weight:700;">'+esc(origenLabel)+'</span></td><td style="padding:8px;">'+esc(s.ubicacion || '—')+'</td><td style="padding:8px;">'+fmt(s.cantidad_fisica)+'</td><td style="padding:8px;">'+fmt(s.disponible)+'</td><td style="padding:8px;"><input type="number" min="0" max="'+Number(s.disponible || 0)+'" step="0.01" value="'+Number(s.reservado_pedido || 0)+'" data-stock-id="'+Number(s.id)+'" data-stock-origin="'+esc(origen)+'" data-max="'+Number(s.disponible || 0)+'" style="width:100px;padding:7px;border:1px solid #cbd5e1;border-radius:7px;"></td></tr>';
                 }).join('') + '</tbody></table></div><div style="display:flex;justify-content:flex-end;margin-top:12px;"><button type="button" class="btn btn-blue" data-save-reservation>Guardar reservas</button></div>';
             } catch (error) { content.innerHTML = '<p style="color:#b91c1c;">'+esc(error.message)+'</p>'; }
             finally { loadBtn.disabled = false; loadBtn.textContent = 'Actualizar lotes disponibles'; }
@@ -5622,7 +5624,7 @@ function ocMarcarCierreCargando(form){
             const panel = saveBtn.closest('[data-reservation-panel]');
             const content = panel.querySelector('[data-reservation-content]');
             const partidas = Array.from(content.querySelectorAll('[data-stock-id]')).map(function (input) {
-                return {existencia_id:Number(input.dataset.stockId), cantidad:Number(input.value || 0)};
+                return {existencia_id:Number(input.dataset.stockId), almacen_origen:String(input.dataset.stockOrigin || 'PRINCIPAL'), cantidad:Number(input.value || 0)};
             }).filter(function (p) { return p.cantidad > 0; });
             if (!partidas.length) { alert('Ingresa al menos una cantidad para reservar.'); return; }
             const total = partidas.reduce((sum, p) => sum + p.cantidad, 0);
