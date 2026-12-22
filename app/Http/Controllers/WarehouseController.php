@@ -206,8 +206,17 @@ class WarehouseController extends Controller
             // no contabilizarlo como una entrada nueva ni duplicarlo.
             $pickingTransfers = [];
             $pickingCreditsByProduct = [];
-            $pickingRows = WarehouseStock::where('ubicacion_id', $picking->id)
-                ->orderBy('id')->lockForUpdate()->get();
+            // Si la ubicación editada ES la Zona de picking, no hay traslados
+            // que realizar desde PICKING hacia sí misma. Evita descontar/eliminar
+            // una partida que luego se intenta actualizar por su mismo ID.
+            $isPickingLocation = (int) $location->id === (int) $picking->id;
+
+            $pickingRows = $isPickingLocation
+                ? collect()
+                : WarehouseStock::where('ubicacion_id', $picking->id)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
 
             $pickingAvailable = $pickingRows->mapWithKeys(fn ($row) => [$row->id => (float) $row->cantidad])->all();
             foreach ($incoming as $index => $partida) {
@@ -293,6 +302,14 @@ class WarehouseController extends Controller
 
                 $reserved = min((float) $row->cantidad, (float) $stats['active_reserved']);
                 $free = max(0.0, (float) $row->cantidad - $reserved);
+
+                // En PICKING no se puede trasladar el saldo libre a la misma ubicación.
+                // Si una partida con historial fue quitada del formulario, se conserva
+                // completa para no perder stock ni romper referencias históricas.
+                if ($isPickingLocation) {
+                    continue;
+                }
+
                 if ($free > 0.000001) {
                     WarehouseStock::create([
                         'ubicacion_id' => $picking->id,
