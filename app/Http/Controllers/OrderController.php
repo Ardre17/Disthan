@@ -774,7 +774,7 @@ hr.dv{border-top-color:#e8eef6;}
 .erp-product-options li:hover,.erp-product-options li.is-active{background:#eef4fd;color:#1d4ed8}
 .erp-product-options li.is-selected{font-weight:700;color:#1d4ed8}
 .erp-product-empty{padding:12px;text-align:center;color:#94a3b8;font-size:12px}
-.erp-view-loader{display:none!important;position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(243,247,253,.94);backdrop-filter:blur(4px);opacity:1;visibility:visible;transition:opacity .35s,visibility .35s}
+.erp-view-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(243,247,253,.94);backdrop-filter:blur(4px);opacity:1;visibility:visible;transition:opacity .35s,visibility .35s}
 .erp-view-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
 .erp-view-loader-logo{position:relative;width:84px;height:84px;display:flex;align-items:center;justify-content:center}
 .erp-view-loader-logo img,.erp-view-loader-logo svg{width:64px;height:64px;border-radius:16px;animation:erpLogoPulse 1.4s ease-in-out infinite;box-shadow:0 8px 24px rgba(29,78,216,.3)}
@@ -789,7 +789,7 @@ hr.dv{border-top-color:#e8eef6;}
 <noscript><style>.erp-view-loader{display:none!important}</style></noscript>
 <div class="erp-view-loader" id="erpViewLoader" role="status" aria-live="polite">
     <div class="erp-view-loader-logo"><span class="erp-view-loader-ring"></span>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-label="DISTAN"><rect width="64" height="64" rx="15" fill="#1d4ed8"/><path fill="#fff" d="M17 14h15.5a18 18 0 0 1 0 36H17zm10.5 9.2v17.6h5a8.8 8.8 0 0 0 0-17.6z"/></svg>
+        @if($erpLogoUrl)<img src="{{ $erpLogoUrl }}" alt="Logo DISTAN">@else{!! $erpLogoSvg !!}@endif
     </div>
     <div class="erp-view-loader-text">Cargando pedido local...</div><div class="erp-view-loader-bar"><i></i></div>
 </div>
@@ -1396,7 +1396,7 @@ hr.dv{border-top-color:#e8eef6;}
                                 <div class="lc-fefo-empty">No hay existencias ubicadas disponibles para sugerir el retiro de este producto.</div>
                             @endif
                         </details>
-                        @if($lcEsAdmin && strtoupper(trim((string) $order->tipo_orden)) === 'LOCAL')
+                        @if($lcEsAdmin && $order->tipo_orden === 'LOCAL')
                             <div style="margin:10px 0 4px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                                     <div><strong style="color:#0f172a;">Asignación manual de partidas</strong><div style="font-size:11px;color:#64748b;">Selecciona una o varias ubicaciones y define la cantidad a reservar. No se descuenta inventario.</div></div>
@@ -2033,7 +2033,7 @@ async function lcAbrirAsignacion(id,button){
         var d=await r.json(); if(!r.ok)throw new Error(d.message||'No se pudieron consultar las partidas.');
         var rows=(d.stocks||[]); if(!rows.length){wrap.innerHTML='<p style="color:#b91c1c">No hay existencias ubicadas para este producto.</p>';status.textContent='Sin partidas disponibles.';panel.dataset.loaded='1';return;}
         var html='<table style="width:100%;border-collapse:collapse;font-size:12px;min-width:720px"><thead><tr style="background:#e2e8f0"><th style="padding:7px;text-align:left">Usar</th><th style="padding:7px;text-align:left">Ubicación</th><th style="padding:7px;text-align:left">Lote</th><th style="padding:7px;text-align:left">Vencimiento</th><th style="padding:7px;text-align:right">Físico</th><th style="padding:7px;text-align:right">Reservado aquí</th><th style="padding:7px;text-align:right">Libre</th><th style="padding:7px;text-align:right">Reservar</th></tr></thead><tbody>';
-        rows.forEach(function(x){var own=Number(x.reservado_pedido||0),free=Number(x.disponible||0);html+='<tr style="border-bottom:1px solid #cbd5e1"><td style="padding:7px"><input type="checkbox" class="lc-asig-use" '+(own>0?'checked':'')+'></td><td style="padding:7px">'+lcEscAsig(x.ubicacion)+'</td><td style="padding:7px">'+lcEscAsig(x.lote)+'</td><td style="padding:7px">'+lcEscAsig(x.fecha_vencimiento||'Sin fecha')+'</td><td style="padding:7px;text-align:right">'+Number(x.cantidad_fisica).toFixed(2)+'</td><td style="padding:7px;text-align:right">'+own.toFixed(2)+'</td><td style="padding:7px;text-align:right">'+free.toFixed(2)+'</td><td style="padding:7px;text-align:right"><input class="lc-asig-qty" type="number" min="0" max="'+free+'" step="0.01" value="'+(own>0?own:0)+'" style="width:100px;padding:5px;border:1px solid #94a3b8;border-radius:6px" data-stock-id="'+x.id+'" data-stock-origin="'+x.almacen_origen+'"></td></tr>';});
+        rows.forEach(function(x){var own=Number(x.reservado_pedido||0),free=Number(x.disponible||0);html+='<tr style="border-bottom:1px solid #cbd5e1"><td style="padding:7px"><input type="checkbox" class="lc-asig-use" '+(own>0?'checked':'')+'></td><td style="padding:7px">'+lcEscAsig(x.ubicacion)+'</td><td style="padding:7px">'+lcEscAsig(x.lote)+'</td><td style="padding:7px">'+lcEscAsig(x.fecha_vencimiento||'Sin fecha')+'</td><td style="padding:7px;text-align:right">'+Number(x.cantidad_fisica).toFixed(2)+'</td><td style="padding:7px;text-align:right">'+own.toFixed(2)+'</td><td style="padding:7px;text-align:right">'+free.toFixed(2)+'</td><td style="padding:7px;text-align:right"><input class="lc-asig-qty" type="number" min="0" max="'+free+'" step="0.01" value="'+(own>0?own:0)+'" style="width:100px;padding:5px;border:1px solid #94a3b8;border-radius:6px" data-stock-id="'+x.id+'"></td></tr>';});
         html+='</tbody></table>';wrap.innerHTML=html;status.textContent='Selecciona las partidas y cantidades. La suma no puede superar lo pendiente de retiro.';panel.dataset.loaded='1';
         wrap.querySelectorAll('.lc-asig-use').forEach(function(ch){ch.addEventListener('change',function(){var q=ch.closest('tr').querySelector('.lc-asig-qty');if(!ch.checked)q.value='0';else if(Number(q.value)<=0)q.value='0.01';});});
     }catch(e){status.textContent=e.message||'Error al consultar partidas.';}
@@ -2042,28 +2042,16 @@ function lcCerrarAsignacion(id){var p=document.getElementById('lcAsignacionPanel
 async function lcGuardarAsignacion(id,button){
     var p=document.getElementById('lcAsignacionPanel-'+id);if(!p)return;
     var status=p.querySelector('.lc-asig-status'),parts=[];
-    p.querySelectorAll('tbody tr').forEach(function(tr){var use=tr.querySelector('.lc-asig-use'),q=tr.querySelector('.lc-asig-qty');if(use&&use.checked&&Number(q.value)>0)parts.push({existencia_id:Number(q.dataset.stockId),almacen_origen:q.dataset.stockOrigin,cantidad:Number(q.value)});});
+    p.querySelectorAll('tbody tr').forEach(function(tr){var use=tr.querySelector('.lc-asig-use'),q=tr.querySelector('.lc-asig-qty');if(use&&use.checked&&Number(q.value)>0)parts.push({existencia_id:Number(q.dataset.stockId),cantidad:Number(q.value)});});
     if(!parts.length){alert('Selecciona al menos una partida y una cantidad mayor que cero.');return;}
     if(!confirm('¿Guardar esta asignación manual? Las reservas anteriores de esta línea se reemplazarán. No se descontará inventario.'))return;
     button.disabled=true;status.textContent='Guardando reservas…';
     try{
         var token=document.querySelector('meta[name="csrf-token"]');
-        var r=await fetch(p.dataset.saveUrl,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':token?token.content:''},body:JSON.stringify({partidas:parts}),credentials:'same-origin',redirect:'follow'});
-        var contentType=(r.headers.get('content-type')||'').toLowerCase();
-        if(!contentType.includes('application/json')){
-            var raw=await r.text();
-            throw new Error('El servidor no devolvió JSON (HTTP '+r.status+'). Puede ser una sesión vencida, una redirección o una ruta/controlador desactualizado. No se confirmó la reserva.');
-        }
-        var d=await r.json();
-        if(!r.ok){
-            var validation=d.errors?Object.values(d.errors).flat().join('\n'):'';
-            throw new Error(validation||d.message||('No se pudieron guardar las reservas (HTTP '+r.status+').'));
-        }
-        if(d.success!==true) throw new Error(d.message||'El servidor no confirmó el guardado.');
-        status.textContent=d.message||'Reservas guardadas.';
-        alert(status.textContent);
-        window.location.reload();
-    }catch(e){status.textContent=e.message||'Error al guardar.';alert(status.textContent);}finally{button.disabled=false;}
+        var r=await fetch(p.dataset.saveUrl,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':token?token.content:''},body:JSON.stringify({partidas:parts}),credentials:'same-origin'});
+        var d=await r.json().catch(function(){return {};});if(!r.ok)throw new Error(d.errors?Object.values(d.errors).flat().join('\n'):(d.message||'No se pudieron guardar las reservas.'));
+        status.textContent=d.message||'Reservas guardadas.';alert(status.textContent);window.location.reload();
+    }catch(e){status.textContent=e.message;alert(e.message);}finally{button.disabled=false;}
 }
 
 // Cierre de orden: mismo comportamiento de la vista Operario.
