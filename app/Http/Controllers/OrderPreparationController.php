@@ -656,27 +656,43 @@ class OrderPreparationController extends Controller
                     ];
                 }
 
-                // Mobile ya descontó products.stock y registró el movimiento
-                // RETIRO_PREPARACION_PEDIDO. Al confirmar el despacho convertimos
-                // ese mismo movimiento en SALIDA_PEDIDO para que aparezca como
-                // salida formal en el historial, sin duplicar el descuento global.
-                if (Schema::hasTable('inventory_movements')
-                    && Schema::hasColumn('inventory_movements', 'movement_type')
-                    && Schema::hasColumn('inventory_movements', 'document_number')) {
-                    $movementUpdate = [
-                        'movement_type' => 'SALIDA_PEDIDO',
-                    ];
-                    if (Schema::hasColumn('inventory_movements', 'observation')) {
-                        $movementUpdate['observation'] = 'Despacho confirmado DISTAN #' . $dispatchId;
-                    }
-                    if (Schema::hasColumn('inventory_movements', 'updated_at')) {
-                        $movementUpdate['updated_at'] = now();
+                // Mobile descuenta únicamente la existencia física del almacén.
+                // El stock global se descuenta aquí, una sola vez al confirmar despacho.
+                if (!Schema::hasTable('inventory_movements')) {
+                    throw ValidationException::withMessages([
+                        'despacho' => 'No existe la tabla inventory_movements para registrar la salida global.',
+                    ]);
+                }
+
+                foreach ($productTotals as $productId => $quantity) {
+                    $product = Product::query()->whereKey($productId)->lockForUpdate()->firstOrFail();
+                    $globalBefore = (float) ($product->stock ?? 0);
+
+                    if ($globalBefore + 0.000001 < $quantity) {
+                        throw ValidationException::withMessages([
+                            'despacho' => "Stock global insuficiente para el producto {$productId}. Disponible: {$globalBefore}; salida: {$quantity}.",
+                        ]);
                     }
 
-                    DB::table('inventory_movements')
-                        ->where('document_number', $lockedOrder->numero_orden)
-                        ->where('movement_type', 'RETIRO_PREPARACION_PEDIDO')
-                        ->update($movementUpdate);
+                    $globalAfter = $globalBefore - $quantity;
+                    $product->stock = $globalAfter;
+                    $product->save();
+
+                    DB::table('inventory_movements')->insert([
+                        'product_id' => $productId,
+                        'raw_material_id' => null,
+                        'client_id' => $lockedOrder->client_id,
+                        'user_id' => Auth::id(),
+                        'movement_type' => 'SALIDA_PEDIDO',
+                        'entry' => 0,
+                        'exit' => $quantity,
+                        'stock_before' => $globalBefore,
+                        'stock_after' => $globalAfter,
+                        'document_number' => $lockedOrder->numero_orden,
+                        'observation' => 'Despacho confirmado DISTAN #' . $dispatchId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
                 }
 
                 $details = OrderDetail::query()
@@ -741,7 +757,7 @@ class OrderPreparationController extends Controller
                     'dispatch_id' => $dispatchId,
                     'order_id' => $lockedOrder->id,
                     'dispatched' => $dispatchLines,
-                    'message' => 'Despacho confirmado a partir de los retiros Mobile. No se volvió a descontar inventario.',
+                    'message' => 'Despacho confirmado. Se descontó el stock global y se registró la salida; las existencias físicas ya habían sido descontadas desde Mobile.',
                 ];
             }
 
