@@ -138,6 +138,39 @@
         margin:3px 0 0;
     }
 
+    .wh-map-switch {
+        display:inline-flex;
+        gap:3px;
+        padding:3px;
+        margin-top:9px;
+        background:#fff;
+        border:1px solid var(--wh-line);
+        border-radius:9px;
+    }
+
+    .wh-map-switch a {
+        display:inline-flex;
+        align-items:center;
+        gap:7px;
+        padding:7px 13px;
+        border-radius:7px;
+        color:var(--wh-text);
+        text-decoration:none;
+        font-size:12px;
+        font-weight:700;
+        white-space:nowrap;
+    }
+
+    .wh-map-switch a.active {
+        background:var(--wh-blue);
+        color:#fff;
+    }
+
+    .wh-map-switch a:not(.active):hover {
+        background:var(--wh-blue-soft);
+        color:var(--wh-blue);
+    }
+
     .wh-head-tools {
         display:flex;
         align-items:center;
@@ -1184,6 +1217,10 @@
         <div>
             <h1>Mapa del Almacén</h1>
             <p>Haz clic en una ubicación para ver su contenido y asignar partidas</p>
+            <nav class="wh-map-switch" aria-label="Mapas de almacén">
+                <a href="{{ url('/warehouse') }}" class="active" aria-current="page">▣ Almacén de producto terminado</a>
+                <a href="{{ url('/warehouse/exterior') }}">▤ Almacén exterior</a>
+            </nav>
         </div>
 
         <div class="wh-head-tools">
