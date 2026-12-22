@@ -15,11 +15,30 @@
                 Administración de ubicaciones y existencias
             </p>
         </div>
+        @if(session('success'))
+    <div class="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+        {{ session('success') }}
+    </div>
+@endif
+
+@if($errors->any())
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        @foreach($errors->all() as $error)
+            <p>{{ $error }}</p>
+        @endforeach
+    </div>
+@endif
 
         <a href="{{ route('warehouse.index') }}"
            class="rounded-lg border bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
             Volver al almacén principal
         </a>
+        <button
+            type="button"
+            onclick="document.getElementById('modalUbicacion').classList.remove('hidden')"
+            class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+            + Nueva ubicación
+        </button>
     </div>
 
     {{-- INDICADORES --}}
@@ -244,6 +263,95 @@
     </div>
 
 </div>
+
+<div id="modalUbicacion"
+     class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+
+    <div class="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+
+        <div class="mb-5 flex items-center justify-between">
+            <h2 class="text-lg font-bold text-slate-800">
+                Nueva ubicación
+            </h2>
+
+            <button type="button"
+                    onclick="cerrarModalUbicacion()"
+                    class="text-xl text-slate-400">
+                &times;
+            </button>
+        </div>
+
+        <form method="POST"
+              action="{{ route('warehouse.exterior.ubicaciones.store') }}">
+
+            @csrf
+
+            <div class="space-y-4">
+
+                <div>
+                    <label class="mb-1 block text-sm font-medium">Código</label>
+                    <input name="codigo" required maxlength="50"
+                           placeholder="Ejemplo: A1"
+                           class="w-full rounded-lg border p-2">
+                </div>
+
+                <div>
+                    <label class="mb-1 block text-sm font-medium">Nombre</label>
+                    <input name="nombre" required maxlength="150"
+                           placeholder="Ejemplo: Espacio de almacenamiento A1"
+                           class="w-full rounded-lg border p-2">
+                </div>
+
+                <div>
+                    <label class="mb-1 block text-sm font-medium">Zona</label>
+                    <input name="zona" maxlength="100"
+                           placeholder="Ejemplo: Zona A"
+                           class="w-full rounded-lg border p-2">
+                </div>
+
+                <div>
+                    <label class="mb-1 block text-sm font-medium">Tipo</label>
+                    <select name="tipo" required
+                            class="w-full rounded-lg border p-2">
+                        <option value="ESPACIO">Espacio</option>
+                        <option value="PALETA">Paleta</option>
+                        <option value="AREA">Área</option>
+                        <option value="PICKING">Picking</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="mb-1 block text-sm font-medium">
+                        Observaciones
+                    </label>
+                    <textarea name="observaciones" rows="2"
+                              class="w-full rounded-lg border p-2"></textarea>
+                </div>
+
+            </div>
+
+            <div class="mt-6 flex justify-end gap-2">
+                <button type="button"
+                        onclick="cerrarModalUbicacion()"
+                        class="rounded-lg border px-4 py-2">
+                    Cancelar
+                </button>
+
+                <button type="submit"
+                        class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white">
+                    Guardar ubicación
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<script>
+function cerrarModalUbicacion() {
+    document.getElementById('modalUbicacion').classList.add('hidden');
+}
+</script>
 
 <script>
 function seleccionarUbicacion(id) {
