@@ -197,7 +197,7 @@ class WarehouseController extends Controller
                 if ($match) {
                     $matched[$match->id] = $index;
                     $remainingExisting->forget($match->id);
-                    $incoming[$index]['_existing_id'] = $match->id;
+                    $incoming->put($index, array_merge($partida, ['_existing_id' => $match->id]));
                 }
             }
 
