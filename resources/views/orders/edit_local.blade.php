@@ -2048,10 +2048,22 @@ async function lcGuardarAsignacion(id,button){
     button.disabled=true;status.textContent='Guardando reservas…';
     try{
         var token=document.querySelector('meta[name="csrf-token"]');
-        var r=await fetch(p.dataset.saveUrl,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':token?token.content:''},body:JSON.stringify({partidas:parts}),credentials:'same-origin'});
-        var d=await r.json().catch(function(){return {};});if(!r.ok)throw new Error(d.errors?Object.values(d.errors).flat().join('\n'):(d.message||'No se pudieron guardar las reservas.'));
-        status.textContent=d.message||'Reservas guardadas.';alert(status.textContent);window.location.reload();
-    }catch(e){status.textContent=e.message;alert(e.message);}finally{button.disabled=false;}
+        var r=await fetch(p.dataset.saveUrl,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':token?token.content:''},body:JSON.stringify({partidas:parts}),credentials:'same-origin',redirect:'follow'});
+        var contentType=(r.headers.get('content-type')||'').toLowerCase();
+        if(!contentType.includes('application/json')){
+            var raw=await r.text();
+            throw new Error('El servidor no devolvió JSON (HTTP '+r.status+'). Puede ser una sesión vencida, una redirección o una ruta/controlador desactualizado. No se confirmó la reserva.');
+        }
+        var d=await r.json();
+        if(!r.ok){
+            var validation=d.errors?Object.values(d.errors).flat().join('\n'):'';
+            throw new Error(validation||d.message||('No se pudieron guardar las reservas (HTTP '+r.status+').'));
+        }
+        if(d.success!==true) throw new Error(d.message||'El servidor no confirmó el guardado.');
+        status.textContent=d.message||'Reservas guardadas.';
+        alert(status.textContent);
+        window.location.reload();
+    }catch(e){status.textContent=e.message||'Error al guardar.';alert(status.textContent);}finally{button.disabled=false;}
 }
 
 // Cierre de orden: mismo comportamiento de la vista Operario.
