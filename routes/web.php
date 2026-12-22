@@ -55,13 +55,13 @@ use App\Http\Controllers\MuestraController;
 use App\Http\Controllers\DalsaWarehouseMapController;
 use App\Http\Controllers\AlmacenExteriorController;
 
-// 2. Agregar dentro del grupo protegido por middleware('auth') existente:
 Route::prefix('warehouse/exterior')
     ->name('warehouse.exterior.')
     ->middleware('auth')
     ->controller(AlmacenExteriorController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
+        Route::post('/ubicaciones', 'store')->name('ubicaciones.store');
     });
 
 // Dentro del grupo middleware('auth'):
