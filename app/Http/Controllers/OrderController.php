@@ -774,7 +774,7 @@ hr.dv{border-top-color:#e8eef6;}
 .erp-product-options li:hover,.erp-product-options li.is-active{background:#eef4fd;color:#1d4ed8}
 .erp-product-options li.is-selected{font-weight:700;color:#1d4ed8}
 .erp-product-empty{padding:12px;text-align:center;color:#94a3b8;font-size:12px}
-.erp-view-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(243,247,253,.94);backdrop-filter:blur(4px);opacity:1;visibility:visible;transition:opacity .35s,visibility .35s}
+.erp-view-loader{display:none!important;position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(243,247,253,.94);backdrop-filter:blur(4px);opacity:1;visibility:visible;transition:opacity .35s,visibility .35s}
 .erp-view-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
 .erp-view-loader-logo{position:relative;width:84px;height:84px;display:flex;align-items:center;justify-content:center}
 .erp-view-loader-logo img,.erp-view-loader-logo svg{width:64px;height:64px;border-radius:16px;animation:erpLogoPulse 1.4s ease-in-out infinite;box-shadow:0 8px 24px rgba(29,78,216,.3)}
@@ -789,7 +789,7 @@ hr.dv{border-top-color:#e8eef6;}
 <noscript><style>.erp-view-loader{display:none!important}</style></noscript>
 <div class="erp-view-loader" id="erpViewLoader" role="status" aria-live="polite">
     <div class="erp-view-loader-logo"><span class="erp-view-loader-ring"></span>
-        @if($erpLogoUrl)<img src="{{ $erpLogoUrl }}" alt="Logo DISTAN">@else{!! $erpLogoSvg !!}@endif
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-label="DISTAN"><rect width="64" height="64" rx="15" fill="#1d4ed8"/><path fill="#fff" d="M17 14h15.5a18 18 0 0 1 0 36H17zm10.5 9.2v17.6h5a8.8 8.8 0 0 0 0-17.6z"/></svg>
     </div>
     <div class="erp-view-loader-text">Cargando pedido local...</div><div class="erp-view-loader-bar"><i></i></div>
 </div>
