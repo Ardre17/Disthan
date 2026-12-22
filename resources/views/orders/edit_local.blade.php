@@ -1396,7 +1396,7 @@ hr.dv{border-top-color:#e8eef6;}
                                 <div class="lc-fefo-empty">No hay existencias ubicadas disponibles para sugerir el retiro de este producto.</div>
                             @endif
                         </details>
-                        @if($lcEsAdmin && $order->tipo_orden === 'LOCAL')
+                        @if($lcEsAdmin && strtoupper(trim((string) $order->tipo_orden)) === 'LOCAL')
                             <div style="margin:10px 0 4px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                                     <div><strong style="color:#0f172a;">Asignación manual de partidas</strong><div style="font-size:11px;color:#64748b;">Selecciona una o varias ubicaciones y define la cantidad a reservar. No se descuenta inventario.</div></div>
