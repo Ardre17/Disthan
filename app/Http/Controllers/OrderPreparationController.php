@@ -656,9 +656,28 @@ class OrderPreparationController extends Controller
                     ];
                 }
 
-                // No modificar products.stock ni crear otro SALIDA_PEDIDO aquí:
-                // Mobile ya descontó el stock global al registrar cada retiro
-                // (RETIRO_PREPARACION_PEDIDO). Esta etapa solo formaliza el despacho.
+                // Mobile ya descontó products.stock y registró el movimiento
+                // RETIRO_PREPARACION_PEDIDO. Al confirmar el despacho convertimos
+                // ese mismo movimiento en SALIDA_PEDIDO para que aparezca como
+                // salida formal en el historial, sin duplicar el descuento global.
+                if (Schema::hasTable('inventory_movements')
+                    && Schema::hasColumn('inventory_movements', 'movement_type')
+                    && Schema::hasColumn('inventory_movements', 'document_number')) {
+                    $movementUpdate = [
+                        'movement_type' => 'SALIDA_PEDIDO',
+                    ];
+                    if (Schema::hasColumn('inventory_movements', 'observation')) {
+                        $movementUpdate['observation'] = 'Despacho confirmado DISTAN #' . $dispatchId;
+                    }
+                    if (Schema::hasColumn('inventory_movements', 'updated_at')) {
+                        $movementUpdate['updated_at'] = now();
+                    }
+
+                    DB::table('inventory_movements')
+                        ->where('document_number', $lockedOrder->numero_orden)
+                        ->where('movement_type', 'RETIRO_PREPARACION_PEDIDO')
+                        ->update($movementUpdate);
+                }
 
                 $details = OrderDetail::query()
                     ->where('order_id', $lockedOrder->id)
