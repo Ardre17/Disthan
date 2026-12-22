@@ -3,12 +3,12 @@
 
 @section('content')
 
-<div class="min-h-screen bg-slate-100 px-4 py-6">
+<div class="min-h-screen bg-slate-100 px-4 py-6 lg:px-6">
 
     {{-- ENCABEZADO --}}
     <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-800">
+            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">
                 Almacén Exterior
             </h1>
             <p class="text-sm text-slate-500">
@@ -35,7 +35,7 @@
         </a>
         <button
             type="button"
-            onclick="document.getElementById('modalUbicacion').classList.remove('hidden')"
+            onclick="abrirModalUbicacion()"
             class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
             + Nueva ubicación
         </button>
@@ -104,7 +104,7 @@
                 </div>
             </div>
 
-            <div class="rounded-xl border-2 border-slate-200 bg-slate-50 p-4">
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
 
                 <div class="mb-4 flex items-center justify-center rounded-lg border-2 border-dashed border-slate-300 p-3">
                     <span class="text-xs font-bold uppercase tracking-widest text-slate-400">
@@ -136,7 +136,7 @@
                                 <button
                                     type="button"
                                     onclick="seleccionarUbicacion({{ $ubicacion->id }})"
-                                    class="ubicacion-card min-h-28 rounded-xl border-2 p-3 text-left transition hover:-translate-y-1 hover:shadow-md {{ $color }}"
+                                    class="ubicacion-card min-h-32 rounded-xl border-2 p-3 text-left shadow-sm transition duration-150 hover:-translate-y-0.5 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-indigo-200 {{ $color }}"
                                     data-id="{{ $ubicacion->id }}"
                                     data-codigo="{{ $ubicacion->codigo }}"
                                     data-nombre="{{ $ubicacion->nombre }}"
@@ -265,9 +265,9 @@
 </div>
 
 <div id="modalUbicacion"
-     class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+     class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm">
 
-    <div class="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
+    <div class="my-auto w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
 
         <div class="mb-5 flex items-center justify-between">
             <h2 class="text-lg font-bold text-slate-800">
@@ -290,33 +290,38 @@
 
                 <div>
                     <label class="mb-1 block text-sm font-medium">Código</label>
-                    <input name="codigo" required maxlength="50"
+                    <input id="ubicacionCodigo" name="codigo" required maxlength="50"
+                           value="{{ old('codigo') }}"
                            placeholder="Ejemplo: A1"
-                           class="w-full rounded-lg border p-2">
+                           oninput="autocompletarNombreUbicacion()"
+                           class="w-full rounded-lg border border-slate-300 p-3 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
                 </div>
 
                 <div>
                     <label class="mb-1 block text-sm font-medium">Nombre</label>
-                    <input name="nombre" required maxlength="150"
-                           placeholder="Ejemplo: Espacio de almacenamiento A1"
-                           class="w-full rounded-lg border p-2">
+                    <input id="ubicacionNombre" name="nombre" required maxlength="150"
+                           value="{{ old('nombre') }}"
+                           placeholder="Se completará con el código"
+                           class="w-full rounded-lg border border-slate-300 p-3 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+                    <p class="mt-1 text-xs text-slate-500">Se propone un nombre automáticamente; puedes modificarlo.</p>
                 </div>
 
                 <div>
                     <label class="mb-1 block text-sm font-medium">Zona</label>
                     <input name="zona" maxlength="100"
+                           value="{{ old('zona') }}"
                            placeholder="Ejemplo: Zona A"
-                           class="w-full rounded-lg border p-2">
+                           class="w-full rounded-lg border border-slate-300 p-3 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
                 </div>
 
                 <div>
                     <label class="mb-1 block text-sm font-medium">Tipo</label>
                     <select name="tipo" required
-                            class="w-full rounded-lg border p-2">
-                        <option value="ESPACIO">Espacio</option>
-                        <option value="PALETA">Paleta</option>
-                        <option value="AREA">Área</option>
-                        <option value="PICKING">Picking</option>
+                            class="w-full rounded-lg border border-slate-300 p-3 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+                        <option value="ESPACIO" @selected(old('tipo', 'PALETA') === 'ESPACIO')>Espacio</option>
+                        <option value="PALETA" @selected(old('tipo', 'PALETA') === 'PALETA')>Paleta</option>
+                        <option value="AREA" @selected(old('tipo') === 'AREA')>Área</option>
+                        <option value="PICKING" @selected(old('tipo') === 'PICKING')>Picking</option>
                     </select>
                 </div>
 
@@ -324,8 +329,8 @@
                     <label class="mb-1 block text-sm font-medium">
                         Observaciones
                     </label>
-                    <textarea name="observaciones" rows="2"
-                              class="w-full rounded-lg border p-2"></textarea>
+                    <textarea name="observaciones" rows="3"
+                              class="w-full rounded-lg border border-slate-300 p-3 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">{{ old('observaciones') }}</textarea>
                 </div>
 
             </div>
@@ -338,7 +343,7 @@
                 </button>
 
                 <button type="submit"
-                        class="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white">
+                        class="rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-200">
                     Guardar ubicación
                 </button>
             </div>
@@ -348,9 +353,44 @@
 </div>
 
 <script>
-function cerrarModalUbicacion() {
-    document.getElementById('modalUbicacion').classList.add('hidden');
+function abrirModalUbicacion() {
+    const modal = document.getElementById('modalUbicacion');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.getElementById('ubicacionCodigo')?.focus();
 }
+
+function cerrarModalUbicacion() {
+    const modal = document.getElementById('modalUbicacion');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+function autocompletarNombreUbicacion() {
+    const codigo = document.getElementById('ubicacionCodigo');
+    const nombre = document.getElementById('ubicacionNombre');
+
+    if (!codigo || !nombre) return;
+
+    // Solo propone el nombre si está vacío o si conserva el nombre automático anterior.
+    const nombreAnterior = nombre.dataset.auto || '';
+    if (nombre.value.trim() === '' || nombre.value === nombreAnterior) {
+        nombre.value = codigo.value.trim()
+            ? 'Ubicación ' + codigo.value.trim().toUpperCase()
+            : '';
+        nombre.dataset.auto = nombre.value;
+    }
+}
+
+// Si Laravel devuelve errores de validación, vuelve a abrir el formulario.
+@if($errors->any())
+document.addEventListener('DOMContentLoaded', abrirModalUbicacion);
+@endif
+
+// Cierra el modal al pulsar fuera del formulario.
+document.getElementById('modalUbicacion')?.addEventListener('click', function (event) {
+    if (event.target === this) cerrarModalUbicacion();
+});
 </script>
 
 <script>
