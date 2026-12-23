@@ -2670,7 +2670,8 @@ html, body {
             </button>
 
             {{-- Cerrar orden: permite finalizar aunque el pedido esté incompleto, como en Operario --}}
-            <form method="POST" action="{{ route('orders.cerrar', $order) }}" class="oc-close-order-form">
+            <form method="POST" action="{{ route('orders.cerrar', $order) }}" class="oc-close-order-form"
+                  onsubmit="return ocConfirmarCierre(this) && ocMarcarCierreCargando(this)">
                 @csrf
                 <button type="submit" class="oc-tile t-green" style="width:100%;text-align:left;">
                     <svg class="oc-i"><use href="#oc-check"/></svg>
