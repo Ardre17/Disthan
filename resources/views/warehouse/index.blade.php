@@ -1763,6 +1763,7 @@
         <div class="wh-modal-ft">
 
             <button
+                type="button"
                 class="wh-btn wh-btn-ghost"
                 onclick="closeModal()"
             >
@@ -1770,6 +1771,7 @@
             </button>
 
             <button
+                type="button"
                 class="wh-btn wh-btn-danger"
                 id="mBtnClear"
                 onclick="clearSlot()"
@@ -1780,9 +1782,10 @@
 
             @if($role == 'admin')
                 <button
+                    type="button"
                     class="wh-btn wh-btn-primary"
                     id="mBtnSave"
-                    onclick="saveSlot()"
+                    onclick="saveSlot(event)"
                 >
                     💾 Guardar partidas
                 </button>
@@ -1811,7 +1814,9 @@
 </script>
 
 <script>
-const CSRF = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+}
 
 let currentEl = null;
 let selectedEl = null;
@@ -2231,7 +2236,9 @@ function updateProductStock(id) {
         `Stock global registrado: ${stock.toFixed(2)} unidades.`;
 }
 
-async function saveSlot() {
+async function saveSlot(event) {
+    event?.preventDefault();
+    event?.stopPropagation();
     if (!IS_ADMIN) return;
 
     const id = currentEl?.dataset?.id;
@@ -2302,7 +2309,8 @@ async function saveSlot() {
             headers: {
                 'Content-Type': 'application/json',
                 'Accept': 'application/json',
-                'X-CSRF-TOKEN': CSRF
+                'X-CSRF-TOKEN': getCsrfToken(),
+                'X-Requested-With': 'XMLHttpRequest'
             },
 
             body: JSON.stringify({
@@ -2310,7 +2318,20 @@ async function saveSlot() {
             })
         });
 
-        const data = await response.json();
+        const contentType = response.headers.get('content-type') || '';
+        const data = contentType.includes('application/json')
+            ? await response.json()
+            : {};
+
+        if (response.status === 419) {
+            showToast('❌ La sesión o el token de seguridad venció. Recarga el mapa, inicia sesión si te lo solicita y vuelve a guardar.');
+            return;
+        }
+
+        if (response.status === 405) {
+            showToast('❌ El guardado debe enviarse mediante POST. No abras /warehouse/' + id + '/assign directamente.');
+            return;
+        }
 
         if (!response.ok || !data.success) {
             const message = data.message ||
