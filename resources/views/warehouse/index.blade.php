@@ -57,6 +57,8 @@
             ->values()
             ->map(function ($item) {
             return [
+                // ID interno para actualizar la misma partida aunque cambie su lote o vencimiento.
+                'warehouse_stock_id' => $item->id,
                 'product_id'        => $item->product_id,
                 'product_nombre'    => optional($item->product)->nombre,
                 'product_sku'       => optional($item->product)->sku,
@@ -2091,6 +2093,8 @@ function addPartida(data = null) {
     const html = `
         <div class="wh-partida" id="partida-${id}">
 
+            <input type="hidden" class="partida-stock-id" value="${data?.warehouse_stock_id ?? ''}">
+
             <div class="wh-partida-header">
                 <span class="wh-partida-title">
                     Partida nueva
@@ -2176,6 +2180,9 @@ function addPartida(data = null) {
     const card = document.getElementById(`partida-${id}`);
 
     if (data) {
+        card.querySelector('.partida-stock-id').value =
+            data.warehouse_stock_id || '';
+
         card.querySelector('.partida-product').value =
             data.product_id || '';
 
@@ -2269,6 +2276,7 @@ async function saveSlot() {
         productosSeleccionados.add(productId);
 
         partidas.push({
+            warehouse_stock_id: Number(card.querySelector('.partida-stock-id').value || 0) || null,
             product_id: Number(productId),
             cantidad: Number(cantidad),
             lote: lote,
@@ -2277,7 +2285,12 @@ async function saveSlot() {
         });
     }
 
+    // Una lista vacía es válida: el servidor quitará las partidas libres y
+    // trasladará a PICKING los saldos que deban conservarse por trazabilidad.
     const button = document.getElementById('mBtnSave');
+    if (!partidas.length && !confirm('No queda ninguna partida en el formulario. ¿Deseas guardar la ubicación vacía?')) {
+        return;
+    }
 
     button.disabled = true;
     button.textContent = 'Guardando...';
