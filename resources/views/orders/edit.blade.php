@@ -2177,18 +2177,8 @@ html, body {
         @php
             $ocTotalesSuministros = collect($suministrosDetalle ?? [])->flatten(1)->groupBy('caja_id');
 
-            // La cantidad migrada se calcula en el servidor para que aparezca
-            // inmediatamente en la tabla y en Ver detalle, sin depender del polling JS.
-            $ocTipoOrdenMigracion = strtoupper(trim((string) ($order->tipo_orden ?? '')));
-            $ocRetirosMigrados = collect();
-            if ($order->details->isNotEmpty()
-                && \Illuminate\Support\Facades\Schema::hasTable('order_reservation_pickings')) {
-                $ocRetirosMigrados = \Illuminate\Support\Facades\DB::table('order_reservation_pickings')
-                    ->whereIn('order_detail_id', $order->details->pluck('id'))
-                    ->selectRaw('order_detail_id, COALESCE(SUM(cantidad), 0) AS cantidad_migrada')
-                    ->groupBy('order_detail_id')
-                    ->pluck('cantidad_migrada', 'order_detail_id');
-            }
+            // La cantidad migrada se lee de su columna persistida en order_details.
+            // No se calcula desde cantidad_despachada ni desde consultas de la vista.
         @endphp
         <section class="oc-supplies-summary" id="ocSuppliesSummary">
             <div class="oc-supplies-head"><div><strong>📦 Suministros usados en esta orden</strong><small>Consumo acumulado de todos los productos guardados</small></div><span class="oc-supplies-tag">Por producto</span></div>
@@ -2246,20 +2236,11 @@ html, body {
                         $ocDesp = (float) $detail->cantidad_despachada;
                         $ocPend = max($ocSol - $ocDesp, 0);
 
-                        // Migración y despacho son conceptos separados.
-                        // En SUPERMERCADO usamos retiros Mobile; si no hay pickings,
-                        // usamos la cantidad preparada que quedó confirmada al migrar.
-                        $ocMigrada = 0.0;
-                        if ($detail->informacion_migrada_at) {
-                            $ocCantidadRetirada = (float) ($ocRetirosMigrados->get($detail->id) ?? 0);
-                            if ($ocTipoOrdenMigracion === 'SUPERMERCADO') {
-                                $ocMigrada = $ocCantidadRetirada > 0
-                                    ? $ocCantidadRetirada
-                                    : (float) ($detail->cantidad_preparada ?? 0);
-                            } else {
-                                $ocMigrada = $ocDesp > 0 ? $ocDesp : $ocCantidadRetirada;
-                            }
-                        }
+                        // Valor persistido por OrderInformationMigrationController.
+                        // Sigue separado del despacho formal.
+                        $ocMigrada = $detail->informacion_migrada_at
+                            ? (float) ($detail->cantidad_migrada ?? 0)
+                            : 0.0;
                         $ocDespachoConfirmado = (bool) ($detail->despacho_confirmado ?? false);
                         $ocPerdidaConfirmada = $ocDespachoConfirmado && $ocSol > 0 && $ocDesp <= 0;
 
