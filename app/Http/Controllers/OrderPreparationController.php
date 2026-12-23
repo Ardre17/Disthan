@@ -709,10 +709,20 @@ class OrderPreparationController extends Controller
                     $remainingQuantity = max(0, $assignedQuantity - $pickedQuantity);
                     $fullyConsumed = $remainingQuantity <= 0.000001;
 
+                    // chk_reservation_quantity exige que cantidad sea mayor que cero.
+                    // Una reserva consumida conserva la cantidad originalmente asignada
+                    // como dato histórico; el picking registra exactamente lo retirado.
+                    // Solo las reservas parcialmente retiradas se reducen al saldo pendiente.
+                    if ($assignedQuantity <= 0) {
+                        throw ValidationException::withMessages([
+                            'despacho' => "La reserva {$reservationId} tiene una cantidad asignada inválida. Revisa su historial antes de confirmar.",
+                        ]);
+                    }
+
                     DB::table('order_stock_reservations')
                         ->where('id', $reservationId)
                         ->update([
-                            'cantidad' => $remainingQuantity,
+                            'cantidad' => $fullyConsumed ? $assignedQuantity : $remainingQuantity,
                             'cantidad_retirada' => 0,
                             'estado' => $fullyConsumed ? 'CONSUMIDA' : 'ACTIVA',
                             'consumed_at' => $fullyConsumed
