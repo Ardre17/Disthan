@@ -53,12 +53,24 @@
           target.appendChild(tag);
         }
         const prepared=Number(item.prepared)||0, requested=Number(item.requested)||0;
+        const dispatched=Number(item.dispatched)||0;
+        const pendingDispatch=Math.max(0,requested-dispatched);
+        const dispatchPercent=requested>0?Math.min(100,Math.round((dispatched/requested)*100)):0;
+        const dispatchedCell=row.querySelector('.oc-dispatched-cell');
+        if(dispatchedCell) dispatchedCell.textContent=fmt(dispatched);
+        const pendingCell=row.querySelector('.oc-pending-cell');
+        if(pendingCell) pendingCell.textContent=fmt(pendingDispatch);
+        const dispatchBar=row.querySelector('.oc-progress-bar-fill');
+        if(dispatchBar) dispatchBar.style.width=dispatchPercent+'%';
+        const dispatchPct=row.querySelector('.oc-progress-pct');
+        if(dispatchPct) dispatchPct.textContent=dispatchPercent+'%';
         const status=prepared<=0?'Pendiente':(prepared+0.000001>=requested?'Completo':'Parcial');
         tag.className='distan-prep-tag '+(status==='Completo'?'done':(status==='Parcial'?'partial':''));
         tag.textContent='Armado: '+fmt(prepared)+' / '+fmt(requested)+' · '+status;
         tag.title='Pendiente de armado: '+fmt(item.pending);
 
-        // La cantidad migrada se muestra aparte: NO es cantidad despachada.
+        // La cantidad migrada se conserva como trazabilidad y, cuando proviene
+        // de retiros físicos Mobile, también debe reflejarse en Despachado.
         const qtyTarget=row.querySelector('.oc-pname,.lc-pname,.p-name')||row.querySelector('td:nth-child(2)')||row;
         let migratedQtyTag=qtyTarget.querySelector('.distan-migrated-qty-tag');
         if(item.migrated_at){
@@ -68,13 +80,13 @@
             qtyTarget.appendChild(migratedQtyTag);
           }
           migratedQtyTag.textContent='Migrado: '+fmt(item.migrated_quantity)+' un.';
-          migratedQtyTag.title='Cantidad preparada registrada en la migración. No representa por sí sola un despacho confirmado.';
+          migratedQtyTag.title='Cantidad de retiro Mobile guardada mediante la migración. La columna Despachado muestra el retiro físico registrado; el despacho formal se confirma por separado.';
         }else if(migratedQtyTag){
           migratedQtyTag.remove();
         }
 
-        // La cantidad migrada también se refleja como dato numérico en la tabla
-        // y en el panel desplegable del detalle, sin alterar Despachado/Pendiente.
+        // La cantidad migrada se muestra adicionalmente como trazabilidad.
+        // Despachado/Pendiente se alimentan de item.dispatched (BD).
         const migratedCell=row.querySelector('.oc-migrated-cell');
         const hasMigration=!!item.migrated_at;
         if(migratedCell){
@@ -82,7 +94,7 @@
           migratedCell.style.color=hasMigration?'#334155':'#94a3b8';
           migratedCell.style.fontWeight=hasMigration?'800':'500';
           migratedCell.title=hasMigration
-            ? 'Cantidad migrada. No equivale a despacho confirmado.'
+            ? 'Cantidad migrada. El retiro físico se refleja también en Despachado; la formalización contable del despacho sigue separada.'
             : 'Este producto todavía no tiene migración registrada.';
         }
         const expandedDetail=document.getElementById('oc-det-'+item.id);
@@ -134,7 +146,7 @@
             const migrated=!!item.migrated_at;
             const migratedQty=Number(item.migrated_quantity||0);
             const migrationHint=isSupermarket
-              ? 'Copiará lote y fechas y mostrará la cantidad preparada como migrada. No registra despacho ni descuenta stock; la salida se confirma por separado.'
+              ? 'Copiará lote, fechas y responsable, y reflejará en Despachado las unidades realmente retiradas desde Mobile. La salida formal y el stock global se confirman por separado.'
               : 'Copiará lote y fechas y reflejará los retiros Mobile existentes sin descontar el inventario nuevamente.';
             confirmBox.innerHTML='<div><span class="dcb-ok">✓ Información verificada</span>'+(item.confirmed_user?' · '+String(item.confirmed_user).replace(/[<>]/g,''):'')+' · '+new Date(item.confirmed_at).toLocaleString('es-PE')+(item.prepared_user?' · Armado por: '+String(item.prepared_user).replace(/[<>]/g,''):'')+'</div>'+(migrated?'<div class="dcb-ok" style="margin-top:6px">✓ Datos migrados · Cantidad registrada: '+fmt(migratedQty)+' un.</div>':'<div class="dcb-actions"><button type="button" class="dcb-migrate">Migrar confirmación</button><span>'+migrationHint+'</span></div>');
             const migrateBtn=confirmBox.querySelector('.dcb-migrate');
@@ -2202,7 +2214,7 @@ html, body {
                         <th>SKU</th>
                         <th class="c">Solicitado</th>
                         <th class="c">Despachado</th>
-                        <th class="c" title="Cantidad registrada mediante la migración; no representa un despacho">Migrado</th>
+                        <th class="c" title="Cantidad cuya información fue migrada; se muestra también en Despachado cuando corresponde a retiros físicos Mobile">Migrado</th>
                         <th class="c">Pendiente</th>
                         <th>Avance</th>
                         <th>Lote</th>
@@ -2305,14 +2317,14 @@ html, body {
 
                         <td class="oc-num" style="color:#64748b;">{{ $detail->product->sku }}</td>
                         <td class="c oc-num" style="font-weight:700;">{{ $ocN($ocSol) }}</td>
-                        <td class="c oc-num{{ $ocPerdidaConfirmada ? ' oc-loss-zero' : '' }}" style="font-weight:700;color:{{ $ocPerdidaConfirmada ? '#b91c1c' : ($s === 'COMPLETO' ? '#16a34a' : '#0f172a') }};">{{ $ocN($ocDesp) }}</td>
-                        <td class="c oc-num oc-migrated-cell" data-migrated-detail="{{ $detail->id }}" style="font-weight:800;color:{{ $detail->informacion_migrada_at ? '#334155' : '#94a3b8' }};" title="Cantidad migrada; no equivale a despacho confirmado">{{ $detail->informacion_migrada_at ? $ocN($ocMigrada) : '—' }}</td>
-                        <td class="c oc-num" style="font-weight:700;color:{{ $ocPend > 0 ? '#f59e0b' : '#16a34a' }};">{{ $ocN($ocPend) }}</td>
+                        <td class="c oc-num oc-dispatched-cell{{ $ocPerdidaConfirmada ? ' oc-loss-zero' : '' }}" style="font-weight:700;color:{{ $ocPerdidaConfirmada ? '#b91c1c' : ($s === 'COMPLETO' ? '#16a34a' : '#0f172a') }};">{{ $ocN($ocDesp) }}</td>
+                        <td class="c oc-num oc-migrated-cell" data-migrated-detail="{{ $detail->id }}" style="font-weight:800;color:{{ $detail->informacion_migrada_at ? '#334155' : '#94a3b8' }};" title="Cantidad migrada desde retiros reales Mobile">{{ $detail->informacion_migrada_at ? $ocN($ocMigrada) : '—' }}</td>
+                        <td class="c oc-num oc-pending-cell" style="font-weight:700;color:{{ $ocPend > 0 ? '#f59e0b' : '#16a34a' }};">{{ $ocN($ocPend) }}</td>
 
-                        <td>
+                        <td class="oc-progress-cell">
                             <div class="oc-av">
-                                <div class="oc-av-bar"><div style="width:{{ min($pct,100) }}%;background:{{ $bc }};"></div></div>
-                                <b style="color:{{ $sc }};">{{ $pct }}%</b>
+                                <div class="oc-av-bar"><div class="oc-progress-bar-fill" style="width:{{ min($pct,100) }}%;background:{{ $bc }};"></div></div>
+                                <b class="oc-progress-pct" style="color:{{ $sc }};">{{ $pct }}%</b>
                             </div>
                         </td>
 
