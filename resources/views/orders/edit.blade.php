@@ -11,6 +11,7 @@
 .distan-prep-live .dpl-pct{font-weight:800;font-size:13px;min-width:42px;text-align:right}
 .distan-prep-tag{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 7px;border-radius:99px;background:#dbeafe;color:#1d4ed8;font-size:10px;font-weight:700;white-space:nowrap}
 .distan-prep-tag.partial{background:#fef3c7;color:#92400e}.distan-prep-tag.done{background:#dcfce7;color:#166534}
+.distan-migrated-qty-tag{display:inline-flex;align-items:center;margin:4px 0 0 5px;padding:2px 7px;border-radius:99px;background:#f1f5f9;color:#334155;font-size:10px;font-weight:750;white-space:nowrap;border:1px solid #cbd5e1}
 
 .distan-confirm-box{display:block;width:100%;box-sizing:border-box;grid-column:1 / -1;margin:10px 0;padding:12px 14px;border:1px solid #dbe5f0;border-radius:10px;background:#f8fbff;font-size:12px;color:#334155;line-height:1.55;}
 .distan-confirm-box .dcb-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
@@ -57,6 +58,21 @@
         tag.textContent='Armado: '+fmt(prepared)+' / '+fmt(requested)+' · '+status;
         tag.title='Pendiente de armado: '+fmt(item.pending);
 
+        // La cantidad migrada se muestra aparte: NO es cantidad despachada.
+        const qtyTarget=row.querySelector('.oc-pname,.lc-pname,.p-name')||row.querySelector('td:nth-child(2)')||row;
+        let migratedQtyTag=qtyTarget.querySelector('.distan-migrated-qty-tag');
+        if(item.migrated_at){
+          if(!migratedQtyTag){
+            migratedQtyTag=document.createElement('span');
+            migratedQtyTag.className='distan-migrated-qty-tag';
+            qtyTarget.appendChild(migratedQtyTag);
+          }
+          migratedQtyTag.textContent='Migrado: '+fmt(item.migrated_quantity)+' un.';
+          migratedQtyTag.title='Cantidad preparada registrada en la migración. No representa por sí sola un despacho confirmado.';
+        }else if(migratedQtyTag){
+          migratedQtyTag.remove();
+        }
+
         // Mostrar en vivo el nombre del usuario que registró el armado.
         let preparer=row.querySelector('.distan-prepared-by');
         if(!preparer){
@@ -96,13 +112,12 @@
           if(item.confirmed_at){
             const orderType=String(data.order_type||'').toUpperCase();
             const isSupermarket=orderType==='SUPERMERCADO';
-            // En SUPERMERCADO la migración solo copia lote/fechas: no marca despacho
-            // ni modifica cantidades/stock. El despacho se formaliza en confirmDispatch.
-            const migrated=!!item.migrated_at && (isSupermarket || Number(item.dispatched||0)+0.000001>=Number(item.prepared||0));
+            const migrated=!!item.migrated_at;
+            const migratedQty=Number(item.migrated_quantity||0);
             const migrationHint=isSupermarket
-              ? 'Copiará lote y fechas confirmadas. No cambia cantidades ni stock; confirma el despacho para registrar la salida.'
-              : 'Copiará lote y fechas confirmadas. Los retiros Mobile se formalizan sin descontar inventario nuevamente.';
-            confirmBox.innerHTML='<div><span class="dcb-ok">✓ Información verificada</span>'+(item.confirmed_user?' · '+String(item.confirmed_user).replace(/[<>]/g,''):'')+' · '+new Date(item.confirmed_at).toLocaleString('es-PE')+(item.prepared_user?' · Armado por: '+String(item.prepared_user).replace(/[<>]/g,''):'')+'</div>'+(migrated?'<div class="dcb-ok" style="margin-top:6px">✓ Datos migrados a los campos del pedido</div>':'<div class="dcb-actions"><button type="button" class="dcb-migrate">Migrar confirmación</button><span>'+migrationHint+'</span></div>');
+              ? 'Copiará lote y fechas y mostrará la cantidad preparada como migrada. No registra despacho ni descuenta stock; la salida se confirma por separado.'
+              : 'Copiará lote y fechas y reflejará los retiros Mobile existentes sin descontar el inventario nuevamente.';
+            confirmBox.innerHTML='<div><span class="dcb-ok">✓ Información verificada</span>'+(item.confirmed_user?' · '+String(item.confirmed_user).replace(/[<>]/g,''):'')+' · '+new Date(item.confirmed_at).toLocaleString('es-PE')+(item.prepared_user?' · Armado por: '+String(item.prepared_user).replace(/[<>]/g,''):'')+'</div>'+(migrated?'<div class="dcb-ok" style="margin-top:6px">✓ Datos migrados · Cantidad registrada: '+fmt(migratedQty)+' un.</div>':'<div class="dcb-actions"><button type="button" class="dcb-migrate">Migrar confirmación</button><span>'+migrationHint+'</span></div>');
             const migrateBtn=confirmBox.querySelector('.dcb-migrate');
             if(migrateBtn){migrateBtn.onclick=async()=>{migrateBtn.disabled=true;migrateBtn.textContent='Migrando…';try{const res=await fetch(confirmBox.dataset.migrateUrl,{method:'POST',headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':confirmBox.dataset.csrf}});const body=await res.json();if(!res.ok)throw new Error(body.message||Object.values(body.errors||{}).flat().join(' '));window.location.reload();}catch(err){alert(err.message||'No se pudo migrar la información.');migrateBtn.disabled=false;migrateBtn.textContent='Migrar confirmación';}};}
           }else if(isComplete){
@@ -2677,10 +2692,10 @@ html, body {
             </button>
 
             {{-- Cerrar orden: permite finalizar aunque el pedido esté incompleto, como en Operario --}}
-            <form method="POST" action="{{ route('orders.cerrar', $order) }}" class="oc-close-order-form">
+            <form method="POST" action="{{ route('orders.cerrar', $order) }}" class="oc-close-order-form"
+                  onsubmit="return ocConfirmarCierre(this) && ocMarcarCierreCargando(this)">
                 @csrf
-                <button type="submit" class="oc-tile t-green" style="width:100%;text-align:left;"
-                        onclick="return confirm('¿Confirmas el cierre de esta orden?')">
+                <button type="submit" class="oc-tile t-green" style="width:100%;text-align:left;">
                     <svg class="oc-i"><use href="#oc-check"/></svg>
                     <span><b class="oc-close-label">Cerrar orden (aunque esté incompleta)</b><small>Finalizar el pedido con cantidades pendientes</small></span>
                 </button>
@@ -5556,6 +5571,36 @@ document.getElementById('modalResumenOrden')?.addEventListener('click', function
         }
     });
 })();
+</script>
+
+<script>
+// Cierre de orden: reproduce la confirmación de la vista Operario.
+var OC_DETALLES_CIERRE = @json($order->details->load('product'));
+function ocConfirmarCierre(){
+    var faltantes = OC_DETALLES_CIERRE.filter(function(d){
+        return parseFloat(d.cantidad_despachada || 0) < parseFloat(d.cantidad_solicitada || 0);
+    });
+    if(faltantes.length === 0){
+        return confirm('✅ Todos los productos están completos.\\n\\n¿Deseas cerrar la orden?');
+    }
+    var lista = faltantes.map(function(d){
+        var f = Math.max(parseFloat(d.cantidad_solicitada || 0) - parseFloat(d.cantidad_despachada || 0), 0);
+        var nombre = d.product && d.product.nombre ? d.product.nombre : 'Producto';
+        return '• ' + nombre + ' (faltan ' + f + ')';
+    }).join('\\n');
+    return confirm('⚠️ Hay productos incompletos:\\n\\n' + lista + '\\n\\n¿Deseas cerrar la orden de todas formas?');
+}
+function ocMarcarCierreCargando(form){
+    var btn = form.querySelector('button[type="submit"]');
+    if(btn){
+        btn.disabled = true;
+        var label = btn.querySelector('.oc-close-label');
+        if(label) label.textContent = 'Cerrando orden...';
+        btn.style.opacity = '.75';
+        btn.style.cursor = 'wait';
+    }
+    return true;
+}
 </script>
 
 @endsection
