@@ -248,24 +248,44 @@ public function etiqueta(OrderDetail $item)
             fn ($detail) => (float) $detail->cantidad_despachada
         );
 
-        $tieneDespacho = DB::table('order_dispatches')
-            ->where('order_id', $lockedOrder->id)
+        $tieneDespacho = DB::table('order_dispatches as d')
+            ->where('d.order_id', $lockedOrder->id)
+            ->whereExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('order_dispatch_details as odd')
+                    ->whereColumn('odd.order_dispatch_id', 'd.id');
+            })
             ->exists();
 
-        // LOCAL y ENCOMIENDA: el administrador puede cerrar desde sus vistas
-        // aunque el despacho sea parcial o todavía no exista un registro formal
-        // en order_dispatches. Los retiros Mobile permanecen trazados por picking.
-        // Los demás tipos mantienen la exigencia original de despacho confirmado.
+        // Solo LOCAL/ENCOMIENDA conservan la excepción administrativa ligada
+        // a retiros Mobile. SUPERMERCADO siempre exige al menos un despacho
+        // formal con detalle; ser administrador permite cerrar con faltantes,
+        // pero nunca cerrar sin trazabilidad de salida.
         $tipoOrden = strtoupper(trim((string) $lockedOrder->tipo_orden));
         $esLocalOEncomiendaAdmin = $esAdmin
             && in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true);
-        // SUPERMERCADO también permite cierre administrativo con faltantes,
-        // aunque todavía no exista un despacho formal.
-        $esSupermercadoAdmin = $esAdmin && $tipoOrden === 'SUPERMERCADO';
 
-        if (!$esLocalOEncomiendaAdmin && !$esSupermercadoAdmin && ($totalDespachado <= 0 || !$tieneDespacho)) {
+        if ($tipoOrden === 'SUPERMERCADO' && Schema::hasTable('order_reservation_pickings')
+            && Schema::hasColumn('order_dispatch_details', 'picking_id')) {
+            $retirosPendientesFormalizar = DB::table('order_reservation_pickings as p')
+                ->where('p.order_id', $lockedOrder->id)
+                ->whereNotExists(function ($query) {
+                    $query->select(DB::raw(1))
+                        ->from('order_dispatch_details as odd')
+                        ->whereColumn('odd.picking_id', 'p.id');
+                })
+                ->exists();
+
+            if ($retirosPendientesFormalizar) {
+                throw ValidationException::withMessages([
+                    'order' => 'No se puede cerrar SUPERMERCADO: hay retiros Mobile que todavía no se han formalizado en un despacho.',
+                ]);
+            }
+        }
+
+        if (!$esLocalOEncomiendaAdmin && ($totalDespachado <= 0 || !$tieneDespacho)) {
             throw ValidationException::withMessages([
-                'order' => 'No se puede cerrar el pedido porque todavía no existe un despacho físico confirmado.',
+                'order' => 'No se puede cerrar el pedido porque todavía no existe un despacho físico formalizado con sus detalles.',
             ]);
         }
 
@@ -1208,28 +1228,31 @@ public function localReservationStocks(OrderDetail $detail)
         $stocks = $stocks->concat($exterior);
     }
 
+    // Solo la parte todavía no retirada inmoviliza disponibilidad física.
+    // El picking ya descontó la cantidad retirada, por lo que no debe reservarse dos veces.
     $reserved = DB::table('order_stock_reservations')->where('estado', 'ACTIVA')
-        ->select('almacen_origen', 'almacen_existencia_id', 'almacen_exterior_existencia_id', DB::raw('SUM(cantidad) total'))
+        ->select('almacen_origen', 'almacen_existencia_id', 'almacen_exterior_existencia_id')
+        ->selectRaw('SUM(GREATEST(cantidad - COALESCE(cantidad_retirada, 0), 0)) AS total')
         ->groupBy('almacen_origen', 'almacen_existencia_id', 'almacen_exterior_existencia_id')->get();
     $own = DB::table('order_stock_reservations')->where('order_detail_id', $detail->id)->where('estado', 'ACTIVA')
-        ->select('almacen_origen', 'almacen_existencia_id', 'almacen_exterior_existencia_id', DB::raw('SUM(cantidad) total'))
+        ->select('almacen_origen', 'almacen_existencia_id', 'almacen_exterior_existencia_id')
+        ->selectRaw('SUM(GREATEST(cantidad - COALESCE(cantidad_retirada, 0), 0)) AS total')
         ->groupBy('almacen_origen', 'almacen_existencia_id', 'almacen_exterior_existencia_id')->get();
 
     $keyFor = fn ($origin, $id) => $origin . ':' . $id;
     $reservedMap = $reserved->mapWithKeys(fn ($r) => [$keyFor($r->almacen_origen ?: 'PRINCIPAL', $r->almacen_origen === 'EXTERIOR' ? $r->almacen_exterior_existencia_id : $r->almacen_existencia_id) => (float) $r->total]);
     $ownMap = $own->mapWithKeys(fn ($r) => [$keyFor($r->almacen_origen ?: 'PRINCIPAL', $r->almacen_origen === 'EXTERIOR' ? $r->almacen_exterior_existencia_id : $r->almacen_existencia_id) => (float) $r->total]);
-
     return response()->json(['stocks' => $stocks->sortBy(fn ($s) => [$s->fecha_vencimiento ? 0 : 1, $s->fecha_vencimiento ?? '9999-12-31', $s->id])->values()->map(function ($s) use ($reservedMap, $ownMap, $keyFor) {
         $origin = $s->almacen_origen;
         $key = $keyFor($origin, $s->id);
         $location = collect([$s->nivel, $s->tipo, $s->fila, $s->espacio, $s->slot])->filter(fn ($v) => $v !== null && trim((string) $v) !== '')->implode(' · ');
-        $all = (float) ($reservedMap[$key] ?? 0);
-        $mine = (float) ($ownMap[$key] ?? 0);
+        $allUnpicked = (float) ($reservedMap[$key] ?? 0);
+        $ownUnpicked = (float) ($ownMap[$key] ?? 0);
         return ['id' => (int) $s->id, 'almacen_origen' => $origin, 'ubicacion_id' => $s->ubicacion_id,
             'ubicacion' => ($origin === 'EXTERIOR' ? 'Exterior · ' : 'Principal · ') . ($location ?: ('Ubicación #' . $s->ubicacion_id)),
             'lote' => $s->lote ?: 'SIN-LOTE', 'fecha_vencimiento' => $s->fecha_vencimiento,
-            'cantidad_fisica' => (float) $s->cantidad, 'reservado_pedido' => $mine,
-            'disponible' => max(0, (float) $s->cantidad - $all + $mine)];
+            'cantidad_fisica' => (float) $s->cantidad, 'reservado_pedido' => $ownUnpicked,
+            'disponible' => max(0, (float) $s->cantidad - $allUnpicked + $ownUnpicked)];
     })]);
 }
 
@@ -1249,6 +1272,129 @@ public function saveLocalReservations(Request $request, OrderDetail $detail)
         $order = Order::whereKey($detail->order_id)->lockForUpdate()->firstOrFail();
         $line = OrderDetail::whereKey($detail->id)->lockForUpdate()->firstOrFail();
         Product::whereKey($line->product_id)->lockForUpdate()->firstOrFail();
+
+        if (strtoupper(trim((string) $order->tipo_orden)) === 'SUPERMERCADO') {
+            if (strtoupper(trim((string) $order->estado)) === 'COMPLETO') {
+                throw ValidationException::withMessages(['partidas' => 'No se pueden reasignar lotes de una orden cerrada.']);
+            }
+            if (!Schema::hasColumn('order_dispatch_details', 'picking_id')) {
+                throw ValidationException::withMessages(['partidas' => 'Falta order_dispatch_details.picking_id para mantener la trazabilidad de los retiros.']);
+            }
+
+            // Pickings aún no formalizados: se conservan como cantidades ya retiradas.
+            $pendingPickings = DB::table('order_reservation_pickings as p')
+                ->where('p.order_detail_id', $line->id)
+                ->whereNotExists(function ($query) {
+                    $query->select(DB::raw(1))
+                        ->from('order_dispatch_details as odd')
+                        ->whereColumn('odd.picking_id', 'p.id');
+                })
+                ->lockForUpdate()
+                ->get();
+            $pendingPicked = (float) $pendingPickings->sum('cantidad');
+            $formallyDispatched = (float) DB::table('order_dispatch_details')
+                ->where('order_detail_id', $line->id)
+                ->sum('cantidad');
+            $remainingToAssign = max(0, (float) $line->cantidad_solicitada - $formallyDispatched - $pendingPicked);
+
+            $reservationPickTotals = $pendingPickings->groupBy('reservation_id')->map(
+                fn ($rows) => (float) $rows->sum('cantidad')
+            );
+
+            // Mantener trazabilidad de lo que ya salió físicamente. Cada tramo
+            // retirado se separa de la reserva pendiente para no inmovilizarlo dos veces.
+            foreach ($reservationPickTotals as $reservationId => $pickedForReservation) {
+                $reservation = DB::table('order_stock_reservations')
+                    ->where('id', $reservationId)
+                    ->lockForUpdate()
+                    ->first();
+                if (!$reservation || $pickedForReservation > (float) $reservation->cantidad + 0.000001) {
+                    throw ValidationException::withMessages(['partidas' => "El picking de la reserva {$reservationId} no coincide con su asignación."]);
+                }
+                DB::table('order_stock_reservations')->where('id', $reservationId)->update([
+                    'cantidad' => $pickedForReservation,
+                    'cantidad_retirada' => $pickedForReservation,
+                    'estado' => 'CONSUMIDA',
+                    'consumed_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            // Liberar únicamente asignaciones que todavía no tienen retiros.
+            DB::table('order_stock_reservations')
+                ->where('order_detail_id', $line->id)
+                ->where('estado', 'ACTIVA')
+                ->where(function ($query) {
+                    $query->whereNull('cantidad_retirada')
+                        ->orWhere('cantidad_retirada', '<=', 0);
+                })
+                ->update([
+                    'estado' => 'LIBERADA',
+                    'released_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+            $totalNewAssignments = 0.0;
+            $seen = [];
+            foreach ($data['partidas'] as $part) {
+                $id = (int) $part['existencia_id'];
+                $qty = (float) $part['cantidad'];
+                $origin = strtoupper((string) $part['almacen_origen']);
+                $key = $origin . ':' . $id;
+                if (isset($seen[$key])) {
+                    throw ValidationException::withMessages(['partidas' => 'No repitas una misma partida; suma su cantidad en una sola línea.']);
+                }
+                $seen[$key] = true;
+
+                $table = $origin === 'EXTERIOR' ? 'almacen_exterior_existencias' : 'almacen_existencias';
+                $stock = DB::table($table)
+                    ->where('id', $id)
+                    ->where('product_id', $line->product_id)
+                    ->lockForUpdate()
+                    ->first();
+                if (!$stock) {
+                    throw ValidationException::withMessages(['partidas' => 'Una partida seleccionada no corresponde al producto de esta línea.']);
+                }
+
+                $reservedQuery = DB::table('order_stock_reservations')
+                    ->where('estado', 'ACTIVA')
+                    ->whereRaw("COALESCE(almacen_origen, 'PRINCIPAL') = ?", [$origin]);
+                $reservedQuery = $origin === 'EXTERIOR'
+                    ? $reservedQuery->where('almacen_exterior_existencia_id', $id)
+                    : $reservedQuery->where('almacen_existencia_id', $id);
+                $reservedOther = (float) $reservedQuery
+                    ->selectRaw('COALESCE(SUM(GREATEST(cantidad - COALESCE(cantidad_retirada, 0), 0)), 0) AS total')
+                    ->value('total');
+
+                if ($qty > (float) $stock->cantidad - $reservedOther + 0.000001) {
+                    throw ValidationException::withMessages(['partidas' => 'La cantidad solicitada supera el stock físico libre de una de las partidas.']);
+                }
+
+                DB::table('order_stock_reservations')->insert([
+                    'order_id' => $order->id,
+                    'order_detail_id' => $line->id,
+                    'almacen_existencia_id' => $origin === 'PRINCIPAL' ? $id : null,
+                    'almacen_exterior_existencia_id' => $origin === 'EXTERIOR' ? $id : null,
+                    'almacen_origen' => $origin,
+                    'cantidad' => $qty,
+                    'cantidad_retirada' => 0,
+                    'estado' => 'ACTIVA',
+                    'reserved_by' => auth()->id(),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $totalNewAssignments += $qty;
+            }
+
+            if ($totalNewAssignments > $remainingToAssign + 0.000001) {
+                throw ValidationException::withMessages([
+                    'partidas' => 'La asignación nueva supera la cantidad pendiente después de considerar los retiros Mobile ya registrados.',
+                ]);
+            }
+
+            return;
+        }
+
         $picked = (float) DB::table('order_reservation_pickings')->where('order_detail_id', $line->id)->sum('cantidad');
         $requested = (float) ($line->cantidad_solicitada ?? 0);
         if ($picked > $requested + 0.000001) throw ValidationException::withMessages(['partidas' => 'Los retiros registrados superan la cantidad solicitada.']);
