@@ -38,6 +38,12 @@ class OrderInformationMigrationController extends Controller
             $requested = (float) ($locked->cantidad_solicitada ?? 0);
             $prepared = (float) ($locked->cantidad_preparada ?? 0);
 
+            if (!Schema::hasColumn('order_details', 'cantidad_migrada')) {
+                throw ValidationException::withMessages([
+                    'migracion' => 'Falta la columna order_details.cantidad_migrada. Ejecuta primero el SQL de actualización de estructura.',
+                ]);
+            }
+
             if ($requested > 0 && $prepared + 0.000001 < $requested) {
                 $this->ensureAdmin();
             }
@@ -79,7 +85,27 @@ class OrderInformationMigrationController extends Controller
                     ->value('user_id');
             }
 
-            // Repetir la petición es seguro: no vuelve a tocar cantidades ni stock.
+            // La cantidad migrada se persiste en una columna propia.
+            // En SUPERMERCADO equivale al retiro Mobile real (o, como respaldo,
+            // a la cantidad preparada); nunca se confunde con cantidad_despachada.
+            if ($orderType === 'SUPERMERCADO') {
+                $cantidadMigrada = $retiradoMobile > 0 ? $retiradoMobile : $prepared;
+            } elseif (in_array($orderType, ['LOCAL', 'ENCOMIENDA'], true)) {
+                $cantidadMigrada = $retiradoMobile > 0
+                    ? $retiradoMobile
+                    : (float) ($locked->cantidad_despachada ?? 0);
+            } else {
+                $cantidadMigrada = $retiradoMobile > 0 ? $retiradoMobile : $prepared;
+            }
+
+            if ($cantidadMigrada > $requested + 0.000001) {
+                throw ValidationException::withMessages([
+                    'migracion' => 'La cantidad migrada no puede superar la cantidad solicitada.',
+                ]);
+            }
+
+            // Repetir la petición recalcula y persiste el mismo total de retiros,
+            // sin duplicar movimientos ni afectar existencias.
             $migratedAt = $locked->informacion_migrada_at ?: now();
 
             $changes = [
@@ -89,22 +115,18 @@ class OrderInformationMigrationController extends Controller
                 'preparado_por' => $preparedBy,
                 'informacion_migrada_at' => $migratedAt,
                 'informacion_migrada_por' => $locked->informacion_migrada_por ?: Auth::id(),
+                'cantidad_migrada' => $cantidadMigrada,
             ];
 
-            // En LOCAL/ENCOMIENDA el retiro Mobile ya representa el retiro físico.
-            // Se refleja en la línea del pedido sin volver a descontar inventario.
+            // En LOCAL/ENCOMIENDA el retiro Mobile también formaliza la cifra
+            // despachada del detalle, pero sin repetir el descuento físico.
             if (in_array($orderType, ['LOCAL', 'ENCOMIENDA'], true) && $retiradoMobile > 0) {
                 $changes['cantidad_despachada'] = $retiradoMobile;
                 $changes['subtotal'] = round($retiradoMobile * (float) $locked->precio_unitario, 2);
             }
 
             // SUPERMERCADO: no tocar cantidad_despachada ni subtotal.
-            // La cantidad migrada se presenta de forma separada en el progreso.
             $locked->forceFill($changes)->save();
-
-            $cantidadMigrada = $orderType === 'SUPERMERCADO'
-                ? ($retiradoMobile > 0 ? $retiradoMobile : $prepared)
-                : (float) ($changes['cantidad_despachada'] ?? $locked->cantidad_despachada ?? 0);
 
             return [
                 'success' => true,
@@ -113,7 +135,7 @@ class OrderInformationMigrationController extends Controller
                     : 'Información migrada. Se reflejó el retiro Mobile registrado sin volver a descontar inventario.',
                 'order_type' => $orderType,
                 'detail_id' => $locked->id,
-                'cantidad_migrada' => $cantidadMigrada,
+                'cantidad_migrada' => (float) ($locked->cantidad_migrada ?? 0),
                 'cantidad_despachada' => (float) ($locked->cantidad_despachada ?? 0),
                 'cantidad_pendiente_despacho' => max(0, $requested - (float) ($locked->cantidad_despachada ?? 0)),
                 'subtotal' => (float) ($locked->subtotal ?? 0),
@@ -134,6 +156,12 @@ class OrderInformationMigrationController extends Controller
      */
     public function progress(Order $order)
     {
+        if (!Schema::hasColumn('order_details', 'cantidad_migrada')) {
+            return response()->json([
+                'message' => 'Falta la columna order_details.cantidad_migrada. Ejecuta el SQL de actualización.',
+            ], 500);
+        }
+
         $details = $order->details()->get();
         $orderType = strtoupper(trim((string) $order->tipo_orden));
         $requested = (float) $details->sum('cantidad_solicitada');
@@ -164,20 +192,11 @@ class OrderInformationMigrationController extends Controller
                     ]);
             }
 
-            $pickedQuantity = (float) $pickings->sum('cantidad');
             $migratedAt = $detail->informacion_migrada_at;
             $dispatched = (float) ($detail->cantidad_despachada ?? 0);
-
-            $migratedQuantity = 0.0;
-            if ($migratedAt) {
-                if ($orderType === 'SUPERMERCADO') {
-                    $migratedQuantity = $pickedQuantity > 0
-                        ? $pickedQuantity
-                        : (float) ($detail->cantidad_preparada ?? 0);
-                } else {
-                    $migratedQuantity = $dispatched > 0 ? $dispatched : $pickedQuantity;
-                }
-            }
+            $migratedQuantity = $migratedAt
+                ? (float) ($detail->cantidad_migrada ?? 0)
+                : 0.0;
 
             $confirmedUser = $detail->informacion_confirmada_por
                 ? DB::table('users')->where('id', $detail->informacion_confirmada_por)->value('name')
