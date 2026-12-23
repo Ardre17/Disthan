@@ -67,6 +67,7 @@ class OrderPreparationController extends Controller
 
         return response()->json([
             'order_id' => $order->id,
+            'order_type' => strtoupper(trim((string) $order->tipo_orden)),
             'requested' => $requested,
             'prepared' => $prepared,
             'pending' => max(0, $requested - $prepared),
@@ -364,9 +365,13 @@ class OrderPreparationController extends Controller
 
             $locked->forceFill($changes)->save();
 
+            $mensajeMigracion = in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true)
+                ? 'Información migrada. Se formalizaron los retiros Mobile sin volver a descontar inventario.'
+                : 'Información de lote y fechas migrada. El despacho y el descuento de stock se registran al confirmar la salida.';
+
             return [
                 'success' => true,
-                'message' => 'Información migrada. Se registró el retiro real sin volver a descontar inventario.',
+                'message' => $mensajeMigracion,
                 'cantidad_despachada' => $cantidadDespachada,
                 'cantidad_pendiente' => max(0, (float) $locked->cantidad_solicitada - $cantidadDespachada),
                 'subtotal' => (float) $locked->subtotal,
