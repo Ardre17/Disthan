@@ -16,8 +16,9 @@ use Illuminate\Validation\ValidationException;
  * IMPORTANTE:
  * - No crea despachos.
  * - No descuenta products.stock ni existencias físicas.
- * - En SUPERMERCADO no escribe cantidad_despachada: esa cifra solo cambia
- *   cuando se confirma el despacho formal.
+ * - En SUPERMERCADO refleja en cantidad_despachada el retiro físico real
+ *   registrado desde Mobile, para que la pantalla muestre lo efectivamente retirado.
+ * - No confirma el despacho formal ni descuenta existencias: eso ocurre al formalizar la salida.
  */
 class OrderInformationMigrationController extends Controller
 {
@@ -85,11 +86,16 @@ class OrderInformationMigrationController extends Controller
                     ->value('user_id');
             }
 
-            // La cantidad migrada se persiste en una columna propia.
-            // En SUPERMERCADO equivale al retiro Mobile real (o, como respaldo,
-            // a la cantidad preparada); nunca se confunde con cantidad_despachada.
+            // Para SUPERMERCADO solo se migra como cantidad despachada lo que
+            // el operario retiró realmente desde Mobile. cantidad_preparada por sí
+            // sola no acredita un retiro físico.
             if ($orderType === 'SUPERMERCADO') {
-                $cantidadMigrada = $retiradoMobile > 0 ? $retiradoMobile : $prepared;
+                if ($retiradoMobile <= 0) {
+                    throw ValidationException::withMessages([
+                        'migracion' => 'No hay retiros físicos registrados en Mobile para migrar. Registra primero las cantidades realmente retiradas.',
+                    ]);
+                }
+                $cantidadMigrada = $retiradoMobile;
             } elseif (in_array($orderType, ['LOCAL', 'ENCOMIENDA'], true)) {
                 $cantidadMigrada = $retiradoMobile > 0
                     ? $retiradoMobile
@@ -118,20 +124,38 @@ class OrderInformationMigrationController extends Controller
                 'cantidad_migrada' => $cantidadMigrada,
             ];
 
-            // En LOCAL/ENCOMIENDA el retiro Mobile también formaliza la cifra
-            // despachada del detalle, pero sin repetir el descuento físico.
-            if (in_array($orderType, ['LOCAL', 'ENCOMIENDA'], true) && $retiradoMobile > 0) {
-                $changes['cantidad_despachada'] = $retiradoMobile;
-                $changes['subtotal'] = round($retiradoMobile * (float) $locked->precio_unitario, 2);
+            // La pantalla de pedido utiliza cantidad_despachada para la columna
+            // DESPACHADO. En SUPERMERCADO se refleja allí el retiro físico ya hecho
+            // por Mobile, aunque despacho_confirmado siga false hasta formalizarlo.
+            // En el despacho formal se crearán los documentos/movimientos y solo
+            // se descontará el stock global; la existencia física no se descuenta otra vez.
+            if ($orderType === 'SUPERMERCADO' && $retiradoMobile > 0) {
+                $visibleDispatched = max(
+                    (float) ($locked->cantidad_despachada ?? 0),
+                    $retiradoMobile
+                );
+                $changes['cantidad_despachada'] = $visibleDispatched;
+                $changes['subtotal'] = round($visibleDispatched * (float) ($locked->precio_unitario ?? 0), 2);
+                $changes['estado_item'] = $visibleDispatched + 0.000001 >= $requested
+                    ? 'COMPLETO'
+                    : 'PARCIAL';
+            } elseif (in_array($orderType, ['LOCAL', 'ENCOMIENDA'], true) && $retiradoMobile > 0) {
+                $visibleDispatched = max(
+                    (float) ($locked->cantidad_despachada ?? 0),
+                    $retiradoMobile
+                );
+                $changes['cantidad_despachada'] = $visibleDispatched;
+                $changes['subtotal'] = round($visibleDispatched * (float) ($locked->precio_unitario ?? 0), 2);
+                $changes['estado_item'] = $visibleDispatched + 0.000001 >= $requested
+                    ? 'COMPLETO'
+                    : 'PARCIAL';
             }
-
-            // SUPERMERCADO: no tocar cantidad_despachada ni subtotal.
             $locked->forceFill($changes)->save();
 
             return [
                 'success' => true,
                 'message' => $orderType === 'SUPERMERCADO'
-                    ? 'Información migrada. La cantidad preparada queda identificada como migrada; el despacho y el descuento de stock siguen pendientes de confirmación formal.'
+                    ? 'Información migrada. La cantidad retirada desde Mobile ya se refleja en la columna Despachado; el despacho formal y el ajuste del stock global siguen pendientes.'
                     : 'Información migrada. Se reflejó el retiro Mobile registrado sin volver a descontar inventario.',
                 'order_type' => $orderType,
                 'detail_id' => $locked->id,
