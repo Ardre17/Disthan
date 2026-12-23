@@ -1032,39 +1032,68 @@ class OrderPreparationController extends Controller
     {
         $tipoOrden = strtoupper(trim((string) $order->tipo_orden));
 
-        if (!in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true)) {
-            return app(OrderController::class)->cerrar($order);
+        // LOCAL/ENCOMIENDA conservan exactamente su flujo de retiros Mobile.
+        if (in_array($tipoOrden, ['LOCAL', 'ENCOMIENDA'], true)) {
+            $pendingPickings = DB::table('order_reservation_pickings as p')
+                ->where('p.order_id', $order->id)
+                ->whereNotExists(function ($query) {
+                    $query->select(DB::raw(1))
+                        ->from('order_dispatch_details as odd')
+                        ->whereColumn('odd.picking_id', 'p.id');
+                })
+                ->count();
+
+            $hasDispatch = DB::table('order_dispatches')
+                ->where('order_id', $order->id)
+                ->exists();
+
+            if ($pendingPickings > 0) {
+                $request->merge([
+                    'confirmation_key' => 'ORD-' . $order->id . '-' . bin2hex(random_bytes(16)),
+                    'observation' => 'Cierre desde la pantalla general de pedidos.',
+                ]);
+
+                $this->confirmDispatch($request, $order);
+            } elseif (!$hasDispatch) {
+                throw ValidationException::withMessages([
+                    'order' => 'No se puede cerrar: no hay retiros Mobile pendientes ni un despacho registrado.',
+                ]);
+            }
+
+            return app(OrderController::class)->cerrar($order->fresh());
         }
 
-        $pendingPickings = DB::table('order_reservation_pickings as p')
-            ->where('p.order_id', $order->id)
-            ->whereNotExists(function ($query) {
-                $query->select(DB::raw(1))
-                    ->from('order_dispatch_details as odd')
-                    ->whereColumn('odd.picking_id', 'p.id');
-            })
-            ->count();
+        // SUPERMERCADO formaliza las reservas activas antes del cierre.
+        // confirmDispatch descuenta existencia física y stock global, y registra
+        // SALIDA_PEDIDO; las cantidades no reservadas permanecen pendientes.
+        if ($tipoOrden === 'SUPERMERCADO') {
+            $activeReservations = DB::table('order_stock_reservations')
+                ->where('order_id', $order->id)
+                ->where('estado', 'ACTIVA')
+                ->count();
 
-        $hasDispatch = DB::table('order_dispatches')
-            ->where('order_id', $order->id)
-            ->exists();
+            $hasDispatch = DB::table('order_dispatches')
+                ->where('order_id', $order->id)
+                ->exists();
 
-        if ($pendingPickings > 0) {
-            // La clave se genera en servidor para cada intento; la vinculación
-            // picking_id impide que un retiro ya procesado vuelva a descontarse.
-            $request->merge([
-                'confirmation_key' => 'ORD-' . $order->id . '-' . bin2hex(random_bytes(16)),
-                'observation' => 'Cierre desde la pantalla general de pedidos.',
-            ]);
+            if ($activeReservations > 0) {
+                $request->merge([
+                    'confirmation_key' => 'ORD-' . $order->id . '-' . bin2hex(random_bytes(16)),
+                    'observation' => 'Confirmación de despacho desde el cierre de pedido.',
+                ]);
 
-            $this->confirmDispatch($request, $order);
-        } elseif (!$hasDispatch) {
-            throw ValidationException::withMessages([
-                'order' => 'No se puede cerrar: no hay retiros Mobile pendientes ni un despacho registrado.',
-            ]);
+                $this->confirmDispatch($request, $order);
+            } elseif (!$hasDispatch) {
+                throw ValidationException::withMessages([
+                    'order' => 'No se puede cerrar el pedido de supermercado: no existen reservas activas para despachar ni un despacho confirmado. Genera primero la reserva FEFO.',
+                ]);
+            }
+
+            return app(OrderController::class)->cerrar($order->fresh());
         }
 
-        return app(OrderController::class)->cerrar($order->fresh());
+        // EXPORTACIÓN y los demás tipos mantienen el comportamiento anterior.
+        return app(OrderController::class)->cerrar($order);
     }
 
     /** Guarda el total preparado indicado por el asistente de escritorio. */
