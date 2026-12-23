@@ -106,7 +106,9 @@ class WarehouseController extends Controller
     public function assign(Request $request, WarehouseLocation $location)
     {
         $validated = $request->validate([
-            'partidas' => ['required', 'array', 'min:1'],
+            // 'present' permite enviar [] cuando se quitan todas las partidas.
+            'partidas' => ['present', 'array'],
+            'partidas.*.warehouse_stock_id' => ['nullable', 'integer'],
             'partidas.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
             'partidas.*.cantidad' => ['required', 'numeric', 'gt:0'],
             'partidas.*.lote' => ['nullable', 'string', 'max:100'],
@@ -170,29 +172,60 @@ class WarehouseController extends Controller
                 ];
             }
 
-            // Relacionar las líneas recibidas con partidas existentes del mismo producto/lote/vencimiento.
-            // Normalizar las fechas a Y-m-d para evitar que una fecha SQL con hora
-            // (por ejemplo, 2029-12-28 00:00:00) se considere distinta de la fecha
-            // enviada por el formulario (2029-12-28).
+            // Relacionar cada línea con su registro original mediante warehouse_stock_id.
+            // Esto permite corregir lote/fecha sin tratar la partida editada como stock nuevo.
+            // Se conserva una búsqueda exacta de respaldo para clientes anteriores que aún
+            // no envíen warehouse_stock_id.
             $remainingExisting = $existingRows->keyBy('id');
-            $incoming = collect($validated['partidas']);
+            $incoming = collect($validated['partidas'] ?? []);
             $matched = [];
+            $usedExistingIds = [];
 
             foreach ($incoming as $index => $partida) {
-                $lote = trim((string) ($partida['lote'] ?? ''));
-                $fecha = !empty($partida['fecha_vencimiento'])
-                    ? \Carbon\Carbon::parse($partida['fecha_vencimiento'])->format('Y-m-d')
-                    : null;
+                $requestedStockId = (int) ($partida['warehouse_stock_id'] ?? 0);
+                $match = null;
 
-                $match = $remainingExisting->first(function ($row) use ($partida, $lote, $fecha) {
-                    $fechaExistente = $row->fecha_vencimiento
-                        ? \Carbon\Carbon::parse($row->fecha_vencimiento)->format('Y-m-d')
+                if ($requestedStockId > 0) {
+                    if (isset($usedExistingIds[$requestedStockId])) {
+                        throw ValidationException::withMessages([
+                            'partidas' => 'Una misma partida de inventario no puede enviarse dos veces.',
+                        ]);
+                    }
+
+                    // La colección contiene exclusivamente registros de esta ubicación.
+                    $match = $remainingExisting->get($requestedStockId);
+                    if (!$match) {
+                        throw ValidationException::withMessages([
+                            'partidas' => "La partida de inventario #{$requestedStockId} ya no pertenece a esta ubicación. Recarga el plano e inténtalo nuevamente.",
+                        ]);
+                    }
+
+                    // No permitir cambiar de producto una partida que ya tiene referencias FEFO.
+                    if ((int) $match->product_id !== (int) $partida['product_id']
+                        && ($reservationStats[$match->id]['has_history'] ?? false)) {
+                        throw ValidationException::withMessages([
+                            'partidas' => 'No se puede cambiar el producto de una partida con historial de reservas o retiros. Corrige únicamente lote, vencimiento o cantidad.',
+                        ]);
+                    }
+
+                    $usedExistingIds[$requestedStockId] = true;
+                } else {
+                    // Compatibilidad: si el navegador no envía ID, emparejar por la clave exacta.
+                    $lote = trim((string) ($partida['lote'] ?? ''));
+                    $fecha = !empty($partida['fecha_vencimiento'])
+                        ? \Carbon\Carbon::parse($partida['fecha_vencimiento'])->format('Y-m-d')
                         : null;
 
-                    return (int) $row->product_id === (int) $partida['product_id']
-                        && trim((string) ($row->lote ?? '')) === $lote
-                        && $fechaExistente === $fecha;
-                });
+                    $match = $remainingExisting->first(function ($row) use ($partida, $lote, $fecha) {
+                        $fechaExistente = $row->fecha_vencimiento
+                            ? \Carbon\Carbon::parse($row->fecha_vencimiento)->format('Y-m-d')
+                            : null;
+
+                        return (int) $row->product_id === (int) $partida['product_id']
+                            && trim((string) ($row->lote ?? '')) === $lote
+                            && $fechaExistente === $fecha;
+                    });
+                }
 
                 if ($match) {
                     $matched[$match->id] = $index;
