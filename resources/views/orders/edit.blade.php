@@ -94,8 +94,15 @@
         if(confirmBox){
           const isComplete=requested>0 && prepared+0.000001>=requested;
           if(item.confirmed_at){
-            const migrated=!!item.migrated_at && Number(item.dispatched||0)+0.000001>=Number(item.prepared||0);
-            confirmBox.innerHTML='<div><span class="dcb-ok">✓ Información verificada</span>'+(item.confirmed_user?' · '+String(item.confirmed_user).replace(/[<>]/g,''):'')+' · '+new Date(item.confirmed_at).toLocaleString('es-PE')+(item.prepared_user?' · Armado por: '+String(item.prepared_user).replace(/[<>]/g,''):'')+'</div>'+(migrated?'<div class="dcb-ok" style="margin-top:6px">✓ Datos migrados a los campos del pedido</div>':'<div class="dcb-actions"><button type="button" class="dcb-migrate">Migrar confirmación</button><span>Copiará lote y fechas, registrará la cantidad preparada como despachada y actualizará el stock.</span></div>');
+            const orderType=String(data.order_type||'').toUpperCase();
+            const isSupermarket=orderType==='SUPERMERCADO';
+            // En SUPERMERCADO la migración solo copia lote/fechas: no marca despacho
+            // ni modifica cantidades/stock. El despacho se formaliza en confirmDispatch.
+            const migrated=!!item.migrated_at && (isSupermarket || Number(item.dispatched||0)+0.000001>=Number(item.prepared||0));
+            const migrationHint=isSupermarket
+              ? 'Copiará lote y fechas confirmadas. No cambia cantidades ni stock; confirma el despacho para registrar la salida.'
+              : 'Copiará lote y fechas confirmadas. Los retiros Mobile se formalizan sin descontar inventario nuevamente.';
+            confirmBox.innerHTML='<div><span class="dcb-ok">✓ Información verificada</span>'+(item.confirmed_user?' · '+String(item.confirmed_user).replace(/[<>]/g,''):'')+' · '+new Date(item.confirmed_at).toLocaleString('es-PE')+(item.prepared_user?' · Armado por: '+String(item.prepared_user).replace(/[<>]/g,''):'')+'</div>'+(migrated?'<div class="dcb-ok" style="margin-top:6px">✓ Datos migrados a los campos del pedido</div>':'<div class="dcb-actions"><button type="button" class="dcb-migrate">Migrar confirmación</button><span>'+migrationHint+'</span></div>');
             const migrateBtn=confirmBox.querySelector('.dcb-migrate');
             if(migrateBtn){migrateBtn.onclick=async()=>{migrateBtn.disabled=true;migrateBtn.textContent='Migrando…';try{const res=await fetch(confirmBox.dataset.migrateUrl,{method:'POST',headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest','X-CSRF-TOKEN':confirmBox.dataset.csrf}});const body=await res.json();if(!res.ok)throw new Error(body.message||Object.values(body.errors||{}).flat().join(' '));window.location.reload();}catch(err){alert(err.message||'No se pudo migrar la información.');migrateBtn.disabled=false;migrateBtn.textContent='Migrar confirmación';}};}
           }else if(isComplete){
