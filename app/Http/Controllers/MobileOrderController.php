@@ -244,8 +244,10 @@ class MobileOrderController extends Controller
     }
 
     /**
-     * Registra retiros por reserva/lote para pedidos LOCAL y ENCOMIENDA.
-     * El inventario se descuenta en esta misma transacción al guardar Mobile.
+     * Registra retiros reales por reserva/lote.
+     * Mobile descuenta la existencia física; el stock global se descuenta al
+     * formalizar el despacho. En SUPERMERCADO la reserva queda ACTIVA hasta
+     * esa confirmación administrativa.
      */
     public function savePreparation(Request $request, Order $order, OrderDetail $detail)
     {
@@ -283,6 +285,14 @@ class MobileOrderController extends Controller
         $resultado = DB::transaction(function () use ($detail, $order, $data, $retirosSolicitados) {
             $lockedOrder = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
             $lockedDetail = OrderDetail::query()->whereKey($detail->id)->lockForUpdate()->firstOrFail();
+
+            if (strtoupper(trim((string) $lockedOrder->estado)) === 'COMPLETO') {
+                throw ValidationException::withMessages([
+                    'retiros' => 'La orden ya está cerrada. No se pueden registrar nuevos retiros Mobile.',
+                ]);
+            }
+
+            $tipoOrdenLocked = strtoupper(trim((string) ($lockedOrder->tipo_orden ?? '')));
 
             // Idempotencia: cada reserva usa una clave derivada de la clave del formulario.
             $expectedKeys = $retirosSolicitados->keys()
@@ -413,10 +423,19 @@ class MobileOrderController extends Controller
 
                 $newPicked = $alreadyPicked + $quantity;
                 $fullyPicked = $newPicked + 0.000001 >= $assigned;
+
+                // SUPERMERCADO conserva la reserva ACTIVA hasta la confirmación
+                // administrativa del despacho. El retiro Mobile ya descontó la
+                // existencia física, pero todavía no debe consumir la reserva ni
+                // descontar el stock global. LOCAL/ENCOMIENDA mantienen su flujo.
+                $reservationState = $tipoOrdenLocked === 'SUPERMERCADO'
+                    ? 'ACTIVA'
+                    : ($fullyPicked ? 'CONSUMIDA' : 'ACTIVA');
+
                 DB::table('order_stock_reservations')->where('id', $reservationId)->update([
                     'cantidad_retirada' => $newPicked,
-                    'estado' => $fullyPicked ? 'CONSUMIDA' : 'ACTIVA',
-                    'consumed_at' => $fullyPicked ? $ahora : null,
+                    'estado' => $reservationState,
+                    'consumed_at' => ($tipoOrdenLocked !== 'SUPERMERCADO' && $fullyPicked) ? $ahora : null,
                     'updated_at' => $ahora,
                 ]);
 
