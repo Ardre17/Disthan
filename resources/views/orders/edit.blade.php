@@ -2670,10 +2670,10 @@ html, body {
             </button>
 
             {{-- Cerrar orden: permite finalizar aunque el pedido esté incompleto, como en Operario --}}
-            <form method="POST" action="{{ route('orders.cerrar', $order) }}" class="oc-close-order-form"
-                  onsubmit="return ocConfirmarCierre(this) && ocMarcarCierreCargando(this)">
+            <form method="POST" action="{{ route('orders.cerrar', $order) }}" class="oc-close-order-form">
                 @csrf
-                <button type="submit" class="oc-tile t-green" style="width:100%;text-align:left;">
+                <button type="submit" class="oc-tile t-green" style="width:100%;text-align:left;"
+                        onclick="return confirm('¿Confirmas el cierre de esta orden?')">
                     <svg class="oc-i"><use href="#oc-check"/></svg>
                     <span><b class="oc-close-label">Cerrar orden (aunque esté incompleta)</b><small>Finalizar el pedido con cantidades pendientes</small></span>
                 </button>
@@ -5549,36 +5549,6 @@ document.getElementById('modalResumenOrden')?.addEventListener('click', function
         }
     });
 })();
-</script>
-
-<script>
-// Cierre de orden: reproduce la confirmación de la vista Operario.
-var OC_DETALLES_CIERRE = @json($order->details->load('product'));
-function ocConfirmarCierre(){
-    var faltantes = OC_DETALLES_CIERRE.filter(function(d){
-        return parseFloat(d.cantidad_despachada || 0) < parseFloat(d.cantidad_solicitada || 0);
-    });
-    if(faltantes.length === 0){
-        return confirm('✅ Todos los productos están completos.\\n\\n¿Deseas cerrar la orden?');
-    }
-    var lista = faltantes.map(function(d){
-        var f = Math.max(parseFloat(d.cantidad_solicitada || 0) - parseFloat(d.cantidad_despachada || 0), 0);
-        var nombre = d.product && d.product.nombre ? d.product.nombre : 'Producto';
-        return '• ' + nombre + ' (faltan ' + f + ')';
-    }).join('\\n');
-    return confirm('⚠️ Hay productos incompletos:\\n\\n' + lista + '\\n\\n¿Deseas cerrar la orden de todas formas?');
-}
-function ocMarcarCierreCargando(form){
-    var btn = form.querySelector('button[type="submit"]');
-    if(btn){
-        btn.disabled = true;
-        var label = btn.querySelector('.oc-close-label');
-        if(label) label.textContent = 'Cerrando orden...';
-        btn.style.opacity = '.75';
-        btn.style.cursor = 'wait';
-    }
-    return true;
-}
 </script>
 
 @endsection
