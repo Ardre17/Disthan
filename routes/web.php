@@ -793,7 +793,7 @@ Route::prefix('preparation')
             ->name('monitor.product-times.standard');
 
         // Avance de preparación para sincronización en vivo en las vistas de pedidos
-        Route::get('/orders/{order}/preparation-progress', 'progress')
+        Route::get('/orders/{order}/preparation-progress', [\App\Http\Controllers\OrderInformationMigrationController::class, 'progress'])
             ->whereNumber('order')
             ->name('orders.preparation.progress');
 
@@ -806,7 +806,7 @@ Route::prefix('preparation')
         Route::post('/detail/{detail}/confirm-information', 'confirmInformation')
             ->name('confirmInformation');
 
-        Route::post('/detail/{detail}/migrate-confirmed-information', 'migrateConfirmedInformation')
+        Route::post('/detail/{detail}/migrate-confirmed-information', [\App\Http\Controllers\OrderInformationMigrationController::class, 'migrate'])
             ->name('migrateConfirmedInformation');
 
         // Reservar existencias por lote y ubicación siguiendo FEFO.
