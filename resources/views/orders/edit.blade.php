@@ -73,6 +73,25 @@
           migratedQtyTag.remove();
         }
 
+        // La cantidad migrada también se refleja como dato numérico en la tabla
+        // y en el panel desplegable del detalle, sin alterar Despachado/Pendiente.
+        const migratedCell=row.querySelector('.oc-migrated-cell');
+        const hasMigration=!!item.migrated_at;
+        if(migratedCell){
+          migratedCell.textContent=hasMigration?fmt(item.migrated_quantity):'—';
+          migratedCell.style.color=hasMigration?'#334155':'#94a3b8';
+          migratedCell.style.fontWeight=hasMigration?'800':'500';
+          migratedCell.title=hasMigration
+            ? 'Cantidad migrada. No equivale a despacho confirmado.'
+            : 'Este producto todavía no tiene migración registrada.';
+        }
+        const expandedDetail=document.getElementById('oc-det-'+item.id);
+        const expandedMigrated=expandedDetail?.querySelector('.distan-migrated-detail-value');
+        if(expandedMigrated){
+          expandedMigrated.textContent=hasMigration?fmt(item.migrated_quantity)+' unidades':'Sin migrar';
+          expandedMigrated.style.color=hasMigration?'#166534':'#64748b';
+        }
+
         // Mostrar en vivo el nombre del usuario que registró el armado.
         let preparer=row.querySelector('.distan-prepared-by');
         if(!preparer){
@@ -2180,6 +2199,7 @@ html, body {
                         <th>SKU</th>
                         <th class="c">Solicitado</th>
                         <th class="c">Despachado</th>
+                        <th class="c" title="Cantidad registrada mediante la migración; no representa un despacho">Migrado</th>
                         <th class="c">Pendiente</th>
                         <th>Avance</th>
                         <th>Lote</th>
@@ -2277,6 +2297,7 @@ html, body {
                         <td class="oc-num" style="color:#64748b;">{{ $detail->product->sku }}</td>
                         <td class="c oc-num" style="font-weight:700;">{{ $ocN($ocSol) }}</td>
                         <td class="c oc-num{{ $ocPerdidaConfirmada ? ' oc-loss-zero' : '' }}" style="font-weight:700;color:{{ $ocPerdidaConfirmada ? '#b91c1c' : ($s === 'COMPLETO' ? '#16a34a' : '#0f172a') }};">{{ $ocN($ocDesp) }}</td>
+                        <td class="c oc-num oc-migrated-cell" data-migrated-detail="{{ $detail->id }}" style="font-weight:500;color:#94a3b8;" title="Cantidad migrada; se actualizará con el progreso del pedido">—</td>
                         <td class="c oc-num" style="font-weight:700;color:{{ $ocPend > 0 ? '#f59e0b' : '#16a34a' }};">{{ $ocN($ocPend) }}</td>
 
                         <td>
@@ -2429,7 +2450,7 @@ html, body {
 
                     {{-- Fila expandible: info del producto + formulario original de edición --}}
                     <tr class="oc-detail oc-readonly" id="oc-det-{{ $detail->id }}" data-order-detail="{{ $detail->id }}">
-                        <td colspan="16">
+                        <td colspan="17">
                             <div class="oc-panel">
 
                                 <div class="info-strip oc-info-grid">
@@ -2459,6 +2480,14 @@ html, body {
                                         @if($unidSueltas > 0)
                                             <small class="oc-extra-units">+ {{ $unidSueltas }} u. sueltas</small>
                                         @endif
+                                    </div>
+
+                                    <div class="info-item oc-info-card">
+                                        <span>📋 Cantidad migrada</span>
+                                        <span class="info-val distan-migrated-detail-value" style="color:#64748b;">
+                                            {{ $detail->informacion_migrada_at ? 'Actualizando…' : 'Sin migrar' }}
+                                        </span>
+                                        <small>No equivale a despacho confirmado</small>
                                     </div>
 
                                     <div class="info-item oc-info-progress">
