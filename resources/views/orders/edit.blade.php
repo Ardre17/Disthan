@@ -2176,6 +2176,19 @@ html, body {
     <div class="oc-pane on" data-pane="productos">
         @php
             $ocTotalesSuministros = collect($suministrosDetalle ?? [])->flatten(1)->groupBy('caja_id');
+
+            // La cantidad migrada se calcula en el servidor para que aparezca
+            // inmediatamente en la tabla y en Ver detalle, sin depender del polling JS.
+            $ocTipoOrdenMigracion = strtoupper(trim((string) ($order->tipo_orden ?? '')));
+            $ocRetirosMigrados = collect();
+            if ($order->details->isNotEmpty()
+                && \Illuminate\Support\Facades\Schema::hasTable('order_reservation_pickings')) {
+                $ocRetirosMigrados = \Illuminate\Support\Facades\DB::table('order_reservation_pickings')
+                    ->whereIn('order_detail_id', $order->details->pluck('id'))
+                    ->selectRaw('order_detail_id, COALESCE(SUM(cantidad), 0) AS cantidad_migrada')
+                    ->groupBy('order_detail_id')
+                    ->pluck('cantidad_migrada', 'order_detail_id');
+            }
         @endphp
         <section class="oc-supplies-summary" id="ocSuppliesSummary">
             <div class="oc-supplies-head"><div><strong>📦 Suministros usados en esta orden</strong><small>Consumo acumulado de todos los productos guardados</small></div><span class="oc-supplies-tag">Por producto</span></div>
@@ -2232,6 +2245,21 @@ html, body {
                         $ocSol  = (float) $detail->cantidad_solicitada;
                         $ocDesp = (float) $detail->cantidad_despachada;
                         $ocPend = max($ocSol - $ocDesp, 0);
+
+                        // Migración y despacho son conceptos separados.
+                        // En SUPERMERCADO usamos retiros Mobile; si no hay pickings,
+                        // usamos la cantidad preparada que quedó confirmada al migrar.
+                        $ocMigrada = 0.0;
+                        if ($detail->informacion_migrada_at) {
+                            $ocCantidadRetirada = (float) ($ocRetirosMigrados->get($detail->id) ?? 0);
+                            if ($ocTipoOrdenMigracion === 'SUPERMERCADO') {
+                                $ocMigrada = $ocCantidadRetirada > 0
+                                    ? $ocCantidadRetirada
+                                    : (float) ($detail->cantidad_preparada ?? 0);
+                            } else {
+                                $ocMigrada = $ocDesp > 0 ? $ocDesp : $ocCantidadRetirada;
+                            }
+                        }
                         $ocDespachoConfirmado = (bool) ($detail->despacho_confirmado ?? false);
                         $ocPerdidaConfirmada = $ocDespachoConfirmado && $ocSol > 0 && $ocDesp <= 0;
 
@@ -2297,7 +2325,7 @@ html, body {
                         <td class="oc-num" style="color:#64748b;">{{ $detail->product->sku }}</td>
                         <td class="c oc-num" style="font-weight:700;">{{ $ocN($ocSol) }}</td>
                         <td class="c oc-num{{ $ocPerdidaConfirmada ? ' oc-loss-zero' : '' }}" style="font-weight:700;color:{{ $ocPerdidaConfirmada ? '#b91c1c' : ($s === 'COMPLETO' ? '#16a34a' : '#0f172a') }};">{{ $ocN($ocDesp) }}</td>
-                        <td class="c oc-num oc-migrated-cell" data-migrated-detail="{{ $detail->id }}" style="font-weight:500;color:#94a3b8;" title="Cantidad migrada; se actualizará con el progreso del pedido">—</td>
+                        <td class="c oc-num oc-migrated-cell" data-migrated-detail="{{ $detail->id }}" style="font-weight:800;color:{{ $detail->informacion_migrada_at ? '#334155' : '#94a3b8' }};" title="Cantidad migrada; no equivale a despacho confirmado">{{ $detail->informacion_migrada_at ? $ocN($ocMigrada) : '—' }}</td>
                         <td class="c oc-num" style="font-weight:700;color:{{ $ocPend > 0 ? '#f59e0b' : '#16a34a' }};">{{ $ocN($ocPend) }}</td>
 
                         <td>
@@ -2450,7 +2478,7 @@ html, body {
 
                     {{-- Fila expandible: info del producto + formulario original de edición --}}
                     <tr class="oc-detail oc-readonly" id="oc-det-{{ $detail->id }}" data-order-detail="{{ $detail->id }}">
-                        <td colspan="17">
+                        <td colspan="18">
                             <div class="oc-panel">
 
                                 <div class="info-strip oc-info-grid">
@@ -2484,8 +2512,8 @@ html, body {
 
                                     <div class="info-item oc-info-card">
                                         <span>📋 Cantidad migrada</span>
-                                        <span class="info-val distan-migrated-detail-value" style="color:#64748b;">
-                                            {{ $detail->informacion_migrada_at ? 'Actualizando…' : 'Sin migrar' }}
+                                        <span class="info-val distan-migrated-detail-value" style="color:{{ $detail->informacion_migrada_at ? '#166534' : '#64748b' }};">
+                                            {{ $detail->informacion_migrada_at ? $ocN($ocMigrada) . ' unidades' : 'Sin migrar' }}
                                         </span>
                                         <small>No equivale a despacho confirmado</small>
                                     </div>
@@ -5419,10 +5447,10 @@ function ocNuevaPaleta(){
     document.getElementById('ocPaletas')?.scrollIntoView({behavior:'smooth',block:'center'});
 }
 function ocExportCSV(){
-    const rows=[['#','Producto','SKU','Solicitado','Despachado','Pendiente','Avance','Lote','Vencimiento','Paleta','Ubicación','Últ. despacho','Armó','Subtotal','Monto de pérdida']];
+    const rows=[['#','Producto','SKU','Solicitado','Despachado','Migrado','Pendiente','Avance','Lote','Vencimiento','Octógonos','Paleta','Ubicación','Últ. despacho','Armó','Subtotal','Monto de pérdida']];
     document.querySelectorAll('#ocTabla tbody tr.oc-row').forEach(tr=>{
         if(tr.style.display==='none')return;const c=tr.children;if(!c||c.length<17)return;
-        rows.push([0,1,2,3,4,5,6,7,8,10,11,12,13,14,15].map(i=>(c[i]?.innerText||'').replace(/\s+/g,' ').trim()));
+        rows.push([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16].map(i=>(c[i]?.innerText||'').replace(/\s+/g,' ').trim()));
     });
     const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
     const blob=new Blob(["\ufeff"+csv],{type:'text/csv;charset=utf-8;'});
