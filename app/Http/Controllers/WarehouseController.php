@@ -427,10 +427,13 @@ class WarehouseController extends Controller
                 $reserved = min((float) $row->cantidad, (float) $stats['active_reserved']);
                 $free = max(0.0, (float) $row->cantidad - $reserved);
 
-                // En PICKING no se puede trasladar el saldo libre a la misma ubicación.
-                // Si una partida con historial fue quitada del formulario, se conserva
-                // completa para no perder stock ni romper referencias históricas.
+                // Si se quita una partida de la propia Zona de PICKING,
+                // liberar su saldo físico no reservado para que pueda asignarse
+                // después a cualquier otra ubicación. Conservar la fila en cero
+                // cuando tiene historial para no romper sus referencias FK.
                 if ($isPickingLocation) {
+                    $row->cantidad = $reserved;
+                    $row->save();
                     continue;
                 }
 
@@ -482,7 +485,7 @@ class WarehouseController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Partidas guardadas. Las partidas quitadas con historial conservaron su referencia y su saldo libre pasó a la Zona de picking. El stock global no fue modificado.',
+            'message' => 'Partidas guardadas. Las unidades quitadas de PICKING quedaron liberadas para asignarse en otra ubicación. Las filas con historial se conservaron en cero y el stock global no fue modificado.',
         ]);
     }
 
@@ -496,6 +499,7 @@ class WarehouseController extends Controller
         DB::transaction(function () use ($location) {
             $location = WarehouseLocation::whereKey($location->id)->lockForUpdate()->firstOrFail();
             $picking = WarehouseLocation::query()->where('tipo', 'PICKING')->lockForUpdate()->first();
+            $isPickingLocation = $picking && (int) $location->id === (int) $picking->id;
 
             $hasReservations = DB::getSchemaBuilder()->hasTable('order_stock_reservations');
             $hasPickings = DB::getSchemaBuilder()->hasTable('order_reservation_pickings');
@@ -534,6 +538,15 @@ class WarehouseController extends Controller
 
                 $reserved = min((float) $row->cantidad, $activeReserved);
                 $free = max(0.0, (float) $row->cantidad - $reserved);
+
+                // Vaciar PICKING significa liberar el saldo no reservado.
+                // Las filas históricas permanecen con cantidad cero para preservar FK.
+                if ($isPickingLocation) {
+                    $row->cantidad = $reserved;
+                    $row->save();
+                    continue;
+                }
+
                 if ($free > 0.000001) {
                     if (!$picking) {
                         throw ValidationException::withMessages([
