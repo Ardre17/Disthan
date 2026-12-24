@@ -251,8 +251,56 @@ class WarehouseController extends Controller
                     ->lockForUpdate()
                     ->get();
 
+            // Calcular qué parte de cada registro de PICKING sigue comprometida.
+            // El historial (reservas consumidas/retiros) no bloquea el traslado del
+            // saldo físico libre; únicamente las reservas ACTIVA impiden mover esa parte.
+            $pickingRowStats = [];
+            foreach ($pickingRows as $pickingRow) {
+                $activeReserved = 0.0;
+                $hasHistory = false;
+
+                if ($hasReservations) {
+                    $pickingReservations = DB::table('order_stock_reservations')
+                        ->where('almacen_existencia_id', $pickingRow->id)
+                        ->get();
+                    $hasHistory = $pickingReservations->isNotEmpty();
+
+                    foreach ($pickingReservations as $reservation) {
+                        if (strtoupper((string) $reservation->estado) === 'ACTIVA') {
+                            $assigned = (float) $reservation->cantidad;
+                            $retired = $hasRetiredColumn
+                                ? (float) ($reservation->cantidad_retirada ?? 0)
+                                : 0.0;
+                            $activeReserved += max(0.0, $assigned - $retired);
+                        }
+                    }
+                }
+
+                if ($hasPickings && DB::table('order_reservation_pickings')
+                    ->where('almacen_existencia_id', $pickingRow->id)->exists()) {
+                    $hasHistory = true;
+                }
+
+                if ($activeReserved > (float) $pickingRow->cantidad + 0.000001) {
+                    throw ValidationException::withMessages([
+                        'partidas' => "La partida de PICKING #{$pickingRow->id} tiene reservas activas superiores a su saldo físico.",
+                    ]);
+                }
+
+                $pickingRowStats[$pickingRow->id] = [
+                    'active_reserved' => $activeReserved,
+                    'has_history' => $hasHistory,
+                ];
+            }
+
             $pickingAvailable = $pickingRows->mapWithKeys(fn ($row) => [$row->id => (float) $row->cantidad])->all();
             foreach ($incoming as $index => $partida) {
+                // Una partida que ya existe en esta ubicación se actualiza en sitio.
+                // No se debe volver a recuperar la misma cantidad desde PICKING.
+                if (!empty($partida['_existing_id'])) {
+                    continue;
+                }
+
                 $remainingToRestore = (float) $partida['cantidad'];
                 $targetLot = trim((string) ($partida['lote'] ?? ''));
                 $targetDate = !empty($partida['fecha_vencimiento'])
@@ -268,14 +316,14 @@ class WarehouseController extends Controller
                         : null;
                     if ($pickingDate !== $targetDate) continue;
 
-                    // Solo mover partidas de PICKING sin referencias históricas propias.
-                    $hasPickingReservation = $hasReservations && DB::table('order_stock_reservations')
-                        ->where('almacen_existencia_id', $pickingRow->id)->exists();
-                    $hasPickingRetirement = $hasPickings && DB::table('order_reservation_pickings')
-                        ->where('almacen_existencia_id', $pickingRow->id)->exists();
-                    if ($hasPickingReservation || $hasPickingRetirement) continue;
-
-                    $availableHere = (float) ($pickingAvailable[$pickingRow->id] ?? 0.0);
+                    // Se permite trasladar saldo libre incluso cuando existe historial.
+                    // Las referencias históricas quedan en la fila original de PICKING,
+                    // que se conservará con saldo cero si se mueve toda la existencia.
+                    $reservedHere = (float) ($pickingRowStats[$pickingRow->id]['active_reserved'] ?? 0.0);
+                    $availableHere = max(
+                        0.0,
+                        (float) ($pickingAvailable[$pickingRow->id] ?? 0.0) - $reservedHere
+                    );
                     $take = min($remainingToRestore, $availableHere);
                     if ($take <= 0.000001) continue;
                     $pickingTransfers[$index][] = ['id' => $pickingRow->id, 'quantity' => $take];
@@ -286,26 +334,65 @@ class WarehouseController extends Controller
                 }
             }
 
-            // Validar stock global considerando partidas históricas que se trasladarán a PICKING.
-            $proposedByProduct = [];
-            foreach ($remainingExisting as $row) {
-                if ($reservationStats[$row->id]['has_history']) {
-                    $proposedByProduct[$row->product_id] = ($proposedByProduct[$row->product_id] ?? 0.0) + (float) $row->cantidad;
+            // Validar únicamente aumentos netos de inventario ubicado.
+            // Editar lote/fecha o trasladar una partida a PICKING no aumenta el stock
+            // total de almacenes y no debe bloquearse por diferencias históricas previas.
+            $netDeltaByProduct = [];
+
+            foreach ($incoming as $index => $partida) {
+                $newProductId = (int) $partida['product_id'];
+                $newQuantity = (float) $partida['cantidad'];
+
+                if (!empty($partida['_existing_id'])) {
+                    $original = $existingRows->firstWhere('id', (int) $partida['_existing_id']);
+                    if (!$original) {
+                        throw ValidationException::withMessages([
+                            'partidas' => 'No se encontró la partida original que intentas modificar. Recarga la ubicación.',
+                        ]);
+                    }
+
+                    $oldProductId = (int) $original->product_id;
+                    $oldQuantity = (float) $original->cantidad;
+
+                    $netDeltaByProduct[$oldProductId] =
+                        ($netDeltaByProduct[$oldProductId] ?? 0.0) - $oldQuantity;
+                    $netDeltaByProduct[$newProductId] =
+                        ($netDeltaByProduct[$newProductId] ?? 0.0) + $newQuantity;
+                } else {
+                    // La parte recuperada desde PICKING ya estaba dentro del stock ubicado.
+                    $transferredFromPicking = collect($pickingTransfers[$index] ?? [])
+                        ->sum(fn ($transfer) => (float) $transfer['quantity']);
+
+                    $netDeltaByProduct[$newProductId] =
+                        ($netDeltaByProduct[$newProductId] ?? 0.0)
+                        + max(0.0, $newQuantity - $transferredFromPicking);
                 }
             }
-            foreach ($incoming as $partida) {
-                $proposedByProduct[$partida['product_id']] = ($proposedByProduct[$partida['product_id']] ?? 0.0) + (float) $partida['cantidad'];
+
+            foreach ($remainingExisting as $row) {
+                // Si no tiene historial, al quitarla deja de estar ubicada.
+                // Si tiene historial, el saldo libre pasa a PICKING y la fila original
+                // conserva su referencia con cantidad cero: el total ubicado no cambia.
+                if (!($reservationStats[$row->id]['has_history'] ?? false)) {
+                    $productId = (int) $row->product_id;
+                    $netDeltaByProduct[$productId] =
+                        ($netDeltaByProduct[$productId] ?? 0.0) - (float) $row->cantidad;
+                }
             }
-            foreach ($proposedByProduct as $productId => $quantity) {
+
+            foreach ($netDeltaByProduct as $productId => $netDelta) {
+                // Nunca bloquear una edición, reducción o traslado por un desfase previo.
+                if ($netDelta <= 0.000001) {
+                    continue;
+                }
+
                 $product = Product::whereKey($productId)->lockForUpdate()->firstOrFail();
-                $outside = (float) WarehouseStock::where('product_id', $productId)
-                    ->where('ubicacion_id', '!=', $location->id)->sum('cantidad');
-                // Restar del cálculo el saldo de PICKING que se está trasladando a esta ubicación.
-                $outside -= (float) ($pickingCreditsByProduct[$productId] ?? 0.0);
-                $outside = max(0.0, $outside);
-                if ($outside + $quantity > (float) $product->stock + 0.000001) {
+                $currentLocated = (float) WarehouseStock::where('product_id', $productId)->sum('cantidad');
+                $projectedLocated = $currentLocated + $netDelta;
+
+                if ($projectedLocated > (float) $product->stock + 0.000001) {
                     throw ValidationException::withMessages([
-                        'partidas' => "El producto {$product->nombre} supera su stock global disponible al guardar esta ubicación.",
+                        'partidas' => "El producto {$product->nombre} supera su stock global disponible. Solo se valida el incremento neto de nuevas unidades.",
                     ]);
                 }
             }
@@ -316,7 +403,11 @@ class WarehouseController extends Controller
                     $source = WarehouseStock::whereKey($transfer['id'])->lockForUpdate()->first();
                     if (!$source) continue;
                     $source->cantidad = max(0.0, (float) $source->cantidad - (float) $transfer['quantity']);
-                    if ((float) $source->cantidad <= 0.000001) {
+                    $sourceHasHistory = (bool) ($pickingRowStats[$source->id]['has_history'] ?? false);
+
+                    // Si la fila tiene reservas/retiros históricos, conservar su ID
+                    // para que las FK sigan apuntando al registro original.
+                    if ((float) $source->cantidad <= 0.000001 && !$sourceHasHistory) {
                         $source->delete();
                     } else {
                         $source->save();
@@ -391,7 +482,7 @@ class WarehouseController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Partidas guardadas. Las partidas con historial se conservaron y su saldo libre se trasladó a la Zona de picking.',
+            'message' => 'Partidas guardadas. Las partidas quitadas con historial conservaron su referencia y su saldo libre pasó a la Zona de picking. El stock global no fue modificado.',
         ]);
     }
 
