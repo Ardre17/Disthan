@@ -66,14 +66,35 @@ class WarehouseController extends Controller
                 'lote', 'fecha_vencimiento', 'marca'
             ]);
 
-        $totalSlots = $mapLocations->count();
+        // Solo los sectores A/B se cuentan como una pallet física por rack.
+        // Sector C y las demás ubicaciones conservan sus registros/conteo original.
+        $allRackLocations = $mapLocations->where('tipo', 'RACK');
+        $abRackLocations = $allRackLocations->filter(
+            fn ($location) => in_array(strtoupper((string) $location->fila), ['A', 'B'], true)
+        );
+        $sectorCOtherRackLocations = $allRackLocations->reject(
+            fn ($location) => in_array(strtoupper((string) $location->fila), ['A', 'B'], true)
+        );
 
-        $ocupados = $mapLocations->filter(
+        $rackGroups = $abRackLocations->groupBy(
+            fn ($location) => "{$location->nivel}-{$location->fila}-{$location->espacio}"
+        );
+        $otherLocations = $mapLocations->where('tipo', '!=', 'RACK')->concat($sectorCOtherRackLocations);
+
+        $totalSlots = $rackGroups->count() + $otherLocations->count();
+
+        $occupiedRackGroups = $rackGroups->filter(function ($group) {
+            return $group->flatMap(fn ($location) => $location->existencias)
+                ->contains(fn ($item) => (float) $item->cantidad > 0);
+        })->count();
+
+        $occupiedOtherLocations = $otherLocations->filter(
             fn ($location) => $location->existencias->contains(
                 fn ($item) => (float) $item->cantidad > 0
             )
         )->count();
 
+        $ocupados = $occupiedRackGroups + $occupiedOtherLocations;
         $libres = $totalSlots - $ocupados;
 
         $productosDistintos = $mapLocations
@@ -130,7 +151,25 @@ class WarehouseController extends Controller
                 ]);
             }
 
-            $existingRows = WarehouseStock::where('ubicacion_id', $location->id)
+            // En Sector A/B una pallet visual representa todas las antiguas
+            // subdivisiones del mismo rack. Se leen juntas y se administran
+            // desde una sola ubicación principal (slot 1). Sector C y PICKING
+            // continúan trabajando con una ubicación individual.
+            $isRackPalletGroup = strtoupper((string) $location->tipo) === 'RACK'
+                && in_array(strtoupper((string) $location->fila), ['A', 'B'], true);
+            $groupLocations = $isRackPalletGroup
+                ? WarehouseLocation::where('tipo', 'RACK')
+                    ->where('nivel', $location->nivel)
+                    ->where('fila', $location->fila)
+                    ->where('espacio', $location->espacio)
+                    ->orderBy('slot')
+                    ->lockForUpdate()
+                    ->get()
+                : collect([$location]);
+
+            $groupLocationIds = $groupLocations->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+            $existingRows = WarehouseStock::whereIn('ubicacion_id', $groupLocationIds)
                 ->orderBy('id')->lockForUpdate()->get();
 
             $hasReservations = DB::getSchemaBuilder()->hasTable('order_stock_reservations');
@@ -370,10 +409,11 @@ class WarehouseController extends Controller
             }
 
             foreach ($remainingExisting as $row) {
-                // Si no tiene historial, al quitarla deja de estar ubicada.
-                // Si tiene historial, el saldo libre pasa a PICKING y la fila original
-                // conserva su referencia con cantidad cero: el total ubicado no cambia.
-                if (!($reservationStats[$row->id]['has_history'] ?? false)) {
+                // Si se quita una partida del rack, se trasladará a PICKING:
+                // no es una salida de inventario ni una eliminación del registro.
+                // Solo al quitar saldo de la propia Zona de PICKING se libera
+                // temporalmente de una ubicación, por lo que sí disminuye el saldo ubicado.
+                if ($isPickingLocation && !($reservationStats[$row->id]['has_history'] ?? false)) {
                     $productId = (int) $row->product_id;
                     $netDeltaByProduct[$productId] =
                         ($netDeltaByProduct[$productId] ?? 0.0) - (float) $row->cantidad;
@@ -403,15 +443,9 @@ class WarehouseController extends Controller
                     $source = WarehouseStock::whereKey($transfer['id'])->lockForUpdate()->first();
                     if (!$source) continue;
                     $source->cantidad = max(0.0, (float) $source->cantidad - (float) $transfer['quantity']);
-                    $sourceHasHistory = (bool) ($pickingRowStats[$source->id]['has_history'] ?? false);
-
-                    // Si la fila tiene reservas/retiros históricos, conservar su ID
-                    // para que las FK sigan apuntando al registro original.
-                    if ((float) $source->cantidad <= 0.000001 && !$sourceHasHistory) {
-                        $source->delete();
-                    } else {
-                        $source->save();
-                    }
+                    // Conservar siempre el registro origen. Si llega a cero, las
+                    // referencias históricas y futuras auditorías siguen usando el mismo ID.
+                    $source->save();
                 }
             }
 
@@ -419,34 +453,40 @@ class WarehouseController extends Controller
             // y el registro original queda con el saldo que aún está reservado.
             foreach ($remainingExisting as $row) {
                 $stats = $reservationStats[$row->id];
-                if (!$stats['has_history']) {
-                    $row->delete();
-                    continue;
-                }
-
                 $reserved = min((float) $row->cantidad, (float) $stats['active_reserved']);
                 $free = max(0.0, (float) $row->cantidad - $reserved);
 
-                // Si se quita una partida de la propia Zona de PICKING,
-                // liberar su saldo físico no reservado para que pueda asignarse
-                // después a cualquier otra ubicación. Conservar la fila en cero
-                // cuando tiene historial para no romper sus referencias FK.
+                // Al quitar una partida desde PICKING, se libera su saldo físico
+                // (queda en cero si no hay reserva activa), pero se conserva la fila.
                 if ($isPickingLocation) {
                     $row->cantidad = $reserved;
                     $row->save();
                     continue;
                 }
 
-                if ($free > 0.000001) {
-                    WarehouseStock::create([
-                        'ubicacion_id' => $picking->id,
-                        'product_id' => $row->product_id,
-                        'lote' => $row->lote,
-                        'fecha_vencimiento' => $row->fecha_vencimiento,
-                        'cantidad' => $free,
-                        'observaciones' => trim('Traslado automático desde ubicación ' . $location->id . '. ' . (string) $row->observaciones),
-                    ]);
+                if ($free <= 0.000001) {
+                    // No queda saldo libre para mover: mantener intacta la fila y su ubicación.
+                    continue;
                 }
+
+                if ($reserved <= 0.000001) {
+                    // Sin reserva activa, trasladar la misma fila a PICKING.
+                    // El ID de almacen_existencias y cualquier FK histórica permanecen intactos.
+                    $row->ubicacion_id = $picking->id;
+                    $row->save();
+                    continue;
+                }
+
+                // Si una parte sigue reservada, conservar la fila original con ese saldo
+                // y separar únicamente el saldo libre en PICKING para no romper las FK.
+                WarehouseStock::create([
+                    'ubicacion_id' => $picking->id,
+                    'product_id' => $row->product_id,
+                    'lote' => $row->lote,
+                    'fecha_vencimiento' => $row->fecha_vencimiento,
+                    'cantidad' => $free,
+                    'observaciones' => trim('Saldo libre trasladado desde ubicación ' . $location->id . '. ' . (string) $row->observaciones),
+                ]);
                 $row->cantidad = $reserved;
                 $row->save();
             }
@@ -455,6 +495,9 @@ class WarehouseController extends Controller
             foreach ($incoming as $partida) {
                 $product = Product::findOrFail($partida['product_id']);
                 $attributes = [
+                    // La misma fila de almacen_existencias conserva su ID y sus FK;
+                    // únicamente se apunta a la ubicación principal del pallet.
+                    'ubicacion_id' => $location->id,
                     'product_id' => $product->id,
                     'lote' => $partida['lote'] ?? $product->lote,
                     'fecha_vencimiento' => $partida['fecha_vencimiento'] ?? $product->fecha_vencimiento,
@@ -501,80 +544,117 @@ class WarehouseController extends Controller
             $picking = WarehouseLocation::query()->where('tipo', 'PICKING')->lockForUpdate()->first();
             $isPickingLocation = $picking && (int) $location->id === (int) $picking->id;
 
+            // Vaciar una pallet de A/B abarca sus subdivisiones históricas,
+            // sin eliminar las ubicaciones ni las filas de existencias.
+            $isRackPalletGroup = !$isPickingLocation
+                && strtoupper((string) $location->tipo) === 'RACK'
+                && in_array(strtoupper((string) $location->fila), ['A', 'B'], true);
+
+            $groupLocations = $isRackPalletGroup
+                ? WarehouseLocation::where('tipo', 'RACK')
+                    ->where('nivel', $location->nivel)
+                    ->where('fila', $location->fila)
+                    ->where('espacio', $location->espacio)
+                    ->orderBy('slot')
+                    ->lockForUpdate()
+                    ->get()
+                : collect([$location]);
+
+            $groupLocationIds = $groupLocations->pluck('id')->map(fn ($id) => (int) $id)->all();
+
             $hasReservations = DB::getSchemaBuilder()->hasTable('order_stock_reservations');
             $hasPickings = DB::getSchemaBuilder()->hasTable('order_reservation_pickings');
             $hasRetiredColumn = $hasReservations
                 && DB::getSchemaBuilder()->hasColumn('order_stock_reservations', 'cantidad_retirada');
 
-            $rows = WarehouseStock::where('ubicacion_id', $location->id)->orderBy('id')->lockForUpdate()->get();
+            $rows = WarehouseStock::whereIn('ubicacion_id', $groupLocationIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
             foreach ($rows as $row) {
                 $activeReserved = 0.0;
-                $hasHistory = false;
+
                 if ($hasReservations) {
-                    $reservations = DB::table('order_stock_reservations')->where('almacen_existencia_id', $row->id)->get();
-                    $hasHistory = $reservations->isNotEmpty();
+                    $reservations = DB::table('order_stock_reservations')
+                        ->where('almacen_existencia_id', $row->id)
+                        ->get();
+
                     foreach ($reservations as $reservation) {
                         if (strtoupper((string) $reservation->estado) === 'ACTIVA') {
                             $assigned = (float) $reservation->cantidad;
-                            $retired = $hasRetiredColumn ? (float) ($reservation->cantidad_retirada ?? 0) : 0.0;
+                            $retired = $hasRetiredColumn
+                                ? (float) ($reservation->cantidad_retirada ?? 0)
+                                : 0.0;
                             $activeReserved += max(0.0, $assigned - $retired);
                         }
                     }
                 }
-                if ($hasPickings && DB::table('order_reservation_pickings')->where('almacen_existencia_id', $row->id)->exists()) {
-                    $hasHistory = true;
-                }
 
                 if ($activeReserved > (float) $row->cantidad + 0.000001) {
                     throw ValidationException::withMessages([
-                        'ubicacion' => "La partida #{$row->id} tiene más unidades reservadas que saldo físico. No se puede vaciar hasta revisar esas reservas.",
+                        'ubicacion' => "La partida #{$row->id} tiene reservas activas superiores a su saldo físico. No se puede vaciar hasta revisar esas reservas.",
                     ]);
-                }
-
-                if (!$hasHistory) {
-                    $row->delete();
-                    continue;
                 }
 
                 $reserved = min((float) $row->cantidad, $activeReserved);
                 $free = max(0.0, (float) $row->cantidad - $reserved);
 
-                // Vaciar PICKING significa liberar el saldo no reservado.
-                // Las filas históricas permanecen con cantidad cero para preservar FK.
+                // En PICKING se libera únicamente el saldo no reservado.
+                // La fila se conserva aunque tenga historial de retiros.
                 if ($isPickingLocation) {
                     $row->cantidad = $reserved;
                     $row->save();
                     continue;
                 }
 
-                if ($free > 0.000001) {
-                    if (!$picking) {
-                        throw ValidationException::withMessages([
-                            'ubicacion' => 'No existe la Zona de picking para trasladar el saldo libre sin perder trazabilidad.',
-                        ]);
-                    }
-                    WarehouseStock::create([
-                        'ubicacion_id' => $picking->id,
-                        'product_id' => $row->product_id,
-                        'lote' => $row->lote,
-                        'fecha_vencimiento' => $row->fecha_vencimiento,
-                        'cantidad' => $free,
-                        'observaciones' => trim('Traslado automático desde ubicación ' . $location->id . '. ' . (string) $row->observaciones),
+                if ($free <= 0.000001) {
+                    $row->cantidad = $reserved;
+                    $row->save();
+                    continue;
+                }
+
+                if (!$picking) {
+                    throw ValidationException::withMessages([
+                        'ubicacion' => 'No existe la Zona de picking para trasladar las partidas sin perder trazabilidad.',
                     ]);
                 }
+
+                if ($reserved <= 0.000001) {
+                    // Traslado de la misma fila: conserva ID y referencias históricas.
+                    $row->ubicacion_id = $picking->id;
+                    $row->save();
+                    continue;
+                }
+
+                // Si hay reserva activa parcial, solo se separa el saldo libre.
+                WarehouseStock::create([
+                    'ubicacion_id' => $picking->id,
+                    'product_id' => $row->product_id,
+                    'lote' => $row->lote,
+                    'fecha_vencimiento' => $row->fecha_vencimiento,
+                    'cantidad' => $free,
+                    'observaciones' => trim('Saldo libre trasladado desde pallet ' . $location->fila . $location->espacio . '. ' . (string) $row->observaciones),
+                ]);
                 $row->cantidad = $reserved;
                 $row->save();
             }
 
-            $location->update([
-                'product_id' => null,
-                'cantidad' => 0,
-                'observaciones' => null,
-            ]);
+            // Limpiar solo los campos resumen de todas las ubicaciones agrupadas.
+            // Los registros de ubicaciones y existencias permanecen en PostgreSQL.
+            foreach ($groupLocations as $groupLocation) {
+                $groupLocation->update([
+                    'product_id' => null,
+                    'cantidad' => 0,
+                    'observaciones' => null,
+                ]);
+            }
         });
 
-        return redirect()->route('warehouse.index')->with('success',
-            'Ubicación vaciada. Las partidas con historial se conservaron y el saldo libre pasó a la Zona de picking.');
+        return response()->json([
+            'success' => true,
+            'message' => 'Pallet vaciada. Las partidas libres pasaron a PICKING y los registros históricos se conservaron.',
+        ]);
     }
 
 }
