@@ -1,5 +1,6 @@
 @extends('layouts.app')
 
+@section('title', 'Almacén de Producto Terminado | DISTAN')
 @section('content')
 @php
     $role = auth()->user()->role;
@@ -11,17 +12,7 @@
     $slotsPorEspacio = ['A5' => [1, 2]];
     $slots    = [1, 2, 3, 4];
 
-    // Tonos suaves para distinguir pallets visualmente sin sustituir los colores de alerta.
-    $palletColorThemes = [
-        ['bg' => '#eff6ff', 'edge' => '#3b82f6', 'ink' => '#1d4ed8'],
-        ['bg' => '#ecfdf5', 'edge' => '#10b981', 'ink' => '#047857'],
-        ['bg' => '#fff7ed', 'edge' => '#f97316', 'ink' => '#c2410c'],
-        ['bg' => '#f5f3ff', 'edge' => '#8b5cf6', 'ink' => '#6d28d9'],
-        ['bg' => '#fdf2f8', 'edge' => '#ec4899', 'ink' => '#be185d'],
-        ['bg' => '#ecfeff', 'edge' => '#06b6d4', 'ink' => '#0e7490'],
-        ['bg' => '#fefce8', 'edge' => '#eab308', 'ink' => '#a16207'],
-        ['bg' => '#f1f5f9', 'edge' => '#64748b', 'ink' => '#334155'],
-    ];
+    // El color de las pallets A/B se determina por el estado real de sus partidas.
 
     $rotacionPorNivel = [1 => 10, 2 => 5];
 
@@ -517,40 +508,206 @@
         color:#991b1b;
     }
 
-    /* Identidad visual propia por pallet; los colores de estado siguen indicando
-       ocupación, vencimiento y alertas. */
+    /* ---------- Pallet física ilustrada · Opción 3 ----------
+       Un solo bloque por ubicación A/B. La superficie translúcida y la tarima
+       frontal usan el color del estado real (disponible, por vencer, vencida o libre). */
     .rack-block.pallet-single {
-        border-color:var(--pallet-edge);
-        box-shadow:0 3px 10px rgba(15,23,42,.06);
+        background:transparent;
+        border:1px solid #dbe4ed;
+        border-radius:12px;
+        padding:5px;
+        box-shadow:0 3px 10px rgba(15,23,42,.055);
+        overflow:visible;
     }
 
     .rack-block.pallet-single .rack-header {
-        background:var(--pallet-bg);
-        color:var(--pallet-ink);
-        border:1px solid color-mix(in srgb, var(--pallet-edge) 30%, white);
+        background:#fff;
+        color:var(--wh-navy);
+        border:1px solid #e6edf4;
         border-radius:7px;
-        padding:5px 3px;
-        margin:1px 1px 6px;
+        padding:4px 3px;
+        margin:1px 1px 7px;
+        letter-spacing:.04em;
+    }
+
+    .rack-block.pallet-single .rack-slots {
+        display:block;
+        min-height:100%;
     }
 
     .rack-block.pallet-single .wh-slot {
-        border-left:5px solid var(--pallet-edge);
+        --pallet-edge:#16a34a;
+        --pallet-ink:#14532d;
+        --pallet-glow:rgba(34,197,94,.15);
+        --pallet-face:rgba(34,197,94,.34);
+        width:100%;
+        min-height:118px;
+        aspect-ratio:1.28;
+        position:relative;
+        isolation:isolate;
+        overflow:hidden;
+        border:1.5px solid var(--pallet-edge);
+        border-bottom:5px solid var(--pallet-edge);
+        border-radius:9px 9px 11px 11px;
+        padding:34px 9px 27px;
+        gap:4px;
+        color:var(--pallet-ink);
+        background:linear-gradient(155deg,
+            color-mix(in srgb, var(--pallet-edge) 13%, white),
+            color-mix(in srgb, var(--pallet-edge) 5%, white) 62%,
+            rgba(255,255,255,.86));
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,.92),
+            inset 0 -8px 15px var(--pallet-glow),
+            0 5px 0 color-mix(in srgb, var(--pallet-edge) 25%, white),
+            0 8px 13px rgba(15,23,42,.10);
+        transition:transform .16s ease, box-shadow .16s ease, filter .16s ease;
+    }
+
+    /* Superficie superior: tres tablillas traslúcidas. */
+    .rack-block.pallet-single .wh-slot::before {
+        content:"";
+        position:absolute;
+        z-index:0;
+        top:8px;
+        left:8px;
+        right:8px;
+        height:19px;
+        border:1px solid color-mix(in srgb, var(--pallet-edge) 55%, white);
+        border-radius:5px;
+        background:repeating-linear-gradient(
+            to bottom,
+            color-mix(in srgb, var(--pallet-edge) 24%, transparent) 0 4px,
+            rgba(255,255,255,.48) 4px 6px
+        );
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+        pointer-events:none;
+    }
+
+    /* Frente de la tarima y sus tres apoyos. */
+    .rack-block.pallet-single .wh-slot::after {
+        content:"";
+        position:absolute;
+        z-index:0;
+        left:8%;
+        right:8%;
+        bottom:3px;
+        height:13px;
+        border:1px solid var(--pallet-edge);
+        border-radius:2px 2px 4px 4px;
+        background:
+            linear-gradient(color-mix(in srgb, var(--pallet-edge) 28%, white), color-mix(in srgb, var(--pallet-edge) 28%, white)) 0 0 / 100% 4px no-repeat,
+            linear-gradient(var(--pallet-edge), var(--pallet-edge)) 5% 4px / 19% 8px no-repeat,
+            linear-gradient(var(--pallet-edge), var(--pallet-edge)) 40.5% 4px / 19% 8px no-repeat,
+            linear-gradient(var(--pallet-edge), var(--pallet-edge)) 76% 4px / 19% 8px no-repeat,
+            color-mix(in srgb, var(--pallet-edge) 15%, white);
+        box-shadow:0 2px 0 color-mix(in srgb, var(--pallet-edge) 55%, #64748b);
+        pointer-events:none;
+    }
+
+    .rack-block.pallet-single .wh-slot.ok {
+        --pallet-edge:#22a45a;
+        --pallet-ink:#14532d;
+        --pallet-glow:rgba(34,197,94,.17);
+    }
+
+    .rack-block.pallet-single .wh-slot.warn {
+        --pallet-edge:#e6a008;
+        --pallet-ink:#854d0e;
+        --pallet-glow:rgba(245,158,11,.18);
+    }
+
+    .rack-block.pallet-single .wh-slot.crit {
+        --pallet-edge:#dc4545;
+        --pallet-ink:#991b1b;
+        --pallet-glow:rgba(239,68,68,.18);
     }
 
     .rack-block.pallet-single .wh-slot.empty {
-        background:linear-gradient(145deg, var(--pallet-bg), #fff 88%);
-        border-color:color-mix(in srgb, var(--pallet-edge) 55%, white);
-        border-left:5px solid var(--pallet-edge);
-        color:var(--pallet-ink);
+        --pallet-edge:#8795a5;
+        --pallet-ink:#475569;
+        --pallet-glow:rgba(148,163,184,.16);
+        background:linear-gradient(155deg, rgba(226,232,240,.75), rgba(248,250,252,.92));
+        border-style:dashed;
+    }
+
+    .rack-block.pallet-single .wh-slot.reserved {
+        --pallet-edge:#6485d8;
+        --pallet-ink:#1e40af;
+        --pallet-glow:rgba(99,102,241,.18);
+    }
+
+    .rack-block.pallet-single .wh-slot:hover {
+        transform:translateY(-2px);
+        filter:saturate(1.04);
+        box-shadow:
+            inset 0 1px 0 rgba(255,255,255,.92),
+            inset 0 -8px 15px var(--pallet-glow),
+            0 7px 0 color-mix(in srgb, var(--pallet-edge) 25%, white),
+            0 12px 18px rgba(15,23,42,.15);
+    }
+
+    .rack-block.pallet-single .wh-slot.selected {
+        outline:3px solid color-mix(in srgb, var(--pallet-edge) 38%, #2563eb);
+        outline-offset:3px;
+        z-index:4;
+    }
+
+    .rack-block.pallet-single .wh-slot > span {
+        position:relative;
+        z-index:1;
+        pointer-events:none;
     }
 
     .rack-block.pallet-single .wh-slot .sn {
+        top:30px;
+        left:8px;
         color:var(--pallet-ink);
-        opacity:.9;
-        font-size:9px;
-        letter-spacing:.07em;
+        background:rgba(255,255,255,.68);
+        border:1px solid color-mix(in srgb, var(--pallet-edge) 22%, white);
+        border-radius:20px;
+        padding:2px 6px;
+        font-size:8px;
+        font-weight:800;
+        letter-spacing:.08em;
+        opacity:1;
     }
 
+    .rack-block.pallet-single .wh-slot .ssku {
+        max-width:100%;
+        color:var(--pallet-ink);
+        font-size:9px;
+        font-weight:800;
+        white-space:normal;
+        overflow-wrap:anywhere;
+        line-height:1.2;
+        text-align:center;
+    }
+
+    .rack-block.pallet-single .wh-slot .sq {
+        color:var(--pallet-ink);
+        font-size:16px;
+        font-weight:850;
+        line-height:1.05;
+        text-shadow:0 1px 0 rgba(255,255,255,.65);
+    }
+
+    .rack-block.rack-mini.pallet-single .wh-slot {
+        min-height:94px;
+        aspect-ratio:.78;
+        padding:33px 4px 26px;
+    }
+
+    .rack-block.rack-mini.pallet-single .wh-slot .sn {
+        top:29px;
+        left:4px;
+        font-size:7px;
+        padding:1px 4px;
+    }
+
+    .rack-block.rack-mini.pallet-single .wh-slot .sq {
+        font-size:13px;
+    }
 
     /* ---------- Pasillo ---------- */
 
@@ -1048,7 +1205,8 @@
         position:fixed;
         inset:0;
         background:rgba(15,23,42,.45);
-        z-index:1000;
+        z-index:20000 !important; /* Por encima del menú lateral y sus submenús */
+        isolation:isolate;
         align-items:center;
         justify-content:center;
         padding:12px;
@@ -1058,7 +1216,22 @@
         display:flex;
     }
 
+    /* El formulario de registro debe quedar por encima del menú principal.
+       Se eleva el contenedor completo, sin alterar rutas ni lógica de guardado. */
+    #whOverlay,
+    #whOverlay.open {
+        z-index:20000 !important;
+    }
+
+    #whOverlay .wh-modal,
+    #whOverlay .wh-modal select,
+    #whOverlay .wh-modal button {
+        position:relative;
+    }
+
     .wh-modal {
+        position:relative;
+        z-index:20001;
         background:#fff;
         border-radius:14px;
         width:650px;
@@ -1083,7 +1256,7 @@
         position:sticky;
         top:0;
         background:#fff;
-        z-index:5;
+        z-index:10;
     }
 
     .wh-modal-bd {
@@ -1099,7 +1272,7 @@
         position:sticky;
         bottom:0;
         background:#fff;
-        z-index:5;
+        z-index:10;
     }
 
     .wh-info-panel {
@@ -1362,7 +1535,7 @@
 
     <div class="wh-head">
         <div>
-            <h1>Mapa del Almacén</h1>
+            <h1>Almacén de Producto Terminado</h1>
             <p>Haz clic en una ubicación para ver su contenido y asignar partidas</p>
             <nav class="wh-map-switch" aria-label="Mapas de almacén">
                 <a href="{{ url('/warehouse') }}" class="active" aria-current="page">▣ Almacén de producto terminado</a>
@@ -1564,13 +1737,10 @@
                                                             : '— libre';
                                                         $cid = $cell ? $cell->id : '';
                                                         $skus = $partidasVisibles->pluck('product.sku')->filter()->unique()->values();
-                                                        $palletColorIndex = abs(crc32("{$nivel}-{$fila}-{$espacio}")) % count($palletColorThemes);
-                                                        $palletTheme = $palletColorThemes[$palletColorIndex];
                                                     @endphp
 
                                                     <div
                                                         class="rack-block pallet-single {{ count($slotsEspacio) < count($slots) ? 'rack-mini' : '' }}"
-                                                        style="--pallet-bg:{{ $palletTheme['bg'] }};--pallet-edge:{{ $palletTheme['edge'] }};--pallet-ink:{{ $palletTheme['ink'] }};"
                                                     >
                                                         <div class="rack-header">{{ $eLabel }}</div>
                                                         <div class="rack-slots">
@@ -1584,6 +1754,7 @@
                                                                 data-estado="{{ $estado }}"
                                                                 data-partidas="{{ $mapPartidas($partidas) }}"
                                                                 title="{{ $eLabel }} · Pallet completa — {{ $etiq }}"
+                                                                aria-label="{{ $eLabel }} · {{ $estado }} · {{ $etiq }}"
                                                                 onclick="selectSlot(this)"
                                                             >
                                                                 <span class="sn">PALLET</span>
@@ -1797,7 +1968,7 @@
                 >
                 <div>
                     <strong>VALLE FÉRTIL</strong>
-                    <small>DISTAN · ALMACÉN DALSA</small>
+                    <small>DISTAN · PRODUCTO TERMINADO</small>
                 </div>
             </div>
 
