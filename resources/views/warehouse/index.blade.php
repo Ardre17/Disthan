@@ -2110,7 +2110,7 @@ function addPartida(data = null) {
                     class="wh-partida-remove"
                     onclick="removePartida(${id})"
                 >
-                    ✕ Quitar
+                    ✕ Quitar de esta ubicación
                 </button>
             </div>
 
@@ -2204,6 +2204,17 @@ function addPartida(data = null) {
             data.observaciones || '';
 
         updateProductStock(id);
+
+        // Una partida ya guardada conserva su producto original por trazabilidad.
+        // Para moverla a otra ubicación, se quita aquí, se guarda PICKING y luego
+        // se agrega como una partida nueva desde la ubicación de destino.
+        const stockId = card.querySelector('.partida-stock-id').value;
+        if (stockId) {
+            const productSelect = card.querySelector('.partida-product');
+            productSelect.disabled = true;
+            const note = card.querySelector('.wh-stock-note');
+            note.textContent = 'Partida histórica protegida. Para moverla: pulsa Quitar, guarda esta ubicación y luego asígnala desde la ubicación de destino.';
+        }
     }
 }
 
@@ -2295,7 +2306,7 @@ async function saveSlot(event) {
     // Una lista vacía es válida: el servidor quitará las partidas libres y
     // trasladará a PICKING los saldos que deban conservarse por trazabilidad.
     const button = document.getElementById('mBtnSave');
-    if (!partidas.length && !confirm('No queda ninguna partida en el formulario. ¿Deseas guardar la ubicación vacía?')) {
+    if (!partidas.length && !confirm('No queda ninguna partida en el formulario. Las unidades libres se liberarán de esta ubicación; las reservas activas se conservarán. ¿Deseas continuar?')) {
         return;
     }
 
