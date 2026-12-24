@@ -11,6 +11,18 @@
     $slotsPorEspacio = ['A5' => [1, 2]];
     $slots    = [1, 2, 3, 4];
 
+    // Tonos suaves para distinguir pallets visualmente sin sustituir los colores de alerta.
+    $palletColorThemes = [
+        ['bg' => '#eff6ff', 'edge' => '#3b82f6', 'ink' => '#1d4ed8'],
+        ['bg' => '#ecfdf5', 'edge' => '#10b981', 'ink' => '#047857'],
+        ['bg' => '#fff7ed', 'edge' => '#f97316', 'ink' => '#c2410c'],
+        ['bg' => '#f5f3ff', 'edge' => '#8b5cf6', 'ink' => '#6d28d9'],
+        ['bg' => '#fdf2f8', 'edge' => '#ec4899', 'ink' => '#be185d'],
+        ['bg' => '#ecfeff', 'edge' => '#06b6d4', 'ink' => '#0e7490'],
+        ['bg' => '#fefce8', 'edge' => '#eab308', 'ink' => '#a16207'],
+        ['bg' => '#f1f5f9', 'edge' => '#64748b', 'ink' => '#334155'],
+    ];
+
     $rotacionPorNivel = [1 => 10, 2 => 5];
 
     // Días de anticipación para marcar una partida como "por vencer"
@@ -73,7 +85,22 @@
         })->values()->toJson();
     };
 
-    $alertas = $racks->filter(function ($c) use ($estadoDe) {
+    // A/B se cuentan como pallet física; Sector C y racks ajenos a A/B
+    // conservan sus alertas individuales.
+    $abRackLocationsForAlerts = $racks->filter(
+        fn ($c) => in_array(strtoupper((string) $c->fila), ['A', 'B'], true)
+    );
+    $otherRackLocationsForAlerts = $racks->reject(
+        fn ($c) => in_array(strtoupper((string) $c->fila), ['A', 'B'], true)
+    );
+    $rackGroupsForAlerts = $abRackLocationsForAlerts->groupBy(
+        fn ($c) => "{$c->nivel}-{$c->fila}-{$c->espacio}"
+    );
+    $alertas = $rackGroupsForAlerts->filter(function ($group) use ($estadoDe) {
+            $partidas = $group->flatMap(fn ($location) => $location->existencias);
+            return in_array($estadoDe($partidas), ['warn', 'crit']);
+        })->count()
+        + $otherRackLocationsForAlerts->filter(function ($c) use ($estadoDe) {
             return in_array($estadoDe($c->existencias), ['warn', 'crit']);
         })->count()
         + $rotacion->filter(function ($c) use ($estadoDe) {
@@ -397,6 +424,32 @@
         gap:4px;
     }
 
+    /* A/B: una sola tarjeta representa la pallet completa, sin subdivisiones visibles. */
+    .rack-block.pallet-single .rack-slots {
+        display:block;
+        min-height:100%;
+    }
+
+    .rack-block.pallet-single .wh-slot {
+        width:100%;
+        min-height:112px;
+        aspect-ratio:1.3;
+        padding:12px 8px 8px;
+        gap:4px;
+    }
+
+    .rack-block.rack-mini.pallet-single .wh-slot {
+        min-height:78px;
+        aspect-ratio:.72;
+        padding:10px 4px 6px;
+    }
+
+    .rack-block.pallet-single .wh-slot .ssku {
+        white-space:normal;
+        overflow-wrap:anywhere;
+        line-height:1.25;
+    }
+
     /* ---------- Ubicaciones (slots) ---------- */
 
     .wh-slot {
@@ -463,6 +516,41 @@
         border-color:#fca5a5;
         color:#991b1b;
     }
+
+    /* Identidad visual propia por pallet; los colores de estado siguen indicando
+       ocupación, vencimiento y alertas. */
+    .rack-block.pallet-single {
+        border-color:var(--pallet-edge);
+        box-shadow:0 3px 10px rgba(15,23,42,.06);
+    }
+
+    .rack-block.pallet-single .rack-header {
+        background:var(--pallet-bg);
+        color:var(--pallet-ink);
+        border:1px solid color-mix(in srgb, var(--pallet-edge) 30%, white);
+        border-radius:7px;
+        padding:5px 3px;
+        margin:1px 1px 6px;
+    }
+
+    .rack-block.pallet-single .wh-slot {
+        border-left:5px solid var(--pallet-edge);
+    }
+
+    .rack-block.pallet-single .wh-slot.empty {
+        background:linear-gradient(145deg, var(--pallet-bg), #fff 88%);
+        border-color:color-mix(in srgb, var(--pallet-edge) 55%, white);
+        border-left:5px solid var(--pallet-edge);
+        color:var(--pallet-ink);
+    }
+
+    .rack-block.pallet-single .wh-slot .sn {
+        color:var(--pallet-ink);
+        opacity:.9;
+        font-size:9px;
+        letter-spacing:.07em;
+    }
+
 
     /* ---------- Pasillo ---------- */
 
@@ -727,6 +815,41 @@
         position:sticky;
         top:14px;
         padding:16px;
+    }
+
+    .wh-panel-brand {
+        display:flex;
+        align-items:center;
+        gap:10px;
+        padding:2px 2px 12px;
+        margin-bottom:12px;
+        border-bottom:1px solid var(--wh-line);
+    }
+
+    .wh-panel-brand img {
+        display:block;
+        width:64px;
+        height:38px;
+        object-fit:contain;
+        flex:0 0 auto;
+    }
+
+    .wh-panel-brand strong {
+        display:block;
+        color:#173451;
+        font-size:11px;
+        font-weight:850;
+        letter-spacing:.08em;
+        line-height:1.2;
+    }
+
+    .wh-panel-brand small {
+        display:block;
+        margin-top:3px;
+        color:#718096;
+        font-size:9px;
+        font-weight:700;
+        letter-spacing:.06em;
     }
 
     .wh-panel-empty {
@@ -1069,14 +1192,36 @@
         cursor:not-allowed;
     }
 
-    .wh-btn-primary { background:var(--wh-blue); color:#fff; }
-    .wh-btn-danger  { background:#ef4444; color:#fff; }
-    .wh-btn-ghost   { background:#f1f5f9; color:var(--wh-text); }
+    .wh-btn-primary {
+        background:linear-gradient(135deg,#1d4ed8,#2563eb);
+        color:#fff;
+        box-shadow:0 4px 10px rgba(37,99,235,.18);
+    }
+    .wh-btn-danger {
+        background:linear-gradient(135deg,#dc2626,#ef4444);
+        color:#fff;
+        box-shadow:0 4px 10px rgba(239,68,68,.14);
+    }
+    .wh-btn-ghost {
+        background:#f8fafc;
+        color:#334155;
+        border:1px solid #dbe4ee;
+    }
 
     .wh-btn-add {
-        background:var(--wh-blue-soft);
-        color:var(--wh-blue);
+        background:linear-gradient(135deg,#eff6ff,#dbeafe);
+        color:#1d4ed8;
         border:1px solid #bfdbfe;
+    }
+
+    .wh-btn-primary:hover,
+    .wh-btn-danger:hover,
+    .wh-btn-ghost:hover,
+    .wh-btn-add:hover,
+    .wh-panel-cta:hover {
+        transform:translateY(-1px);
+        filter:brightness(.98);
+        box-shadow:0 7px 16px rgba(15,23,42,.12);
     }
 
     .wh-partida {
@@ -1273,7 +1418,7 @@
                 <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
             </div>
             <div>
-                <p class="wh-kpi-label">Total slots</p>
+                <p class="wh-kpi-label">Pallets / ubicaciones</p>
                 <p class="wh-kpi-value">{{ $totalSlots }}</p>
             </div>
         </div>
@@ -1391,65 +1536,107 @@
 
                                                 @php
                                                     $eLabel = $fila . $espacio;
-                                                @endphp
-
-                                                @php
                                                     $slotsEspacio = $slotsPorEspacio[$eLabel] ?? $slots;
                                                 @endphp
 
-                                                <div class="rack-block {{ count($slotsEspacio) < count($slots) ? 'rack-mini' : '' }}">
+                                                @if(in_array($fila, ['A', 'B'], true))
+                                                    {{-- Una pallet física por rack: se agrupan visualmente sus antiguas subdivisiones.
+                                                         No se borran ubicaciones ni existencias; se leen todas sus partidas juntas. --}}
+                                                    @php
+                                                        $palletCells = collect($slotsEspacio)
+                                                            ->map(fn ($slot) => $racks->get("{$nivel}-{$fila}-{$espacio}-{$slot}"))
+                                                            ->filter()
+                                                            ->values();
 
-                                                    <div class="rack-header">
-                                                        {{ $eLabel }}
-                                                    </div>
+                                                        $cell = $palletCells->first(fn ($location) => (int) $location->slot === 1)
+                                                            ?? $palletCells->first();
 
-                                                    <div class="rack-slots">
+                                                        $partidas = $palletCells
+                                                            ->flatMap(fn ($location) => $location->existencias)
+                                                            ->values();
 
-                                                        @foreach($slotsEspacio as $slot)
+                                                        $partidasVisibles = $partidas->filter(fn ($item) => (float) $item->cantidad > 0.000001);
+                                                        $ocupada = $partidasVisibles->isNotEmpty();
+                                                        $estado = $estadoDe($partidas);
+                                                        $cantidadTotal = $partidasVisibles->sum('cantidad');
+                                                        $etiq = $ocupada
+                                                            ? $partidasVisibles->count() . ' partidas · ' . number_format((float) $cantidadTotal, 2) . ' u.'
+                                                            : '— libre';
+                                                        $cid = $cell ? $cell->id : '';
+                                                        $skus = $partidasVisibles->pluck('product.sku')->filter()->unique()->values();
+                                                        $palletColorIndex = abs(crc32("{$nivel}-{$fila}-{$espacio}")) % count($palletColorThemes);
+                                                        $palletTheme = $palletColorThemes[$palletColorIndex];
+                                                    @endphp
 
-                                                            @php
-                                                                $cell = $racks->get("{$nivel}-{$fila}-{$espacio}-{$slot}");
-
-                                                                $partidas = $cell
-                                                                    ? $cell->existencias
-                                                                    : collect();
-
-                                                                $ocupada = $partidas->contains(fn ($item) => (float) $item->cantidad > 0);
-
-                                                                $estado = $estadoDe($partidas);
-
-                                                                $cantidadTotal = $partidas->sum('cantidad');
-
-                                                                $etiq = $ocupada
-                                                                    ? $partidas->filter(fn ($item) => (float) $item->cantidad > 0.000001)->count() . ' partidas · ' . number_format((float)$cantidadTotal, 2) . ' u.'
-                                                                    : '— libre';
-
-                                                                $cid = $cell ? $cell->id : '';
-                                                            @endphp
-
+                                                    <div
+                                                        class="rack-block pallet-single {{ count($slotsEspacio) < count($slots) ? 'rack-mini' : '' }}"
+                                                        style="--pallet-bg:{{ $palletTheme['bg'] }};--pallet-edge:{{ $palletTheme['edge'] }};--pallet-ink:{{ $palletTheme['ink'] }};"
+                                                    >
+                                                        <div class="rack-header">{{ $eLabel }}</div>
+                                                        <div class="rack-slots">
                                                             <div
                                                                 class="wh-slot {{ $estado }}"
-                                                                id="slot-{{ $cid }}"
+                                                                id="pallet-{{ $nivel }}-{{ $fila }}-{{ $espacio }}"
                                                                 data-id="{{ $cid }}"
-                                                                data-label="Nivel {{ $nivel }} · Esp. {{ $eLabel }} · Slot {{ $slot }}"
+                                                                data-label="Nivel {{ $nivel }} · Pallet {{ $eLabel }}"
                                                                 data-sector="Sector {{ $fila }}"
                                                                 data-nivel="{{ $nivel }}"
                                                                 data-estado="{{ $estado }}"
                                                                 data-partidas="{{ $mapPartidas($partidas) }}"
-                                                                title="{{ $eLabel }} · Slot {{ $slot }} — {{ $etiq }}"
+                                                                title="{{ $eLabel }} · Pallet completa — {{ $etiq }}"
                                                                 onclick="selectSlot(this)"
                                                             >
-                                                                <span class="sn">{{ $slot }}</span>
+                                                                <span class="sn">PALLET</span>
                                                                 @if($ocupada)
-                                                                    <span class="ssku">{{ $partidas->pluck('product.sku')->filter()->unique()->implode(' · ') }}</span>
+                                                                    <span class="ssku">{{ $skus->take(2)->implode(' · ') }}@if($skus->count() > 2) · +{{ $skus->count() - 2 }}@endif</span>
+                                                                    <span class="sq">{{ number_format((float) $cantidadTotal, 0) }} u.</span>
+                                                                    <span style="font-size:9px;font-weight:600;opacity:.78;">{{ $partidasVisibles->count() }} partidas</span>
+                                                                @else
+                                                                    <span class="sq">Libre</span>
+                                                                    <span style="font-size:9px;opacity:.7;">Asignar mercadería</span>
                                                                 @endif
-                                                                <span class="sq">{{ $ocupada ? number_format((float)$cantidadTotal, 0) : '' }}</span>
                                                             </div>
-
-                                                        @endforeach
-
+                                                        </div>
                                                     </div>
-                                                </div>
+                                                @else
+                                                    {{-- Sector C y cualquier otro tipo de ubicación mantienen sus subdivisiones originales. --}}
+                                                    <div class="rack-block {{ count($slotsEspacio) < count($slots) ? 'rack-mini' : '' }}">
+                                                        <div class="rack-header">{{ $eLabel }}</div>
+                                                        <div class="rack-slots">
+                                                            @foreach($slotsEspacio as $slot)
+                                                                @php
+                                                                    $cell = $racks->get("{$nivel}-{$fila}-{$espacio}-{$slot}");
+                                                                    $partidas = $cell ? $cell->existencias : collect();
+                                                                    $ocupada = $partidas->contains(fn ($item) => (float) $item->cantidad > 0);
+                                                                    $estado = $estadoDe($partidas);
+                                                                    $cantidadTotal = $partidas->sum('cantidad');
+                                                                    $etiq = $ocupada
+                                                                        ? $partidas->filter(fn ($item) => (float) $item->cantidad > 0.000001)->count() . ' partidas · ' . number_format((float) $cantidadTotal, 2) . ' u.'
+                                                                        : '— libre';
+                                                                    $cid = $cell ? $cell->id : '';
+                                                                @endphp
+                                                                <div
+                                                                    class="wh-slot {{ $estado }}"
+                                                                    id="slot-{{ $cid }}"
+                                                                    data-id="{{ $cid }}"
+                                                                    data-label="Nivel {{ $nivel }} · Esp. {{ $eLabel }} · Slot {{ $slot }}"
+                                                                    data-sector="Sector {{ $fila }}"
+                                                                    data-nivel="{{ $nivel }}"
+                                                                    data-estado="{{ $estado }}"
+                                                                    data-partidas="{{ $mapPartidas($partidas) }}"
+                                                                    title="{{ $eLabel }} · Slot {{ $slot }} — {{ $etiq }}"
+                                                                    onclick="selectSlot(this)"
+                                                                >
+                                                                    <span class="sn">{{ $slot }}</span>
+                                                                    @if($ocupada)
+                                                                        <span class="ssku">{{ $partidas->pluck('product.sku')->filter()->unique()->implode(' · ') }}</span>
+                                                                    @endif
+                                                                    <span class="sq">{{ $ocupada ? number_format((float) $cantidadTotal, 0) : '' }}</span>
+                                                                </div>
+                                                            @endforeach
+                                                        </div>
+                                                    </div>
+                                                @endif
 
                                             @endforeach
 
@@ -1601,6 +1788,18 @@
         {{-- PANEL LATERAL --}}
 
         <aside class="wh-card wh-panel" id="whPanel">
+
+            <div class="wh-panel-brand">
+                <img
+                    src="{{ asset('icons/valle-fertil-logo-transparente.png') }}"
+                    alt="Valle Fértil"
+                    onerror="this.style.display='none'"
+                >
+                <div>
+                    <strong>VALLE FÉRTIL</strong>
+                    <small>DISTAN · ALMACÉN DALSA</small>
+                </div>
+            </div>
 
             <div class="wh-panel-empty" id="pEmpty">
                 <div class="ico">
@@ -2385,7 +2584,7 @@ async function clearSlot() {
         return;
     }
 
-    if (!confirm('¿Deseas eliminar todas las partidas de esta ubicación, incluso las que tienen cantidad cero?')) {
+    if (!confirm('¿Deseas vaciar esta pallet/ubicación? Las partidas libres pasarán a PICKING y se conservarán los registros con historial.')) {
         return;
     }
 
