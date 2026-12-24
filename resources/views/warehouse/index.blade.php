@@ -1527,6 +1527,546 @@
             flex-wrap:wrap;
         }
     }
+
+
+    /* ---------- Opción A · Ventana visual para Producto Terminado ---------- */
+    .wh-panel-pallet-art {
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        height:106px;
+        margin:-3px 0 8px;
+        border-radius:13px;
+        background:radial-gradient(circle at 50% 35%, #eff6ff 0, #f8fafc 58%, rgba(255,255,255,0) 100%);
+        overflow:hidden;
+    }
+    .wh-panel-pallet-art svg { width:190px; max-width:100%; height:104px; }
+    .wh-prod-body { min-width:0; flex:1; }
+    .sku-chip {
+        display:inline-flex;
+        align-items:center;
+        margin-top:5px;
+        padding:3px 8px;
+        border:1px solid #bfdbfe;
+        border-radius:6px;
+        background:#eff6ff;
+        color:#174ea6;
+        font-size:12px;
+        font-weight:800;
+        letter-spacing:.035em;
+        line-height:1.25;
+    }
+    .wh-prod .l { font-size:10.8px; }
+
+    #whOverlay .wh-modal-option-a {
+        display:flex;
+        flex-direction:column;
+        width:min(1120px, 97vw);
+        max-width:97vw;
+        max-height:94vh;
+        overflow:hidden;
+        border:1px solid #dbe5f0;
+        border-radius:18px;
+        box-shadow:0 28px 80px rgba(10,28,52,.30);
+        background:#f8fafc;
+    }
+    .wh-modal-option-a .wh-modal-hd {
+        flex:0 0 auto;
+        padding:13px 20px;
+        min-height:72px;
+        background:linear-gradient(110deg,#fff 0%,#f7faff 100%);
+        border-bottom:1px solid #dce6f1;
+    }
+    .wh-modal-brandline { display:flex; align-items:center; gap:12px; min-width:0; }
+    .wh-modal-brandline img { width:62px; height:44px; object-fit:contain; padding-right:10px; border-right:1px solid #dce5ef; }
+    .wh-modal-brandcopy { display:flex; flex-direction:column; gap:3px; min-width:122px; }
+    .wh-modal-brandcopy strong { color:#173451; font-size:12px; letter-spacing:.065em; }
+    .wh-modal-brandcopy small { color:#718096; font-size:9px; letter-spacing:.04em; }
+    .wh-modal-heading { border-left:1px solid #e1e8f0; padding-left:14px; min-width:0; }
+    .wh-modal-heading #mTitle { margin:0; color:#102b47; font-size:18px; font-weight:800; line-height:1.25; }
+    .wh-modal-heading #mSub { margin:4px 0 0; color:#64748b; font-size:11px; }
+    .wh-modal-close { border:0; background:#f1f5f9; color:#52657a; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:18px; flex:0 0 auto; }
+    .wh-modal-close:hover { background:#e2e8f0; color:#173451; }
+    .wh-modal-option-a .wh-modal-bd {
+        display:grid;
+        grid-template-columns:225px minmax(0,1fr);
+        gap:16px;
+        padding:17px;
+        overflow:auto;
+        min-height:0;
+        align-items:start;
+    }
+    .wh-modal-visual {
+        position:sticky;
+        top:0;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        padding:14px 13px 12px;
+        border:1px solid #dce7f2;
+        border-radius:14px;
+        background:linear-gradient(180deg,#edf5ff 0%,#fff 72%);
+        box-shadow:0 4px 14px rgba(28,67,111,.06);
+    }
+    .wh-modal-box-art { width:100%; height:178px; display:flex; align-items:center; justify-content:center; border-radius:12px; background:radial-gradient(circle at 50% 55%,rgba(255,255,255,.95),rgba(219,234,254,.32) 70%,transparent 100%); }
+    .wh-modal-box-art svg { width:100%; max-width:220px; height:175px; }
+    .wh-modal-location-code { color:#102b47; font-size:32px; font-weight:900; letter-spacing:.04em; line-height:1.1; margin-top:7px; }
+    .wh-modal-status { display:inline-flex; align-items:center; justify-content:center; margin-top:8px; padding:5px 13px; border-radius:30px; font-size:11px; font-weight:800; background:#dcfce7; color:#166534; }
+    .wh-modal-status.warn { background:#fef3c7; color:#92400e; }
+    .wh-modal-status.crit { background:#fee2e2; color:#991b1b; }
+    .wh-modal-status.empty { background:#e2e8f0; color:#475569; }
+    .wh-modal-visual-stats { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
+    .wh-modal-visual-stats div { min-width:0; padding:8px; background:rgba(255,255,255,.82); border:1px solid #e2eaf3; border-radius:8px; }
+    .wh-modal-visual-stats span { display:block; color:#718096; font-size:9px; text-transform:uppercase; font-weight:700; letter-spacing:.04em; }
+    .wh-modal-visual-stats strong { display:block; margin-top:3px; color:#193a5b; font-size:12px; overflow-wrap:anywhere; }
+    .wh-modal-visual-foot { margin-top:13px; color:#8493a5; text-align:center; font-size:9px; }
+    .wh-modal-content { min-width:0; }
+    .wh-modal-summary { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:13px; }
+    .wh-summary-stat { padding:9px 12px; border:1px solid #dce7f2; border-radius:9px; background:#fff; }
+    .wh-summary-stat span,.wh-summary-note span { display:block; color:#718096; font-size:10px; }
+    .wh-summary-stat strong { display:block; color:#173451; font-size:15px; font-weight:850; margin-top:2px; }
+    .wh-summary-note { grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 12px; border-radius:9px; background:#eff6ff; border:1px solid #dbeafe; }
+    .wh-summary-note strong { color:#24527e; font-size:10px; font-weight:700; text-align:right; }
+    .wh-modal-section { padding:13px; border:1px solid #e0e8f1; border-radius:12px; background:#fff; box-shadow:0 3px 12px rgba(15,35,58,.035); margin-bottom:12px; }
+    .wh-modal-section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+    .wh-modal-section-head h3 { margin:0; color:#173451; font-size:13px; font-weight:850; }
+    .wh-modal-section-head p { margin:3px 0 0; color:#8290a0; font-size:10px; }
+    .wh-section-count { flex:0 0 auto; padding:4px 8px; border-radius:20px; background:#eff6ff; color:#245e98; font-size:10px; font-weight:750; }
+    .wh-existing-product { padding:11px 12px; margin-top:8px; border:1px solid #e0e8f1; border-radius:10px; background:linear-gradient(115deg,#fff 0%,#fbfdff 100%); }
+    .wh-existing-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+    .wh-existing-title-wrap { display:flex; align-items:flex-start; gap:8px; min-width:0; }
+    .wh-existing-index { display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center; width:23px; height:23px; border-radius:7px; background:#eff6ff; color:#245e98; font-size:10px; font-weight:850; }
+    .wh-existing-name { color:#172f49; font-size:13px; font-weight:800; line-height:1.35; }
+    .wh-existing-qty { flex:0 0 auto; padding:5px 9px; border-radius:7px; background:#dcfce7; color:#166534; font-size:12px; font-weight:850; white-space:nowrap; }
+    .wh-existing-data { display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:8px; align-items:end; margin:9px 0 0 31px; }
+    .wh-existing-data small { display:block; color:#8693a3; font-size:9px; text-transform:uppercase; font-weight:750; letter-spacing:.04em; }
+    .wh-existing-data strong { display:block; margin-top:3px; color:#3c5066; font-size:11px; font-weight:700; overflow-wrap:anywhere; }
+    .wh-existing-sku strong { display:inline-block; padding:4px 8px; border:1px solid #bfdbfe; border-radius:6px; background:#eaf3ff; color:#174ea6; font-size:15px; letter-spacing:.04em; }
+    .wh-modal-option-a .wh-total-box { margin-top:10px; background:#effbf3; border-color:#b7ebc7; }
+    .wh-admin-section { border-color:#d5e3f2; }
+    .wh-admin-head { margin-bottom:9px; }
+    .wh-edit-card { margin-top:10px; padding:13px; border-color:#d8e4f1; background:#fbfdff; box-shadow:inset 3px 0 0 #3b82f6; }
+    .wh-edit-card .wh-partida-title { font-size:12px; }
+    .wh-edit-card .m-label { font-size:10px; color:#52657a; font-weight:750; }
+    .wh-edit-card .m-input,.wh-edit-card .m-select { min-height:39px; border-color:#d4dfeb; border-radius:8px; background:#fff; }
+    .wh-edit-card .m-input:focus,.wh-edit-card .m-select:focus { border-color:#3b82f6; box-shadow:0 0 0 3px rgba(59,130,246,.12); }
+    .wh-edit-card .wh-stock-note { padding:6px 8px; border-radius:6px; background:#f1f6fc; color:#62758a; font-size:10px; line-height:1.4; }
+    .wh-modal-help { padding:8px 10px; border-radius:8px; background:#f8fafc; border:1px solid #e6edf4; }
+    .wh-modal-option-a .wh-modal-ft { flex:0 0 auto; padding:12px 17px; background:#fff; border-top:1px solid #dce6f0; }
+    .wh-modal-option-a .wh-btn { min-height:39px; padding:9px 15px; }
+    .wh-modal-option-a .wh-btn-primary { box-shadow:0 5px 13px rgba(37,99,235,.2); }
+    .wh-modal-option-a .wh-btn-danger { box-shadow:0 5px 13px rgba(239,68,68,.13); }
+
+    @media(max-width:760px) {
+        #whOverlay .wh-modal-option-a { width:98vw; max-height:96vh; border-radius:13px; }
+        .wh-modal-option-a .wh-modal-bd { grid-template-columns:1fr; padding:11px; gap:10px; }
+        .wh-modal-visual { position:relative; display:grid; grid-template-columns:112px 1fr; grid-template-rows:auto auto 1fr; column-gap:12px; padding:10px; }
+        .wh-modal-box-art { grid-row:1/4; height:120px; }
+        .wh-modal-box-art svg { height:120px; }
+        .wh-modal-location-code { align-self:end; font-size:25px; margin:0; }
+        .wh-modal-status { justify-self:start; margin-top:4px; }
+        .wh-modal-visual-stats { grid-column:2; margin-top:7px; gap:5px; }
+        .wh-modal-visual-stats div { padding:6px; }
+        .wh-modal-visual-foot { display:none; }
+        .wh-existing-data { grid-template-columns:1fr 1fr; margin-left:0; }
+        .wh-existing-sku { grid-column:1/-1; }
+        .wh-modal-option-a .wh-modal-ft { flex-wrap:wrap; justify-content:stretch; }
+        .wh-modal-option-a .wh-modal-ft .wh-btn { flex:1 1 auto; }
+    }
+    @media(max-width:480px) {
+        .wh-modal-option-a .wh-modal-hd { padding:10px 12px; }
+        .wh-modal-brandline img { width:42px; padding-right:6px; }
+        .wh-modal-brandcopy { display:none; }
+        .wh-modal-heading { padding-left:8px; }
+        .wh-modal-heading #mTitle { font-size:14px; }
+        .wh-modal-summary { gap:6px; }
+        .wh-modal-section { padding:9px; }
+        .wh-modal-section-head { align-items:flex-start; }
+    }
+
+
+    /* ---------- Producto Terminado · refinamiento del formulario de ubicación ---------- */
+    #whOverlay .wh-modal-option-a {
+        width: min(1180px, 97vw);
+        border-radius: 20px;
+        background: #f5f8fc;
+    }
+    #whOverlay .wh-modal-option-a .wh-modal-hd {
+        min-height: 78px;
+        padding: 14px 22px;
+        background:
+            radial-gradient(circle at 8% 0%, rgba(219,234,254,.72), transparent 34%),
+            linear-gradient(115deg, #ffffff 0%, #f4f8fd 100%);
+    }
+    #whOverlay .wh-modal-brandline {
+        width: 100%;
+        gap: 14px;
+    }
+    #whOverlay .wh-modal-brandline img {
+        width: 68px;
+        height: 48px;
+        padding-right: 13px;
+    }
+    #whOverlay .wh-modal-brandcopy strong {
+        font-size: 12px;
+        letter-spacing: .09em;
+    }
+    #whOverlay .wh-modal-brandcopy small {
+        font-size: 9px;
+    }
+    #whOverlay .wh-modal-heading {
+        flex: 1;
+    }
+    #whOverlay .wh-modal-heading #mTitle {
+        font-size: 19px;
+        letter-spacing: -.02em;
+    }
+    #whOverlay .wh-modal-heading #mSub {
+        font-size: 11px;
+    }
+    #whOverlay .wh-modal-option-a .wh-modal-bd {
+        grid-template-columns: 235px minmax(0, 1fr);
+        gap: 18px;
+        padding: 19px;
+        background: #f5f8fc;
+    }
+    #whOverlay .wh-modal-visual {
+        top: 4px;
+        padding: 16px 14px;
+        border-radius: 16px;
+        background:
+            radial-gradient(circle at 50% 22%, rgba(255,255,255,.98), transparent 47%),
+            linear-gradient(180deg, #eaf3fd 0%, #ffffff 78%);
+        border-color: #d7e4f2;
+        box-shadow: 0 8px 22px rgba(23,52,81,.07);
+    }
+    #whOverlay .wh-modal-box-art {
+        height: 182px;
+        background: radial-gradient(circle at 50% 55%, #fff 0, rgba(219,234,254,.35) 68%, transparent 100%);
+    }
+    #whOverlay .wh-modal-box-art svg {
+        max-width: 225px;
+        height: 180px;
+        filter: drop-shadow(0 9px 9px rgba(70,86,105,.12));
+    }
+    #whOverlay .wh-modal-empty-art {
+        display: none;
+        width: 100%;
+        height: 182px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 13px;
+        background: linear-gradient(145deg, rgba(255,255,255,.82), rgba(226,232,240,.42));
+    }
+    #whOverlay .wh-modal-empty-art svg {
+        width: 100%;
+        max-width: 220px;
+        height: 170px;
+    }
+    #whOverlay .wh-modal-option-a.is-empty .wh-modal-box-art {
+        display: none;
+    }
+    #whOverlay .wh-modal-option-a.is-empty .wh-modal-empty-art {
+        display: flex;
+    }
+    #whOverlay .wh-modal-location-code {
+        font-size: 34px;
+        margin-top: 9px;
+    }
+    #whOverlay .wh-modal-status {
+        padding: 6px 15px;
+        font-size: 11px;
+        letter-spacing: .02em;
+    }
+    #whOverlay .wh-modal-visual-stats {
+        margin-top: 14px;
+        gap: 7px;
+    }
+    #whOverlay .wh-modal-visual-stats div {
+        padding: 9px 8px;
+        border-radius: 9px;
+        background: rgba(255,255,255,.9);
+        box-shadow: 0 2px 6px rgba(23,52,81,.035);
+    }
+    #whOverlay .wh-modal-visual-stats span {
+        font-size: 9px;
+    }
+    #whOverlay .wh-modal-visual-stats strong {
+        font-size: 12px;
+    }
+    #whOverlay .wh-modal-content {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    #whOverlay .wh-modal-summary {
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+        margin-bottom: 11px;
+    }
+    #whOverlay .wh-summary-stat {
+        padding: 12px 14px;
+        border-radius: 11px;
+        box-shadow: 0 3px 10px rgba(23,52,81,.035);
+    }
+    #whOverlay .wh-summary-stat span {
+        font-size: 10px;
+        font-weight: 650;
+    }
+    #whOverlay .wh-summary-stat strong {
+        font-size: 18px;
+    }
+    #whOverlay .wh-summary-note {
+        padding: 10px 13px;
+        border-radius: 10px;
+        background: linear-gradient(100deg,#edf5ff,#f5f9ff);
+    }
+    #whOverlay .wh-modal-section {
+        padding: 15px;
+        border-radius: 14px;
+        border-color: #dbe6f1;
+        box-shadow: 0 4px 14px rgba(23,52,81,.045);
+        margin-bottom: 11px;
+    }
+    #whOverlay .wh-modal-section-head {
+        align-items: center;
+        margin-bottom: 12px;
+    }
+    #whOverlay .wh-modal-section-head h3 {
+        font-size: 13px;
+        letter-spacing: -.01em;
+    }
+    #whOverlay .wh-modal-section-head p {
+        font-size: 10px;
+        line-height: 1.45;
+    }
+    #whOverlay .wh-section-count {
+        padding: 5px 10px;
+        border: 1px solid #d7e8fb;
+        background: #f0f7ff;
+    }
+    #whOverlay .wh-empty-state {
+        min-height: 118px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 19px;
+        border: 1px dashed #c4d2e1;
+        border-radius: 12px;
+        background: linear-gradient(135deg,#fbfdff,#f4f8fc);
+        color: #64748b;
+    }
+    #whOverlay .wh-empty-icon {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        margin-bottom: 2px;
+        border-radius: 10px;
+        background: #e8f1fb;
+        color: #47739f;
+    }
+    #whOverlay .wh-empty-icon svg {
+        width: 21px;
+        height: 21px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    #whOverlay .wh-empty-state strong {
+        color: #27425e;
+        font-size: 12px;
+    }
+    #whOverlay .wh-empty-state span:last-child {
+        font-size: 10px;
+        text-align: center;
+    }
+    #whOverlay .wh-modal-option-a .wh-total-box {
+        padding: 12px 14px;
+        border-radius: 10px;
+        font-size: 12px;
+    }
+    #whOverlay .wh-admin-section {
+        background: linear-gradient(180deg,#fff 0%,#fbfdff 100%);
+    }
+    #whOverlay .wh-admin-head {
+        align-items: center;
+        padding-bottom: 11px;
+        border-bottom: 1px solid #edf2f7;
+        margin-bottom: 11px;
+    }
+    #whOverlay .wh-admin-head .wh-btn-add {
+        white-space: nowrap;
+        min-height: 38px;
+        border-radius: 9px;
+        padding: 8px 13px;
+        font-size: 11px;
+        box-shadow: 0 3px 9px rgba(37,99,235,.08);
+    }
+    #whOverlay .wh-edit-card {
+        position: relative;
+        overflow: hidden;
+        margin-top: 11px;
+        padding: 15px;
+        border: 1px solid #d7e3f0;
+        border-radius: 12px;
+        background:
+            linear-gradient(110deg,rgba(239,246,255,.55),transparent 44%),
+            #fff;
+        box-shadow: 0 5px 15px rgba(23,52,81,.055), inset 3px 0 0 #3779bd;
+    }
+    #whOverlay .wh-edit-card::before {
+        content: "DATOS DE MERCADERÍA";
+        display: block;
+        margin: -1px 0 12px;
+        color: #68809a;
+        font-size: 9px;
+        font-weight: 850;
+        letter-spacing: .11em;
+    }
+    #whOverlay .wh-edit-card .wh-partida-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+    #whOverlay .wh-edit-card .wh-partida-title {
+        color: #173451;
+        font-size: 12px;
+        font-weight: 850;
+    }
+    #whOverlay .wh-edit-card .wh-partida-remove {
+        border: 1px solid #fee2e2;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 10px;
+        background: #fff7f7;
+    }
+    #whOverlay .wh-edit-card .m-label {
+        margin: 11px 0 5px;
+        color: #52657a;
+        font-size: 10px;
+        font-weight: 800;
+    }
+    #whOverlay .wh-edit-card .m-select,
+    #whOverlay .wh-edit-card .m-input {
+        min-height: 41px;
+        padding: 10px 12px;
+        border: 1px solid #cfdae6;
+        border-radius: 9px;
+        color: #1f344b;
+        font-size: 12px;
+        box-shadow: inset 0 1px 2px rgba(15,35,58,.025);
+        transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+    #whOverlay .wh-edit-card .m-select:hover,
+    #whOverlay .wh-edit-card .m-input:hover {
+        border-color: #9fb6ce;
+    }
+    #whOverlay .wh-edit-card .m-select:focus,
+    #whOverlay .wh-edit-card .m-input:focus {
+        outline: none;
+        border-color: #3979b9;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(57,121,185,.13);
+    }
+    #whOverlay .wh-edit-card .wh-stock-note {
+        margin-top: 6px;
+        padding: 8px 10px;
+        border: 1px solid #e1eaf3;
+        border-radius: 8px;
+        background: #f5f8fc;
+        color: #657b91;
+        font-size: 10px;
+        line-height: 1.45;
+    }
+    #whOverlay .wh-modal-help {
+        margin-top: 10px;
+        padding: 10px 12px;
+        border-radius: 9px;
+        border-color: #dbe7f2;
+        background: #f5f9fd;
+        font-size: 10px;
+        line-height: 1.5;
+    }
+    #whOverlay .wh-modal-option-a .wh-modal-ft {
+        gap: 9px;
+        padding: 13px 19px;
+        background: rgba(255,255,255,.97);
+        box-shadow: 0 -5px 15px rgba(23,52,81,.035);
+    }
+    #whOverlay .wh-modal-option-a .wh-btn {
+        min-height: 41px;
+        padding: 9px 16px;
+        border-radius: 9px;
+        font-size: 11px;
+        font-weight: 800;
+    }
+    #whOverlay .wh-modal-option-a .wh-btn-primary {
+        min-width: 150px;
+        box-shadow: 0 6px 14px rgba(37,99,235,.18);
+    }
+    #whOverlay .wh-modal-option-a .wh-btn-danger {
+        box-shadow: 0 6px 14px rgba(239,68,68,.12);
+    }
+    @media(max-width:760px) {
+        #whOverlay .wh-modal-option-a .wh-modal-bd {
+            grid-template-columns: minmax(0,1fr);
+            gap: 11px;
+            padding: 12px;
+        }
+        #whOverlay .wh-modal-visual {
+            position: relative;
+            display: grid;
+            grid-template-columns: 112px minmax(0,1fr);
+        }
+        #whOverlay .wh-modal-empty-art,
+        #whOverlay .wh-modal-box-art {
+            grid-row: 1 / 4;
+            height: 120px;
+        }
+        #whOverlay .wh-modal-heading {
+            border-left: 0;
+            padding-left: 0;
+        }
+        #whOverlay .wh-modal-brandline {
+            gap: 8px;
+        }
+        #whOverlay .wh-modal-brandcopy {
+            min-width: 92px;
+        }
+        #whOverlay .wh-modal-brandcopy small {
+            font-size: 8px;
+        }
+        #whOverlay .wh-modal-option-a .wh-modal-ft {
+            flex-wrap: wrap;
+        }
+    }
+    @media(max-width:520px) {
+        #whOverlay .wh-modal-brandline img {
+            width: 39px;
+            height: 36px;
+            padding-right: 6px;
+        }
+        #whOverlay .wh-modal-brandcopy {
+            display: none;
+        }
+        #whOverlay .wh-modal-heading #mTitle {
+            font-size: 14px;
+        }
+        #whOverlay .wh-modal-summary {
+            grid-template-columns: 1fr 1fr;
+        }
+        #whOverlay .wh-edit-card .wh-partida-grid,
+        #whOverlay .wh-edit-card .wh-partida-grid-3 {
+            grid-template-columns: 1fr;
+            gap: 4px;
+        }
+    }
+
 </style>
 
 <div class="wh-page">
@@ -1591,7 +2131,7 @@
                 <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
             </div>
             <div>
-                <p class="wh-kpi-label">Pallets / ubicaciones</p>
+                <p class="wh-kpi-label">Ubicaciones</p>
                 <p class="wh-kpi-value">{{ $totalSlots }}</p>
             </div>
         </div>
@@ -1748,16 +2288,15 @@
                                                                 class="wh-slot {{ $estado }}"
                                                                 id="pallet-{{ $nivel }}-{{ $fila }}-{{ $espacio }}"
                                                                 data-id="{{ $cid }}"
-                                                                data-label="Nivel {{ $nivel }} · Pallet {{ $eLabel }}"
+                                                                data-label="Nivel {{ $nivel }} · {{ $eLabel }}"
                                                                 data-sector="Sector {{ $fila }}"
                                                                 data-nivel="{{ $nivel }}"
                                                                 data-estado="{{ $estado }}"
                                                                 data-partidas="{{ $mapPartidas($partidas) }}"
-                                                                title="{{ $eLabel }} · Pallet completa — {{ $etiq }}"
+                                                                title="{{ $eLabel }} · Ubicación — {{ $etiq }}"
                                                                 aria-label="{{ $eLabel }} · {{ $estado }} · {{ $etiq }}"
                                                                 onclick="selectSlot(this)"
                                                             >
-                                                                <span class="sn">PALLET</span>
                                                                 @if($ocupada)
                                                                     <span class="ssku">{{ $skus->take(2)->implode(' · ') }}@if($skus->count() > 2) · +{{ $skus->count() - 2 }}@endif</span>
                                                                     <span class="sq">{{ number_format((float) $cantidadTotal, 0) }} u.</span>
@@ -1981,6 +2520,34 @@
 
             <div id="pBody" style="display:none;">
 
+                <div class="wh-panel-pallet-art" aria-hidden="true">
+                    <svg viewBox="0 0 220 126" role="img">
+                        <defs>
+                            <linearGradient id="panelBoxTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d7a7"/><stop offset="1" stop-color="#d8a86c"/></linearGradient>
+                            <linearGradient id="panelBoxSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c58b50"/><stop offset="1" stop-color="#a96e36"/></linearGradient>
+                            <linearGradient id="panelPallet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7a15d"/><stop offset="1" stop-color="#9b642f"/></linearGradient>
+                        </defs>
+                        <ellipse cx="110" cy="111" rx="88" ry="9" fill="#1e3a5f" opacity=".09"/>
+                        <g stroke="#94612f" stroke-width="1.2" stroke-linejoin="round">
+                            <path d="M29 91 110 110 191 91 110 72Z" fill="#edc17e"/>
+                            <path d="M29 91v10l81 19v-10Z" fill="url(#panelPallet)"/>
+                            <path d="M110 110v10l81-19V91Z" fill="#a66d36"/>
+                            <path d="M48 100 63 103v10l-15-4Z" fill="#e7b66f"/>
+                            <path d="M91 110 106 114v10l-15-4Z" fill="#e7b66f"/>
+                            <path d="M137 108 152 104v10l-15 4Z" fill="#e7b66f"/>
+                            <path d="M29 91 110 72 191 91" fill="none" stroke="#f5d9ad" stroke-width="3" opacity=".8"/>
+                            <path d="M52 77 110 91 168 77 110 63Z" fill="url(#panelBoxTop)"/>
+                            <path d="M52 77v28l58 14V91Z" fill="#d7a36a"/>
+                            <path d="M110 91v28l58-14V77Z" fill="url(#panelBoxSide)"/>
+                            <path d="M83 50 110 57 137 50 110 43Z" fill="#f6dfb8"/>
+                            <path d="M83 50v27l27 7V57Z" fill="#dfb47e"/>
+                            <path d="M110 57v27l27-7V50Z" fill="#bd854e"/>
+                            <path d="M96 45 110 49 124 45 110 41Z" fill="#fff0d4" opacity=".9"/>
+                        </g>
+                        <g fill="#fff7e8" opacity=".82"><path d="M105 67h10v13h-10z"/><path d="M102 96h16v9h-16z"/></g>
+                    </svg>
+                </div>
+
                 <div class="wh-panel-head">
                     <div>
                         <p class="wh-panel-title" id="pTitle"></p>
@@ -2024,145 +2591,142 @@
 
 <div class="wh-overlay" id="whOverlay" onclick="closeOnOverlay(event)">
 
-    <div class="wh-modal">
+    <div class="wh-modal wh-modal-option-a">
 
         <div class="wh-modal-hd">
-
-            <div>
-                <p
-                    style="font-weight:700;font-size:15px;margin:0;color:#0f172a;"
-                    id="mTitle"
-                ></p>
-
-                <p
-                    style="font-size:12px;color:#64748b;margin:2px 0 0;"
-                    id="mSub"
-                ></p>
+            <div class="wh-modal-brandline">
+                <img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil" onerror="this.style.display='none'">
+                <div class="wh-modal-brandcopy">
+                    <strong>VALLE FÉRTIL</strong>
+                    <small>DISTAN · PRODUCTO TERMINADO</small>
+                </div>
+                <div class="wh-modal-heading">
+                    <p id="mTitle"></p>
+                    <p id="mSub"></p>
+                </div>
             </div>
-
-            <button
-                onclick="closeModal()"
-                style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748b;padding:2px 6px;"
-            >
-                ✕
-            </button>
-
+            <button type="button" class="wh-modal-close" onclick="closeModal()" aria-label="Cerrar ventana">✕</button>
         </div>
 
-        <div class="wh-modal-bd">
+        <div class="wh-modal-bd wh-modal-layout">
+            <aside class="wh-modal-visual">
+                <div class="wh-modal-box-art" aria-hidden="true">
+                    <svg viewBox="0 0 250 220">
+                        <defs>
+                            <linearGradient id="modalBoxTopA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f9e2bd"/><stop offset="1" stop-color="#d8a66c"/></linearGradient>
+                            <linearGradient id="modalBoxLeftA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0b57d"/><stop offset="1" stop-color="#c28c53"/></linearGradient>
+                            <linearGradient id="modalBoxRightA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c89159"/><stop offset="1" stop-color="#9f6a3d"/></linearGradient>
+                            <linearGradient id="modalPalletA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8a361"/><stop offset="1" stop-color="#98612f"/></linearGradient>
+                        </defs>
+                        <ellipse cx="125" cy="201" rx="102" ry="12" fill="#193a60" opacity=".10"/>
+                        <g stroke="#94612f" stroke-width="1.4" stroke-linejoin="round">
+                            <path d="M28 162 125 190 222 162 125 134Z" fill="#efc785"/>
+                            <path d="M28 162v15l97 29v-16Z" fill="url(#modalPalletA)"/>
+                            <path d="M125 190v16l97-29v-15Z" fill="#9b6534"/>
+                            <path d="M52 181 70 186v13l-18-5Z" fill="#edbd7c"/>
+                            <path d="M111 198 129 203v13l-18-5Z" fill="#edbd7c"/>
+                            <path d="M181 183 199 178v13l-18 5Z" fill="#edbd7c"/>
+                            <path d="M56 130 125 150 194 130 125 110Z" fill="url(#modalBoxTopA)"/>
+                            <path d="M56 130v35l69 20v-35Z" fill="url(#modalBoxLeftA)"/>
+                            <path d="M125 150v35l69-20v-35Z" fill="url(#modalBoxRightA)"/>
+                            <path d="M84 93 125 105 166 93 125 81Z" fill="#f5d9ad"/>
+                            <path d="M84 93v34l41 12v-34Z" fill="#dcb07a"/>
+                            <path d="M125 105v34l41-12V93Z" fill="#b77d49"/>
+                            <path d="M104 56 125 62 146 56 125 50Z" fill="#fff0d5"/>
+                            <path d="M104 56v27l21 6V62Z" fill="#e4bd8d"/>
+                            <path d="M125 62v27l21-6V56Z" fill="#bc8652"/>
+                        </g>
+                        <g fill="#fff6e8" opacity=".78"><path d="M118 98h14v13h-14z"/><path d="M117 144h16v17h-16z"/></g>
+                        <g fill="#fff" opacity=".45"><path d="m67 132 53 15v5l-53-15z"/><path d="m132 151 53-15v5l-53 15z"/></g>
+                    </svg>
+                </div>
+                <div class="wh-modal-empty-art" aria-hidden="true">
+                    <svg viewBox="0 0 250 180">
+                        <defs>
+                            <linearGradient id="emptyPalletTopA" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#eef3f8"/>
+                                <stop offset="1" stop-color="#d9e2ec"/>
+                            </linearGradient>
+                            <linearGradient id="emptyPalletSideA" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0" stop-color="#9aaabd"/>
+                                <stop offset="1" stop-color="#71849a"/>
+                            </linearGradient>
+                        </defs>
+                        <ellipse cx="125" cy="150" rx="94" ry="12" fill="#1e3a5f" opacity=".08"/>
+                        <g stroke="#71849a" stroke-width="2" stroke-linejoin="round">
+                            <path d="M28 112 125 140 222 112 125 84Z" fill="url(#emptyPalletTopA)"/>
+                            <path d="M28 112v17l97 28v-17Z" fill="url(#emptyPalletSideA)"/>
+                            <path d="M125 140v17l97-28v-17Z" fill="#667b91"/>
+                            <path d="M51 132 70 137v15l-19-5Z" fill="#dce5ee"/>
+                            <path d="M114 150 133 155v15l-19-5Z" fill="#dce5ee"/>
+                            <path d="M181 136 200 131v15l-19 5Z" fill="#dce5ee"/>
+                            <path d="M48 102 125 124 202 102" fill="none" stroke="#fff" stroke-width="3" opacity=".9"/>
+                        </g>
+                        <g fill="none" stroke="#9aabba" stroke-width="2" stroke-dasharray="5 5" opacity=".7">
+                            <path d="M66 72h118"/>
+                            <path d="M84 58h82"/>
+                        </g>
+                        <text x="125" y="42" text-anchor="middle" fill="#8091a4" font-size="12" font-weight="700" letter-spacing="1">UBICACIÓN LIBRE</text>
+                    </svg>
+                </div>
+                <div class="wh-modal-location-code" id="mVisualTitle">B4</div>
+                <span class="wh-modal-status" id="mVisualStatus">Ocupada</span>
+                <div class="wh-modal-visual-stats">
+                    <div><span>Sector</span><strong id="mVisualSector">—</strong></div>
+                    <div><span>Nivel</span><strong id="mVisualLevel">—</strong></div>
+                    <div><span>Partidas</span><strong id="mVisualCount">0</strong></div>
+                    <div><span>Cantidad total</span><strong id="mVisualQty">0.00 u.</strong></div>
+                </div>
+                <div class="wh-modal-visual-foot">Ubicación física · Inventario por lote</div>
+            </aside>
 
-            {{-- RESUMEN DE UBICACIÓN --}}
-
-            <div class="wh-info-panel">
-
-                <div class="wh-info-row">
-                    <span class="wh-info-label">📦 Partidas registradas</span>
-                    <span class="wh-info-val" id="iPartidas">0</span>
+            <div class="wh-modal-content">
+                <div class="wh-modal-summary">
+                    <div class="wh-summary-stat"><span>Partidas registradas</span><strong id="iPartidas">0</strong></div>
+                    <div class="wh-summary-stat"><span>Cantidad ubicada</span><strong id="iCantidad">0.00 u.</strong></div>
+                    <div class="wh-summary-note"><span>Stock global</span><strong>No se modifica al asignar ubicaciones</strong></div>
                 </div>
 
-                <div class="wh-info-row">
-                    <span class="wh-info-label">📍 Cantidad ubicada</span>
-                    <span class="wh-info-val" id="iCantidad">0 u.</span>
-                </div>
-
-                <div class="wh-info-row">
-                    <span class="wh-info-label">ℹ️ Stock global</span>
-                    <span class="wh-info-val">No se modifica al asignar ubicaciones</span>
-                </div>
-
-            </div>
-
-            {{-- LISTADO DE PARTIDAS EXISTENTES --}}
-
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:10px;">
-
-                <div style="font-size:13px;font-weight:700;color:#0f172a;">
-                    Partidas en esta ubicación
-                </div>
-
-                <span style="font-size:10px;color:#64748b;">
-                    Producto · Lote · Vencimiento · Cantidad
-                </span>
-
-            </div>
-
-            <div id="mPartidasContainer"></div>
-
-            <div class="wh-total-box">
-                <span>Total de unidades en la ubicación</span>
-                <strong id="mTotalCantidad">0.00 u.</strong>
-            </div>
-
-            {{-- NUEVAS PARTIDAS --}}
-
-            @if($role == 'admin')
-
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-top:22px;gap:10px;">
-
-                    <div>
-                        <div style="font-size:13px;font-weight:700;color:#0f172a;">
-                            Administrar partidas
+                <section class="wh-modal-section">
+                    <div class="wh-modal-section-head">
+                        <div>
+                            <h3>Productos en esta ubicación</h3>
+                            <p>Producto, SKU, lote, vencimiento y cantidad</p>
                         </div>
-
-                        <div style="font-size:11px;color:#64748b;margin-top:3px;">
-                            Puedes agregar varios productos y lotes en una misma ubicación.
-                        </div>
+                        <span class="wh-section-count" id="mSectionCount">0 partidas</span>
                     </div>
+                    <div id="mPartidasContainer"></div>
+                    <div class="wh-total-box">
+                        <span>Total de unidades en la ubicación</span>
+                        <strong id="mTotalCantidad">0.00 u.</strong>
+                    </div>
+                </section>
 
-                    <button
-                        type="button"
-                        class="wh-btn wh-btn-add"
-                        onclick="addPartida()"
-                    >
-                        ＋ Agregar partida
-                    </button>
-
-                </div>
-
-                <div id="mFormPartidas"></div>
-
-                <div class="wh-stock-note" style="margin-top:10px;">
-                    La cantidad asignada no puede superar el stock global disponible del producto.
-                    Asignar o trasladar partidas no incrementa ni descuenta el stock global.
-                </div>
-
-            @endif
-
+                @if($role == 'admin')
+                    <section class="wh-modal-section wh-admin-section">
+                        <div class="wh-modal-section-head wh-admin-head">
+                            <div>
+                                <h3>Mercadería de la ubicación</h3>
+                                <p>Registra productos terminados, cantidades, lotes y fechas de vencimiento.</p>
+                            </div>
+                            <button type="button" class="wh-btn wh-btn-add" onclick="addPartida()">＋ Agregar mercadería</button>
+                        </div>
+                        <div id="mFormPartidas"></div>
+                        <div class="wh-stock-note wh-modal-help">
+                            La cantidad asignada no puede superar el stock global disponible del producto. Asignar o trasladar partidas no incrementa ni descuenta el stock global.
+                        </div>
+                    </section>
+                @endif
+            </div>
         </div>
 
         <div class="wh-modal-ft">
-
-            <button
-                type="button"
-                class="wh-btn wh-btn-ghost"
-                onclick="closeModal()"
-            >
-                Cerrar
-            </button>
-
-            <button
-                type="button"
-                class="wh-btn wh-btn-danger"
-                id="mBtnClear"
-                onclick="clearSlot()"
-                style="display:none;"
-            >
-                🗑 Vaciar ubicación
-            </button>
-
+            <button type="button" class="wh-btn wh-btn-ghost" onclick="closeModal()">Cerrar</button>
+            <button type="button" class="wh-btn wh-btn-danger" id="mBtnClear" onclick="clearSlot()" style="display:none;">🗑 Vaciar ubicación</button>
             @if($role == 'admin')
-                <button
-                    type="button"
-                    class="wh-btn wh-btn-primary"
-                    id="mBtnSave"
-                    onclick="saveSlot(event)"
-                >
-                    💾 Guardar partidas
-                </button>
+                <button type="button" class="wh-btn wh-btn-primary" id="mBtnSave" onclick="saveSlot(event)">💾 Guardar cambios</button>
             @endif
-
         </div>
-
     </div>
 </div>
 
@@ -2297,11 +2861,10 @@ function renderPanel(el) {
             return `
                 <div class="wh-prod">
                     <span class="d ${v.estado}"></span>
-                    <div>
+                    <div class="wh-prod-body">
                         <div class="n">${escapeHtml(p.product_nombre || 'Producto no disponible')}</div>
-                        <div class="l">
-                            SKU: <b>${escapeHtml(p.product_sku || '—')}</b> &nbsp;·&nbsp; Lote: <b>${escapeHtml(p.lote || '—')}</b>
-                        </div>
+                        <div class="sku-chip">SKU&nbsp; ${escapeHtml(p.product_sku || '—')}</div>
+                        <div class="l">Lote: <b>${escapeHtml(p.lote || '—')}</b></div>
                         <div class="l">
                             Cant.: <b>${Number(p.cantidad || 0).toFixed(2)} u.</b> &nbsp;·&nbsp;
                             Vence: <span class="${cls}">${escapeHtml(v.texto)}</span>
@@ -2359,8 +2922,20 @@ function openModal(el) {
 
     const partidas = getPartidasActuales();
 
-    document.getElementById('mTitle').textContent =
-        el.dataset.label || 'Ubicación';
+    const locationLabel = el.dataset.label || 'Ubicación';
+    const locationCode = (el.querySelector('.rack-header')?.textContent || locationLabel.split('·').pop() || locationLabel).trim();
+    const locationState = el.dataset.estado || 'empty';
+    const locationStateLabels = { ok: 'Ocupada', warn: 'Por vencer', crit: 'Vencida', empty: 'Libre' };
+    const modalWindow = document.querySelector('#whOverlay .wh-modal-option-a');
+    if (modalWindow) modalWindow.classList.toggle('is-empty', partidas.length === 0);
+
+    document.getElementById('mTitle').textContent = locationLabel;
+    document.getElementById('mVisualTitle').textContent = locationCode;
+    document.getElementById('mVisualStatus').textContent = locationStateLabels[locationState] || 'Libre';
+    document.getElementById('mVisualStatus').className = 'wh-modal-status ' + locationState;
+    document.getElementById('mVisualSector').textContent = (el.dataset.sector || '—').replace('Sector ', '');
+    document.getElementById('mVisualLevel').textContent = el.dataset.nivel || '—';
+    document.getElementById('mVisualCount').textContent = partidas.length;
 
     document.getElementById('mSub').textContent =
         partidas.length > 0
@@ -2378,6 +2953,8 @@ function openModal(el) {
 
     document.getElementById('mTotalCantidad').textContent =
         cantidadTotal.toFixed(2) + ' u.';
+    document.getElementById('mVisualQty').textContent = cantidadTotal.toFixed(2) + ' u.';
+    document.getElementById('mSectionCount').textContent = partidas.length + (partidas.length === 1 ? ' partida' : ' partidas');
 
     renderPartidasExistentes(partidas);
 
@@ -2402,8 +2979,12 @@ function renderPartidasExistentes(partidas) {
 
     if (!partidas.length) {
         container.innerHTML = `
-            <div class="wh-empty-list">
-                📭 Esta ubicación todavía no tiene partidas asignadas.
+            <div class="wh-empty-list wh-empty-state">
+                <span class="wh-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M3 8.5 12 4l9 4.5-9 4.5-9-4.5Z"/><path d="M3 8.5V17l9 4 9-4V8.5M12 13v8"/></svg>
+                </span>
+                <strong>Esta ubicación está disponible</strong>
+                <span>Agrega mercadería para registrar productos, lotes y vencimientos.</span>
             </div>
         `;
         return;
@@ -2413,45 +2994,20 @@ function renderPartidasExistentes(partidas) {
         const cantidad = Number(p.cantidad || 0).toFixed(2);
 
         return `
-            <div class="wh-partida" style="background:#f8fafc;">
-                <div class="wh-partida-header">
-                    <span class="wh-partida-title">
-                        Partida ${index + 1}
-                    </span>
-                    <span style="font-size:11px;font-weight:700;color:#166534;">
-                        ${cantidad} u.
-                    </span>
-                </div>
-
-                <div style="font-size:12px;font-weight:600;color:#0f172a;">
-                    ${escapeHtml(p.product_nombre || 'Producto no disponible')}
-                </div>
-
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;">
-
-                    <div>
-                        <div style="font-size:10px;color:#64748b;">SKU</div>
-                        <div style="font-size:11px;font-weight:600;">
-                            ${escapeHtml(p.product_sku || '—')}
-                        </div>
+            <article class="wh-existing-product">
+                <div class="wh-existing-head">
+                    <div class="wh-existing-title-wrap">
+                        <span class="wh-existing-index">${String(index + 1).padStart(2, '0')}</span>
+                        <div class="wh-existing-name">${escapeHtml(p.product_nombre || 'Producto no disponible')}</div>
                     </div>
-
-                    <div>
-                        <div style="font-size:10px;color:#64748b;">Lote</div>
-                        <div style="font-size:11px;font-weight:600;">
-                            ${escapeHtml(p.lote || '—')}
-                        </div>
-                    </div>
-
-                    <div>
-                        <div style="font-size:10px;color:#64748b;">Vencimiento</div>
-                        <div style="font-size:11px;font-weight:600;">
-                            ${escapeHtml(formatDate(p.fecha_vencimiento))}
-                        </div>
-                    </div>
-
+                    <span class="wh-existing-qty">${cantidad} u.</span>
                 </div>
-            </div>
+                <div class="wh-existing-data">
+                    <div class="wh-existing-sku"><small>SKU</small><strong>${escapeHtml(p.product_sku || '—')}</strong></div>
+                    <div class="wh-existing-meta"><small>Lote</small><strong>${escapeHtml(p.lote || '—')}</strong></div>
+                    <div class="wh-existing-meta"><small>Vencimiento</small><strong>${escapeHtml(formatDate(p.fecha_vencimiento))}</strong></div>
+                </div>
+            </article>
         `;
     }).join('');
 }
@@ -2466,13 +3022,13 @@ function addPartida(data = null) {
     const options = document.getElementById('productOptionsTemplate').innerHTML;
 
     const html = `
-        <div class="wh-partida" id="partida-${id}">
+        <div class="wh-partida wh-edit-card" id="partida-${id}">
 
             <input type="hidden" class="partida-stock-id" value="${data?.warehouse_stock_id ?? ''}">
 
             <div class="wh-partida-header">
                 <span class="wh-partida-title">
-                    Partida nueva
+                    Nueva asignación
                 </span>
 
                 <button
