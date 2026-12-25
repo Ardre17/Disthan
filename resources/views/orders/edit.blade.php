@@ -1902,6 +1902,55 @@ html, body {
 .oc-main.oc-list-view .oc-product-grid,.oc-main.oc-list-view .oc-grid-empty{display:none}
 .oc-main.oc-list-view .oc-pane[data-pane="productos"] .oc-scroll{display:block}
 @media(max-width:560px){.oc-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:11px}.oc-product-tile{min-height:135px}.oc-product-tile .oc-tile-photo{width:68px;height:68px}}
+
+
+/* Modal de detalle de producto abierto desde la cuadrícula.
+   Mantiene el detalle original y sus formularios; no interviene en el modal de paletas. */
+.oc-product-modal-overlay{position:fixed;inset:0;z-index:100500;display:none;align-items:flex-start;justify-content:center;padding:14px 12px 24px;background:rgba(15,23,42,.58);backdrop-filter:blur(2px);overflow-y:auto;}
+.oc-product-modal-overlay.is-open{display:flex;}
+.oc-product-modal{width:min(1060px,calc(100vw - 24px));max-height:calc(100vh - 28px);margin:auto 0;background:#f7fafc;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 24px 70px rgba(15,23,42,.38);overflow:hidden;display:flex;flex-direction:column;}
+.oc-product-modal-head{display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 16px;background:#173461;color:#fff;}
+.oc-product-modal-photo{width:48px;height:48px;flex:0 0 48px;border-radius:9px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#334155;font-size:25px;}
+.oc-product-modal-photo img{width:100%;height:100%;object-fit:contain;}
+.oc-product-modal-heading{min-width:0;flex:1;}
+.oc-product-modal-heading strong{display:block;color:#fff;font-size:14px;font-weight:800;line-height:1.35;}
+.oc-product-modal-heading small{display:block;margin-top:3px;color:#c7d7ef;font-size:10px;}
+.oc-product-modal-status{display:inline-flex;align-items:center;margin-top:4px;padding:2px 7px;border-radius:99px;background:#dbeafe;color:#1e40af;font-size:9px;font-weight:800;}
+.oc-product-modal-close{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;font-size:21px;cursor:pointer;}
+.oc-product-modal-close:hover{background:rgba(255,255,255,.26);}
+.oc-product-modal-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:9px 10px 4px;background:#f7fafc;}
+.oc-product-modal-metric{min-width:0;min-height:56px;padding:8px 9px;border:1px solid #dbe3ec;border-radius:9px;background:#fff;}
+.oc-product-modal-metric span{display:block;margin-bottom:5px;color:#64748b;font-size:9px;font-weight:700;}
+.oc-product-modal-metric b{display:block;color:#172033;font-size:13px;font-weight:850;overflow-wrap:anywhere;}
+.oc-product-modal-metric:nth-child(3) b{color:#d97706;}
+.oc-product-modal-metric:nth-child(4) b{color:#dc2626;}
+.oc-product-modal-meta{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:5px 12px 10px;background:#f7fafc;}
+.oc-product-modal-meta div{min-width:0;font-size:10px;color:#64748b;}
+.oc-product-modal-meta b{display:block;margin-top:2px;color:#334155;font-size:10px;font-weight:650;overflow-wrap:anywhere;}
+.oc-product-modal-body{min-height:0;overflow:auto;padding:0 9px 10px;background:#f7fafc;}
+.oc-product-modal-body table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;}
+.oc-product-modal-body .oc-detail{display:table-row!important;}
+.oc-product-modal-body .oc-detail>td{padding:0!important;border:0!important;background:transparent!important;}
+.oc-product-modal-body .oc-panel{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:10px;width:100%;}
+.oc-product-modal-body .oc-panel>.info-strip.oc-info-grid{grid-column:1;grid-row:auto;display:none!important;}
+.oc-product-modal-body .oc-panel>.distan-confirm-box{grid-column:1;}
+.oc-product-modal-body .oc-panel>.oc-form{grid-column:1;}
+.oc-product-modal-body .oc-panel>.oc-reservation-panel{grid-column:1;}
+.oc-product-modal-body .oc-form{grid-template-columns:repeat(4,minmax(0,1fr));}
+.oc-product-modal-body .oc-form .fields-box.oc-fields-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+.oc-product-modal-body .oc-reservation-panel{margin-top:0!important;}
+.oc-product-modal-body .oc-detail.oc-readonly .oc-form input:not([type=hidden]),.oc-product-modal-body .oc-detail.oc-readonly .oc-form select{pointer-events:none;}
+@media(max-width:760px){
+ .oc-product-modal-overlay{padding:8px 6px;}
+ .oc-product-modal{width:calc(100vw - 12px);max-height:calc(100vh - 16px);border-radius:11px;}
+ .oc-product-modal-head{padding:10px;gap:9px;}
+ .oc-product-modal-photo{width:42px;height:42px;flex-basis:42px;}
+ .oc-product-modal-heading strong{font-size:12px;}
+ .oc-product-modal-metrics{grid-template-columns:repeat(3,minmax(0,1fr));}
+ .oc-product-modal-meta{grid-template-columns:repeat(3,minmax(0,1fr));}
+ .oc-product-modal-body .oc-form{grid-template-columns:1fr 1fr;}
+ .oc-product-modal-body .oc-form .fields-box.oc-fields-grid{grid-template-columns:1fr 1fr!important;}
+}
 </style>
 
 {{-- ══════════ CABECERA ══════════ --}}
@@ -5717,9 +5766,8 @@ function ocMarcarCierreCargando(form){
         else {const fallback=document.createElement('span');fallback.className='oc-tile-noimg';fallback.textContent='📦';photo.appendChild(fallback)}
         tile.querySelector('strong').textContent=sku;
         tile.addEventListener('click',()=>{
-            // Se conserva el detalle original de la fila y sus formularios; se abre en vista lista.
-            ocCambiarVistaProductos('list');
-            ocVer(id);
+            // La cuadrícula abre el detalle en una ventana emergente, sin cambiar la vista ni tocar paletas.
+            ocAbrirModalProducto(id);
         });
         grid.appendChild(tile);
         paintTile(tile,row);
@@ -5765,6 +5813,86 @@ function ocMarcarCierreCargando(form){
     });
 
     document.addEventListener('keydown',function(e){if(e.key==='Escape') cerrarPaletaModal();});
+    // Ventana emergente de producto: mueve temporalmente la fila de detalle existente.
+    // Así se conservan sus formularios, reservas y manejadores sin duplicar IDs.
+    let ocModalOrigin = null;
+    let ocModalPlaceholder = null;
+    let ocProductModal = document.getElementById('ocProductModal');
+    if (!ocProductModal) {
+        ocProductModal = document.createElement('div');
+        ocProductModal.id = 'ocProductModal';
+        ocProductModal.className = 'oc-product-modal-overlay';
+        ocProductModal.setAttribute('aria-hidden','true');
+        ocProductModal.innerHTML = '<section class="oc-product-modal" role="dialog" aria-modal="true" aria-labelledby="ocProductModalTitle">' +
+            '<header class="oc-product-modal-head"><div class="oc-product-modal-photo" id="ocProductModalPhoto">📦</div>' +
+            '<div class="oc-product-modal-heading"><strong id="ocProductModalTitle">Detalle del producto</strong><small id="ocProductModalSku"></small><span class="oc-product-modal-status" id="ocProductModalStatus"></span></div>' +
+            '<button type="button" class="oc-product-modal-close" id="ocProductModalClose" aria-label="Cerrar detalle">×</button></header>' +
+            '<div class="oc-product-modal-metrics" id="ocProductModalMetrics"></div>' +
+            '<div class="oc-product-modal-meta" id="ocProductModalMeta"></div>' +
+            '<div class="oc-product-modal-body"><table><tbody id="ocProductModalBody"></tbody></table></div></section>';
+        document.body.appendChild(ocProductModal);
+    }
+    const ocModalBody = ocProductModal.querySelector('#ocProductModalBody');
+    const ocCerrarModalProducto = ()=>{
+        if(!ocModalOrigin || !ocModalPlaceholder) { ocProductModal.classList.remove('is-open'); return; }
+        const detail=ocModalOrigin.detail;
+        detail.classList.remove('open');
+        ocModalPlaceholder.parentNode?.insertBefore(detail,ocModalPlaceholder.nextSibling);
+        ocModalPlaceholder.remove();
+        ocModalOrigin=null; ocModalPlaceholder=null;
+        ocProductModal.classList.remove('is-open');
+        ocProductModal.setAttribute('aria-hidden','true');
+        document.body.style.overflow='';
+    };
+    function ocModalText(cell){return (cell?.innerText||cell?.textContent||'—').replace(/\s+/g,' ').trim()||'—';}
+    window.ocAbrirModalProducto=function(id){
+        const detail=document.getElementById('oc-det-'+id);
+        const row=table.querySelector('tbody tr.oc-row[data-order-detail="'+id+'"]');
+        if(!detail||!row||row.dataset.stockInsuficiente==='1') return;
+        if(ocModalOrigin) ocCerrarModalProducto();
+        const cells=row.children;
+        const productCell=cells[1];
+        const photo=productCell?.querySelector('.oc-thumb img');
+        const photoBox=ocProductModal.querySelector('#ocProductModalPhoto');
+        photoBox.replaceChildren();
+        if(photo){const copy=photo.cloneNode(true);copy.removeAttribute('loading');photoBox.appendChild(copy);}else{photoBox.textContent='📦';}
+        ocProductModal.querySelector('#ocProductModalTitle').textContent=productCell?.querySelector('.oc-pname')?.textContent?.trim()||'Detalle del producto';
+        ocProductModal.querySelector('#ocProductModalSku').textContent=ocModalText(cells[2]);
+        const status=ocProductModal.querySelector('#ocProductModalStatus');
+        const prepared=productCell?.querySelector('.distan-prep-tag')?.textContent?.trim()||'Armado pendiente';
+        status.textContent=prepared;
+        const metricDefs=[['Pedido',3],['Despachado',4],['Pendiente',6],['Avance',7],['Subtotal',15],['Monto de pérdida',16]];
+        const metrics=ocProductModal.querySelector('#ocProductModalMetrics');
+        metrics.replaceChildren();
+        metricDefs.forEach(([label,index])=>{
+            const card=document.createElement('div');card.className='oc-product-modal-metric';
+            const title=document.createElement('span');title.textContent=label;
+            const value=document.createElement('b');value.textContent=ocModalText(cells[index]);
+            card.append(title,value);metrics.appendChild(card);
+        });
+        const metaDefs=[['Lote',8],['Vencimiento',9],['Octógonos',10],['Últ. despacho',13],['Armó',14]];
+        const meta=ocProductModal.querySelector('#ocProductModalMeta');meta.replaceChildren();
+        metaDefs.forEach(([label,index])=>{
+            const item=document.createElement('div');const name=document.createElement('span');name.textContent=label;
+            const value=document.createElement('b');value.textContent=ocModalText(cells[index]);item.append(name,value);meta.appendChild(item);
+        });
+        ocModalPlaceholder=document.createComment('detalle-producto-modal-'+id);
+        detail.parentNode.insertBefore(ocModalPlaceholder,detail);
+        ocModalOrigin={detail:detail};
+        ocModalBody.appendChild(detail);
+        detail.classList.add('open');
+        ocSetReadOnly(id,true);
+        ocProductModal.classList.add('is-open');
+        ocProductModal.setAttribute('aria-hidden','false');
+        document.body.style.overflow='hidden';
+        ocProductModal.querySelector('.oc-product-modal-body').scrollTop=0;
+        ocModalCloseButton.focus();
+    };
+    const ocModalCloseButton=ocProductModal.querySelector('#ocProductModalClose');
+    ocModalCloseButton.addEventListener('click',ocCerrarModalProducto);
+    ocProductModal.addEventListener('click',function(e){if(e.target===ocProductModal)ocCerrarModalProducto();});
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ocProductModal.classList.contains('is-open')){e.stopPropagation();ocCerrarModalProducto();}});
+
     // Vista inicial: cuadrícula de productos.
     ocCambiarVistaProductos('grid');
 })();
