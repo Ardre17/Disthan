@@ -1951,8 +1951,22 @@ html, body {
 .oc-product-readonly-line:last-child{border-bottom:0;}
 .oc-product-readonly-line b{color:#1e293b;text-align:right;overflow-wrap:anywhere;font-weight:750;}
 .oc-product-modal-actions{display:flex;align-items:center;gap:8px;margin-left:auto;}
-.oc-product-modal-edit{border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:8px 13px;background:#fff;color:#173461;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;}
-.oc-product-modal-edit:hover{background:#eaf2ff;}
+.oc-product-modal-action-wrap{position:relative;}
+.oc-product-modal-edit{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:9px 13px;background:#fff;color:#173461;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;}
+.oc-product-modal-edit:hover,.oc-product-modal-action-wrap.is-open .oc-product-modal-edit{background:#eaf2ff;}
+.oc-product-modal-action-menu{display:none;position:absolute;right:0;top:calc(100% + 7px);z-index:30;min-width:190px;padding:6px;background:#fff;border:1px solid #dbe3ec;border-radius:10px;box-shadow:0 14px 34px rgba(15,23,42,.2);}
+.oc-product-modal-action-wrap.is-open .oc-product-modal-action-menu{display:block;}
+.oc-product-modal-action-menu button{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:7px;background:#fff;color:#334155;text-align:left;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer;}
+.oc-product-modal-action-menu button:hover{background:#f1f5f9;color:#173461;}
+.oc-product-modal-action-menu button.danger{color:#b91c1c;}
+.oc-product-modal-action-menu button:disabled{opacity:.45;cursor:not-allowed;}
+.oc-product-modal-action-menu .oc-action-sep{height:1px;margin:5px 3px;background:#e2e8f0;}
+/* Controles de organización de la cuadrícula: búsqueda, filtros y modo de vista. */
+.oc-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 0;}
+.oc-view-switch{flex:0 0 auto;box-shadow:0 1px 2px rgba(15,23,42,.05);}
+.oc-view-switch button{width:40px;height:36px;}
+.oc-tools>.oc-btn{min-height:36px;}
+@media(max-width:760px){.oc-product-modal-action-menu{right:-42px;}.oc-product-modal-action-menu button{padding:11px 10px;}.oc-product-modal-actions{gap:5px;}}
 .oc-product-modal-content .oc-form .fields-box.oc-fields-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%;min-width:0;}
 .oc-product-modal-content .oc-supplies-editor{width:100%;min-width:0;}
 .oc-product-modal-content .oc-reservation-panel{margin-top:0!important;width:100%;min-width:0;}
@@ -5846,7 +5860,17 @@ function ocMarcarCierreCargando(form){
         ocProductModal.innerHTML = '<section class="oc-product-modal" role="dialog" aria-modal="true" aria-labelledby="ocProductModalTitle">' +
             '<header class="oc-product-modal-head"><div class="oc-product-modal-photo" id="ocProductModalPhoto">📦</div>' +
             '<div class="oc-product-modal-heading"><strong id="ocProductModalTitle">Detalle del producto</strong><small id="ocProductModalSku"></small><span class="oc-product-modal-status" id="ocProductModalStatus"></span></div>' +
-            '<div class="oc-product-modal-actions"><button type="button" class="oc-product-modal-edit" id="ocProductModalEdit">Editar</button>' +
+            '<div class="oc-product-modal-actions"><div class="oc-product-modal-action-wrap" id="ocProductModalActionWrap">' +
+            '<button type="button" class="oc-product-modal-edit" id="ocProductModalEdit" aria-haspopup="true" aria-expanded="false">⋯ Acciones <span aria-hidden="true">⌄</span></button>' +
+            '<div class="oc-product-modal-action-menu" id="ocProductModalActionMenu" role="menu">' +
+            '<button type="button" data-product-action="edit" role="menuitem">✎ <span>Editar</span></button>' +
+            '<button type="button" data-product-action="save" role="menuitem">▣ <span>Guardar</span></button>' +
+            '<button type="button" data-product-action="dates" role="menuitem">▦ <span>Editar fechas</span></button>' +
+            '<div class="oc-action-sep"></div>' +
+            '<button type="button" class="danger" data-product-action="delete" role="menuitem">♲ <span>Borrar</span></button>' +
+            '<button type="button" data-product-action="label" role="menuitem">▤ <span>Imprimir etiqueta</span></button>' +
+            '<button type="button" data-product-action="picking" role="menuitem" disabled title="No existe una acción de impresión de picking por producto en esta vista">▤ <span>Imprimir picking</span></button>' +
+            '</div></div>' +
             '<button type="button" class="oc-product-modal-close" id="ocProductModalClose" aria-label="Cerrar detalle">×</button></div></header>' +
             '<div class="oc-product-modal-metrics" id="ocProductModalMetrics"></div>' +
             '<div class="oc-product-modal-meta" id="ocProductModalMeta"></div>' +
@@ -5856,11 +5880,15 @@ function ocMarcarCierreCargando(form){
     const ocModalBody = ocProductModal.querySelector('#ocProductModalBody');
     let ocModalEditing = false;
     const ocModalEditButton = ocProductModal.querySelector('#ocProductModalEdit');
+    const ocModalActionWrap = ocProductModal.querySelector('#ocProductModalActionWrap');
+    const ocModalActionMenu = ocProductModal.querySelector('#ocProductModalActionMenu');
+    function ocCloseProductActions(){
+        ocModalActionWrap?.classList.remove('is-open');
+        ocModalEditButton?.setAttribute('aria-expanded','false');
+    }
     function ocSetModalMode(editing){
         ocModalEditing=!!editing;
         ocModalBody.classList.toggle('is-editing',ocModalEditing);
-        ocModalEditButton.textContent=ocModalEditing?'Volver a consulta':'Editar';
-        ocModalEditButton.setAttribute('aria-pressed',ocModalEditing?'true':'false');
         if(ocModalOrigin?.id) ocSetReadOnly(ocModalOrigin.id,!ocModalEditing);
     }
     const ocCerrarModalProducto = ()=>{
@@ -5871,7 +5899,7 @@ function ocMarcarCierreCargando(form){
         ocModalPlaceholder.remove();
         ocModalOrigin=null; ocModalPlaceholder=null; ocModalEditing=false;
         ocModalBody.classList.remove('is-editing');
-        ocModalEditButton.textContent='Editar';
+        ocCloseProductActions();
         ocProductModal.classList.remove('is-open');
         ocProductModal.setAttribute('aria-hidden','true');
         document.body.style.overflow='';
@@ -5969,7 +5997,52 @@ function ocMarcarCierreCargando(form){
         ocModalCloseButton.focus();
     };
     const ocModalCloseButton=ocProductModal.querySelector('#ocProductModalClose');
-    ocModalEditButton.addEventListener('click',function(){ocSetModalMode(!ocModalEditing);});
+    ocModalEditButton.addEventListener('click',function(e){
+        e.stopPropagation();
+        const open=ocModalActionWrap.classList.toggle('is-open');
+        ocModalEditButton.setAttribute('aria-expanded',open?'true':'false');
+    });
+    ocModalActionMenu.addEventListener('click',function(e){
+        e.stopPropagation();
+        const action=e.target.closest('[data-product-action]')?.dataset.productAction;
+        if(!action || !ocModalOrigin?.id) return;
+        const id=ocModalOrigin.id;
+        const detail=document.getElementById('oc-det-'+id);
+        const row=document.querySelector('#ocTabla tbody tr.oc-row[data-order-detail="'+id+'"]');
+        const form=detail?.querySelector('form[data-detail-form]');
+        ocCloseProductActions();
+        if(action==='edit'){
+            ocSetModalMode(true);
+            const target=form?.querySelector('[name="cantidad_despachada"]');
+            if(target)setTimeout(()=>{target.focus();target.select();},60);
+            return;
+        }
+        if(action==='save'){
+            if(!ocModalEditing) ocSetModalMode(true);
+            if(form){ if(typeof form.requestSubmit==='function') form.requestSubmit(); else form.submit(); }
+            return;
+        }
+        if(action==='dates'){
+            ocSetModalMode(true);
+            const target=form?.querySelector('[name="fecha_produccion"]')||form?.querySelector('[name="fecha_vencimiento"]');
+            if(target){target.focus();target.scrollIntoView({behavior:'smooth',block:'center'});}
+            return;
+        }
+        if(action==='delete'){
+            const deleteForm=row?.querySelector('.oc-acts form');
+            const name=row?.children?.[1]?.querySelector('.oc-pname')?.textContent?.trim()||'este producto';
+            if(deleteForm && window.confirm('¿Eliminar '+name+' de la orden?')){
+                if(typeof deleteForm.requestSubmit==='function') deleteForm.requestSubmit(); else deleteForm.submit();
+            }
+            return;
+        }
+        if(action==='label'){
+            const labelButton=row?.querySelector('.oc-acts button[title="Generar etiqueta"]');
+            if(labelButton) labelButton.click();
+            return;
+        }
+    });
+    document.addEventListener('click',function(e){if(!ocProductModal.contains(e.target))ocCloseProductActions();});
     ocModalCloseButton.addEventListener('click',ocCerrarModalProducto);
     ocProductModal.addEventListener('click',function(e){if(e.target===ocProductModal)ocCerrarModalProducto();});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ocProductModal.classList.contains('is-open')){e.stopPropagation();ocCerrarModalProducto();}});
