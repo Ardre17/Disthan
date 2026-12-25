@@ -2099,6 +2099,8 @@ html, body {
                         'cantidad_por_caja' => $i->product->cantidad_por_caja ?? 1,
                         'barcode' => $i->product->barcode,
                         'box_barcode' => $i->product->box_barcode,
+                        'imagen' => ($img = $i->product->imagen ?? $i->product->image ?? $i->product->foto ?? null)
+                            ? (preg_match('#^(https?:)?//#', $img) ? $img : asset('storage/' . ltrim($img, '/'))) : null,
                     ])->values()->toJson();
                 @endphp
 
@@ -2107,12 +2109,17 @@ html, body {
                     @if($llena)
                         <span class="paleta-box-full-badge">LLENA</span>
                     @endif
-                    <div class="oc-pal-ic"><svg class="oc-i"><use href="#oc-grid"/></svg></div>
-                    <div class="oc-pal-n">{{ $nombrePaleta }}</div>
-                    <span class="oc-pal-st" style="background:{{ $stBg }};color:{{ $stCl }};">{{ $stTxt }}</span>
-                    <div class="oc-pal-cj oc-num">{{ $todoC ? $cajasSolP.' cajas' : $cajasDespP.' / '.$cajasSolP.' cajas' }}</div>
-                    <div class="oc-pal-it">{{ $items->count() }}/{{ $paletaMax }} ítem{{ $items->count() > 1 ? 's' : '' }}</div>
-                    <div class="oc-pal-bar"><div style="width:{{ $pctP }}%;background:{{ $barC }};"></div></div>
+                    <div class="pc-top">
+                        <span class="pc-ic"><svg class="oc-i"><use href="#oc-grid"/></svg></span>
+                        <b class="pc-name">{{ $nombrePaleta }}</b>
+                        <span class="pc-st {{ $todoC ? 'ok' : '' }}">{{ $todoC ? '✓ ' : '' }}{{ $stTxt }}</span>
+                    </div>
+                    <div class="pc-box">
+                        <div><svg class="oc-i"><use href="#oc-box"/></svg><span>Cajas<b>{{ $todoC ? $cajasSolP : $cajasDespP.' / '.$cajasSolP }}</b></span></div>
+                        <div><svg class="oc-i"><use href="#oc-grid"/></svg><span>Ítems<b>{{ $items->count() }} / {{ $paletaMax }}</b></span></div>
+                    </div>
+                    <div class="pc-prog"><i><em style="width:{{ min($pctP,100) }}%;background:{{ $barC }};"></em></i><b>{{ $pctP }}%</b></div>
+                    <button type="button" class="pc-ver"><svg class="oc-i"><use href="#oc-eye"/></svg> Ver detalle <span>›</span></button>
                 </div>
             @endforeach
 
@@ -2139,12 +2146,15 @@ html, body {
                     'cantidad_por_caja' => $i->product->cantidad_por_caja ?? 1,
                     'barcode' => $i->product->barcode,
                     'box_barcode' => $i->product->box_barcode,
+                        'imagen' => ($img = $i->product->imagen ?? $i->product->image ?? $i->product->foto ?? null)
+                            ? (preg_match('#^(https?:)?//#', $img) ? $img : asset('storage/' . ltrim($img, '/'))) : null,
                 ])->values()->toJson();
             @endphp
             <div class="oc-pal-sin"
                 onclick="abrirPaleta('Sin paleta', {{ $sinPaleta->count() }}, {{ $sinPaleta->sum('cantidad_solicitada') }}, {{ $sinPaleta->sum('cantidad_despachada') }}, 0, 0, '#94a3b8', {{ $spJson }})">
-                <span>⚠️ Sin paleta asignada</span>
-                <span style="font-weight:700;">{{ $sinPaleta->count() }} ítem{{ $sinPaleta->count() > 1 ? 's' : '' }} →</span>
+                <span class="ps-ic">⚠️</span>
+                <span class="ps-txt"><b>Sin paleta asignada</b><small>Productos pendientes de asignar a una paleta.</small></span>
+                <span class="ps-n">{{ $sinPaleta->count() }} ítem{{ $sinPaleta->count() > 1 ? 's' : '' }}</span><span>›</span>
             </div>
         @endif
     </div>
@@ -2902,46 +2912,25 @@ html, body {
 <div class="pm-overlay" id="pmOverlay" onclick="cerrarPaleta(event)">
     <div class="pm-modal">
         <div class="pm-header">
-            <div>
+            <span class="pm-logo">📦</span>
+            <div style="flex:1;min-width:0;">
                 <div class="pm-title" id="pmTitle"></div>
                 <div class="pm-sub" id="pmSub"></div>
             </div>
             <button type="button" class="pm-close" onclick="cerrarPaletaModal()" aria-label="Cerrar detalle de paleta">✕</button>
         </div>
         <div class="pm-body">
-
-            {{-- Mini KPIs --}}
             <div class="pm-kpis">
-                <div class="pm-kpi">
-                    <div class="pm-kpi-label">Ítems</div>
-                    <div class="pm-kpi-val" id="pmItems"></div>
-                </div>
-                <div class="pm-kpi">
-                    <div class="pm-kpi-label">Unidades</div>
-                    <div class="pm-kpi-val" id="pmUds"></div>
-                </div>
-                <div class="pm-kpi">
-                    <div class="pm-kpi-label">Peso total</div>
-                    <div class="pm-kpi-val" id="pmPeso"></div>
-                </div>
+                <div class="pm-kpi"><span>🧊</span><div><div class="pm-kpi-label">Ítems</div><div class="pm-kpi-val" id="pmItems"></div></div></div>
+                <div class="pm-kpi"><span>📦</span><div><div class="pm-kpi-label">Unidades</div><div class="pm-kpi-val" id="pmUds"></div></div></div>
+                <div class="pm-kpi"><span>⚖️</span><div><div class="pm-kpi-label">Peso total</div><div class="pm-kpi-val" id="pmPeso"></div></div></div>
             </div>
-
-            {{-- Progreso --}}
             <div class="pm-prog-wrap">
-                <div class="pm-prog-hdr">
-                    <span>Progreso de despacho</span>
-                    <span id="pmPct" style="font-weight:700;"></span>
-                </div>
-                <div class="pm-prog-bar">
-                    <div class="pm-prog-fill" id="pmProgFill"></div>
-                </div>
-                <div style="font-size:10px;color:#94a3b8;margin-top:3px;" id="pmProgSub"></div>
+                <div class="pm-prog-hdr"><b>Progreso de despacho</b><span id="pmPct"></span></div>
+                <div class="pm-prog-bar"><div class="pm-prog-fill" id="pmProgFill"></div></div>
+                <div id="pmProgSub"></div>
             </div>
-
-            {{-- Lista de productos --}}
-            <div style="font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Productos en esta paleta</div>
             <div id="pmItemsList"></div>
-
         </div>
     </div>
 </div>
@@ -3360,7 +3349,7 @@ document.querySelectorAll('form[data-detail-form]').forEach(form => {
 
 // ── Modal de paleta ──────────────────────────────────────────────────────
 function abrirPaleta(nombre, nItems, totUds, despUds, pesoKg, pct, fillColor, items) {
-    document.getElementById('pmTitle').textContent = '🪵 ' + nombre;
+    document.getElementById('pmTitle').textContent = nombre === 'Sin paleta' ? nombre : 'Paleta ' + nombre;
     document.getElementById('pmSub').textContent = 'Detalle de contenido · ' + nItems + ' ítem' + (nItems !== 1 ? 's' : '');
     document.getElementById('pmItems').textContent = nItems;
     document.getElementById('pmUds').textContent = totUds;
@@ -3377,52 +3366,26 @@ function abrirPaleta(nombre, nItems, totUds, despUds, pesoKg, pct, fillColor, it
         'INCOMPLETO': { bg:'#fee2e2', color:'#b91c1c', dot:'#ef4444' },
     };
 
-    let html = '';
+    let html = '<div class="pm-sec"><div class="pm-sec-h">📋 Productos en esta paleta<span>' + items.length + ' productos</span></div>';
     items.forEach(item => {
         const ec = estadoColors[item.estado] ?? { bg:'#f1f5f9', color:'#64748b', dot:'#94a3b8' };
-        const itemPct = item.solicitada > 0 ? Math.round((item.despachada / item.solicitada) * 100) : 0;
-
-        // ── Cálculo de cajas ──
+        const itemPct = item.solicitada > 0 ? Math.min(100, Math.round((item.despachada / item.solicitada) * 100)) : 0;
         const cpc = item.cantidad_por_caja > 0 ? item.cantidad_por_caja : 1;
         const cajasSol = Math.ceil(item.solicitada / cpc);
         const cajasDesp = Math.floor(item.despachada / cpc);
         const sueltas = item.despachada % cpc;
-        const cajasLabel = cajasDesp + ' / ' + cajasSol + ' caja' + (cajasSol !== 1 ? 's' : '');
-        const sueltasHtml = sueltas > 0
-            ? `<span style="font-size:10px;color:#f59e0b;margin-left:4px;">+${sueltas} u. sueltas</span>`
-            : '';
-
         html += `
         <div class="pm-item">
-            <div class="pm-item-dot" style="background:${ec.dot};"></div>
-            <div class="pm-item-name">
-                <div style="font-weight:600;">${item.nombre}</div>
-                <div style="font-size:10px;color:#94a3b8;">
-                    ${item.sku ? 'SKU: '+item.sku+' · ' : ''}${item.peso} kg · S/ ${parseFloat(item.precio).toFixed(2)}
-                </div>
-
-                {{-- Línea de cajas --}}
-                <div style="
-                    display:inline-flex;align-items:center;gap:4px;
-                    margin-top:3px;
-                    background:#eff6ff;border:1px solid #bfdbfe;
-                    border-radius:4px;padding:2px 7px;
-                    font-size:10px;font-weight:700;color:#1d4ed8;
-                ">
-                    🗃 ${cajasLabel}
-                </div>
-                ${sueltasHtml}
-
-                <div style="height:3px;background:#e5e7eb;border-radius:99px;margin-top:5px;overflow:hidden;">
-                    <div style="height:100%;width:${itemPct}%;background:${ec.dot};border-radius:99px;"></div>
-                </div>
-            </div>
-            <div class="pm-item-right">
-                <div class="pm-item-qty">${item.despachada}/${item.solicitada}</div>
-                <span class="pm-item-badge" style="background:${ec.bg};color:${ec.color};">${item.estado}</span>
-            </div>
+            <i class="pm-item-dot" style="background:${ec.dot};"></i>
+            <span class="pm-thumb">${item.imagen ? `<img src="${item.imagen}" alt="">` : '📦'}</span>
+            <div class="pm-item-name"><b>${item.nombre}</b><small>${item.sku ? 'SKU: '+item.sku+' · ' : ''}${item.peso} kg · S/ ${parseFloat(item.precio).toFixed(2)}</small></div>
+            <span class="pm-cj">🗃 ${cajasDesp} / ${cajasSol} caja${cajasSol !== 1 ? 's' : ''}${sueltas > 0 ? ' +' + sueltas + ' u.' : ''}</span>
+            <span class="pm-bar"><i style="width:${itemPct}%;background:${ec.dot};"></i></span>
+            <span class="pm-item-qty">${item.despachada} / ${item.solicitada}</span>
+            <span class="pm-item-badge" style="background:${ec.bg};color:${ec.color};">${item.estado}</span>
         </div>`;
     });
+    html += '</div>';
 
     // Número de la paleta
     let numeroPaleta = nombre.replace(/\D/g,'');
@@ -3435,78 +3398,36 @@ function abrirPaleta(nombre, nItems, totUds, despUds, pesoKg, pct, fillColor, it
 
     // Tabla logística
     let tabla = `
-    <hr style="margin:18px 0">
-    <h4 style="margin-bottom:10px;">📋 Hoja logística</h4>
-    <table style="width:100%;border-collapse:collapse;font-size:11px;">
-        <thead>
-            <tr style="background:#f1f5f9;">
-                <th style="padding:6px;border:1px solid #ddd;">DUM13</th>
-                <th style="padding:6px;border:1px solid #ddd;">DUM14</th>
-                <th style="padding:6px;border:1px solid #ddd;">DESCRIPCIÓN</th>
-                <th style="padding:6px;border:1px solid #ddd;">UXB</th>
-                <th style="padding:6px;border:1px solid #ddd;">BULTOS</th>
-            </tr>
-        </thead>
+    <div class="pm-grid">
+    <div class="pm-sec">
+    <div class="pm-sec-h">📄 Hoja logística</div>
+    <div style="overflow-x:auto;">
+    <table class="pm-log">
+        <thead><tr><th>DUM13</th><th>DUM14</th><th>Descripción</th><th>UXB</th><th>Bultos</th></tr></thead>
         <tbody>
     `;
 
     items.forEach(item=>{
         let bultos = Math.ceil(item.despachada / item.cantidad_por_caja);
-        tabla += `
-        <tr>
-            <td style="border:1px solid #ddd;padding:5px;">${item.barcode}</td>
-            <td style="border:1px solid #ddd;padding:5px;">${item.box_barcode}</td>
-            <td style="border:1px solid #ddd;padding:5px;">${item.nombre}</td>
-            <td style="border:1px solid #ddd;padding:5px;text-align:center;">${item.cantidad_por_caja}</td>
-            <td style="border:1px solid #ddd;padding:5px;text-align:center;">${bultos}</td>
-        </tr>
-        `;
+        tabla += `<tr><td>${item.barcode || '—'}</td><td>${item.box_barcode || '—'}</td><td>${item.nombre}</td><td>${item.cantidad_por_caja}</td><td>${bultos}</td></tr>`;
     });
 
     tabla += `
         </tbody>
     </table>
-    <div style="margin-top:18px;text-align:center;">
-        <div style="font-size:13px;font-weight:bold;">SSCC</div>
-        <div style="font-size:20px;font-weight:bold;letter-spacing:2px;margin-top:6px;">${sscc}</div>
-        <div style="display:flex;justify-content:center;margin-top:15px;">
-            <svg id="barcode"></svg>
-        </div>
+    </div>
+    </div>
+    <div class="pm-sec pm-sscc">
+        <div class="pm-sec-h">▥ SSCC</div>
+        <b>${sscc}</b>
+        <svg id="barcode"></svg>
+    </div>
     </div>
     `;
     tabla += `
-<div style="
-    margin-top:20px;
-    display:flex;
-    flex-direction:column;
-    gap:7px;
-">
-
-    <a
-        href="/orders/{{ $order->id }}/pallet/${encodeURIComponent(nombre)}/pdf"
-        target="_blank"
-        class="btn btn-blue"
-        style="width:100%;"
-    >
-        🖨 Generar Hoja Logística
-    </a>
-
-    <button
-        type="button"
-        class="btn"
-        style="
-            width:100%;
-            background:#111827;
-            color:#fff;
-        "
-        onclick='abrirPaleta3D(
-            ${JSON.stringify(nombre)},
-            ${JSON.stringify(items)}
-        )'
-    >
-        🧊 Ver paleta en 3D
-    </button>
-
+<div class="pm-acts">
+    <a href="/orders/{{ $order->id }}/pallet/${encodeURIComponent(nombre)}/pdf" target="_blank" class="btn btn-blue">🖨 Generar Hoja Logística</a>
+    <button type="button" class="btn pm-3d" onclick='abrirPaleta3D(${JSON.stringify(nombre)}, ${JSON.stringify(items)})'>🧊 Ver paleta en 3D</button>
 </div>
 `;
 
@@ -3514,7 +3435,7 @@ function abrirPaleta(nombre, nItems, totUds, despUds, pesoKg, pct, fillColor, it
 
     JsBarcode("#barcode", sscc, {
         format:"CODE128",
-        width:2,
+        width:1.5,
         height:60,
         displayValue:true
     });
@@ -6106,6 +6027,68 @@ function ocMarcarCierreCargando(form){
 @media(max-width:760px){.oc-product-modal-photo{width:48px;height:48px;flex-basis:48px;}}
 /* Ventanas en la capa superior: nunca quedan debajo del menú */
 .pm-overlay[popover],.p3d-overlay[popover],.et-overlay[popover],.oc-product-modal-overlay[popover],#modalResumenOrden[popover]{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;}
+</style>
+<style>
+/* Tarjetas de paletas */
+#ocPaletas{grid-column:1/-1;}
+.oc-pals{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));}
+.oc-pal-card.oc-pal-colored{text-align:left;padding:18px 12px 12px;display:flex;flex-direction:column;gap:10px;}
+.pc-top{display:flex;align-items:center;gap:8px;}
+.pc-ic{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:hsl(var(--pal-h),75%,88%);color:hsl(var(--pal-h),70%,30%);}
+.pc-ic .oc-i{width:22px;height:22px;}
+.pc-name{font-size:19px;color:#0f1f47;flex:1;}
+.pc-st{font-size:12px;font-weight:800;padding:4px 9px;border-radius:8px;background:#fef3c7;color:#92400e;}
+.pc-st.ok{background:#bbf7d0;color:#14532d;}
+.pc-box{display:grid;grid-template-columns:1fr 1fr;background:#fff;border:1px solid hsl(var(--pal-h),50%,82%);border-radius:10px;padding:8px 0;}
+.pc-box>div{display:flex;align-items:center;gap:8px;padding:0 10px;color:hsl(var(--pal-h),65%,32%);}
+.pc-box>div+div{border-left:1px solid #e2e8f0;}
+.pc-box .oc-i{width:20px;height:20px;}
+.pc-box span{font-size:12px;color:#334155;}
+.pc-box b{display:block;font-size:19px;color:#0f1f47;}
+.pc-prog{display:flex;align-items:center;gap:8px;font-size:13px;}
+.pc-prog i{flex:1;height:12px;border-radius:99px;background:#e5e7eb;overflow:hidden;}
+.pc-prog em{display:block;height:100%;border-radius:99px;}
+.pc-ver{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:9px;border:1px solid hsl(var(--pal-h),55%,70%);background:hsl(var(--pal-h),75%,90%);color:hsl(var(--pal-h),70%,26%);font-weight:800;font-size:13px;cursor:pointer;}
+.pc-ver span{margin-left:auto;font-size:18px;}
+.oc-pal-new{min-height:190px;}
+.oc-pal-sin{justify-content:flex-start;gap:12px;padding:12px;background:#fef6e0;border:1px solid #f5d67a;border-radius:10px;}
+.ps-ic{font-size:24px;}.ps-txt{flex:1;}.ps-txt b{display:block;font-size:15px;color:#0f1f47;}
+.ps-n{background:#fde9a9;border-radius:99px;padding:5px 14px;font-weight:800;font-size:13px;}
+/* Ventana de resumen de paleta */
+.pm-modal{width:min(820px,calc(100vw - 16px));background:#fff;}
+.pm-header{background:#0b2150;gap:14px;justify-content:flex-start;}
+.pm-logo{font-size:32px;padding-right:14px;border-right:1px solid rgba(255,255,255,.25);}
+.pm-title{color:#fff;font-size:19px;}.pm-sub{color:#c7d7ef;}
+.pm-close{color:#fff;background:rgba(255,255,255,.15);border-radius:8px;}
+.pm-body{padding:12px;}
+.pm-kpis{margin-bottom:10px;}
+.pm-kpi{display:flex;align-items:center;gap:12px;text-align:left;background:#fff;}
+.pm-kpi>span{font-size:22px;}
+.pm-prog-wrap{background:#ecfdf3;border:1px solid #bbf7d0;margin-bottom:10px;}
+#pmProgSub{font-size:11px;color:#475569;margin-top:4px;}
+#pmPct{font-weight:800;}
+.pm-sec{border:1px solid #dbe5f3;border-radius:10px;overflow:hidden;background:#fff;min-width:0;}
+.pm-sec-h{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;background:#eef4ff;color:#0b2150;font-weight:800;font-size:13px;}
+.pm-sec-h span{font-size:11px;color:#1d4ed8;}
+.pm-item{display:grid;grid-template-columns:9px 34px minmax(0,1fr) 108px 90px 88px 86px;gap:10px;padding:7px 12px;}
+.pm-thumb{width:34px;height:34px;display:grid;place-items:center;font-size:20px;}
+.pm-thumb img{width:100%;height:100%;object-fit:contain;}
+.pm-item-name b{display:block;font-size:12px;color:#0f172a;}.pm-item-name small{font-size:10px;color:#64748b;}
+.pm-cj{font-size:10px;font-weight:700;color:#0b2150;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:3px 6px;text-align:center;}
+.pm-bar{height:6px;background:#e5e7eb;border-radius:99px;overflow:hidden;}.pm-bar i{display:block;height:100%;}
+.pm-item-qty{text-align:right;}.pm-item-badge{text-align:center;}
+.pm-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px;margin-top:10px;}
+.pm-log{width:100%;border-collapse:collapse;font-size:10px;}
+.pm-log th,.pm-log td{border:1px solid #e2e8f0;padding:5px 6px;}
+.pm-sscc{text-align:center;}.pm-sscc>b{display:block;margin:12px 6px 6px;font-size:15px;letter-spacing:1px;}
+.pm-sscc svg{max-width:100%;height:auto;}
+.pm-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;}
+.pm-acts .pm-3d{background:#0b2150;color:#fff;}
+@media(max-width:700px){
+.pm-item{grid-template-columns:9px 34px minmax(0,1fr) auto;}
+.pm-item .pm-bar{display:none;}.pm-item .pm-cj{grid-column:3;justify-self:start;}
+.pm-grid,.pm-acts{grid-template-columns:1fr;}
+}
 </style>
 <script>
 (function(){
