@@ -1019,62 +1019,7 @@ hr.dv{border-top-color:#e8eef6;}
 {{-- ══════════ BREADCRUMB + CABECERA ══════════ --}}
 <div class="lc-crumb">Operaciones &nbsp;/&nbsp; Órdenes &nbsp;/&nbsp; <b>Pedido local</b></div>
 
-<div class="lc-head">
-    <div class="lc-head-l">
-        <div class="lc-logo"><svg class="lc-i"><use href="#lc-cart"/></svg></div>
-        <div>
-            <h1 class="lc-title">Pedido local</h1>
-            <div class="lc-sub">Gestiona y da seguimiento a los productos y despachos del pedido.</div>
-        </div>
-    </div>
-    <div class="lc-head-r">
-        <a href="{{ route('orders.pdf',$order) }}" target="_blank" class="lc-btn green"><svg class="lc-i"><use href="#lc-file"/></svg> PDF</a>
-        {{-- Solo para órdenes LOCAL --}}
-        @if($order->tipo_orden === 'LOCAL')
-        <a href="{{ route('orders.cartaCalidad', $order) }}" target="_blank" class="lc-btn purple">🏅 Carta de calidad</a>
-        @endif
-    </div>
-</div>
-
-{{-- ══════════ KPIs ══════════ --}}
-<div class="lc-kpis">
-    <div class="lc-k t-blue"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-box"/></svg></div><div><small class="l">Productos</small><b>{{ $totalItems }}</b><small class="s">líneas de pedido</small></div></div>
-    <div class="lc-k t-green"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-shield"/></svg></div><div><small class="l">Completos</small><b>{{ $completados }}</b><small class="s">ítems OK</small></div></div>
-    <div class="lc-k t-red"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-alert"/></svg></div><div><small class="l">Pendientes</small><b>{{ $pendientes }}</b><small class="s">sin despachar</small></div></div>
-    <div class="lc-k t-orange t-money"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-money"/></svg></div><div><small class="l">Subtotal</small><b id="lcKpiSubtotal">S/ {{ number_format($lcSubtotalCalculado,2) }}</b><small class="s">sin IGV</small></div></div>
-    <div class="lc-k t-navy t-money"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-money"/></svg></div><div><small class="l">Total</small><b id="lcKpiTotal">S/ {{ number_format($lcTotalCalculado,2) }}</b><small class="s">con IGV 18%</small></div></div>
-</div>
-
-{{-- ══════════ PERSONAL QUE ARMÓ + TIEMPO DE ARMADO ══════════ --}}
-<div class="lc-card lc-band">
-    <div class="lc-band-l">
-        <div class="lc-band-ic"><svg class="lc-i"><use href="#lc-user"/></svg></div>
-        <div style="min-width:0;">
-            <small class="k">Personal que armó la orden</small>
-            <b>{{ $lcPersonasN > 0 ? $lcPersonasN . ($lcPersonasN === 1 ? ' persona' : ' personas') : 'Sin registrar' }}</b>
-            <div class="names">
-                @if($lcPersonasN > 0)
-                    @foreach($lcPersonas as $pn => $pc){{ $pn }}@if(!$loop->last) · @endif @endforeach
-                @else
-                    El nombre de quien arma se muestra cuando la línea lo registra.
-                @endif
-            </div>
-        </div>
-    </div>
-    <div class="lc-band-r">
-        <span class="lc-pill time" title="Del primer al último despacho registrado{{ $lcEnCurso ? ' (aún en curso)' : '' }}">
-            <svg class="lc-i"><use href="#lc-timer"/></svg>
-            Tiempo de armado:
-            <b class="lc-num">{{ $lcTiempoArmado ?? '—' }}</b>
-            @if($lcTiempoArmado && $lcEnCurso)<em style="font-style:normal;font-weight:600;opacity:.8;">(en curso)</em>@endif
-        </span>
-        <span class="lc-pill">{{ $completados }} / {{ $totalItems }} productos completos</span>
-    </div>
-</div>
-
-{{-- ══════════ TARJETA DEL PEDIDO ══════════ --}}
-<div class="lc-card lc-main">
-
+<div class="lc-card lc-top">
     <div class="lc-oh">
         <div class="lc-oh-l">
             <div class="lc-oh-ic"><svg class="lc-i"><use href="#lc-store"/></svg></div>
@@ -1086,6 +1031,11 @@ hr.dv{border-top-color:#e8eef6;}
                 <div class="lc-oh-cli">{{ $order->client->razon_social ?? '—' }}</div>
             </div>
         </div>
+        <div class="lc-oh-r">
+            @if($order->tipo_orden === 'LOCAL')
+            <a href="{{ route('orders.cartaCalidad', $order) }}" target="_blank" class="lc-btn purple">🏅 Carta de calidad</a>
+            @endif
+        </div>
     </div>
     <div class="lc-meta">
         <span><svg class="lc-i"><use href="#lc-cal"/></svg><b class="lc-num">{{ \Carbon\Carbon::parse($order->fecha_pedido ?? now())->format('d/m/Y') }}</b></span>
@@ -1093,6 +1043,20 @@ hr.dv{border-top-color:#e8eef6;}
         <span><svg class="lc-i"><use href="#lc-file"/></svg>Factura: <b class="lc-num">{{ $order->factura_asociada ?? '—' }}</b></span>
         <span><svg class="lc-i"><use href="#lc-truck"/></svg>Guía: <b class="lc-num">{{ $order->guia_asociada ?? '—' }}</b></span>
     </div>
+
+</div>
+
+{{-- ══════════ KPIs ══════════ --}}
+<div class="lc-kpis">
+    <div class="lc-k t-blue"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-box"/></svg></div><div><small class="l">Productos</small><b>{{ $totalItems }}</b><small class="s">líneas de pedido</small></div></div>
+    <div class="lc-k t-green"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-shield"/></svg></div><div><small class="l">Completos</small><b>{{ $completados }}</b><small class="s">ítems OK</small></div></div>
+    <div class="lc-k t-red"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-alert"/></svg></div><div><small class="l">Pendientes</small><b>{{ $pendientes }}</b><small class="s">sin despachar</small></div></div>
+    <div class="lc-k t-orange t-money"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-money"/></svg></div><div><small class="l">Subtotal</small><b id="lcKpiSubtotal">S/ {{ number_format($lcSubtotalCalculado,2) }}</b><small class="s">sin IGV</small></div></div>
+    <div class="lc-k t-navy t-money"><div class="lc-k-ic"><svg class="lc-i"><use href="#lc-money"/></svg></div><div><small class="l">Total</small><b id="lcKpiTotal">S/ {{ number_format($lcTotalCalculado,2) }}</b><small class="s">con IGV 18%</small></div></div>
+</div>
+
+{{-- ══════════ TARJETA DEL PEDIDO ══════════ --}}
+<div class="lc-card lc-main">
 
     <div class="lc-tabs">
         <button type="button" class="lc-tab on" data-tab="productos" onclick="lcTab('productos',this)">Productos ({{ $totalItems }})</button>
@@ -1112,20 +1076,6 @@ hr.dv{border-top-color:#e8eef6;}
         <div class="lc-prog-row">
             <div class="lc-bar"><div style="width:{{ $lcPct }}%;background:{{ $lcPctColor }};"></div></div>
             <div class="lc-prog-pct" style="color:{{ $lcPctColor }};">{{ $lcPct }}%</div>
-        </div>
-
-        {{-- Scanner (mismos ids) --}}
-        <div class="lc-scanwrap">
-            <div class="scanner-erp">
-                <div class="scan-led"></div>
-                <input type="text" id="scanner" class="scan-input"
-                       placeholder="Escanea o escribe código de barras">
-                <span style="font-size:10px;color:#b8cbe5;white-space:nowrap;flex-shrink:0;">⏎ Enter</span>
-                <button type="button" id="btnCamara" onclick="abrirCamara()"
-                        style="display:none;background:#1e3a5f;border:1px solid #334155;color:#7eb8f7;border-radius:4px;padding:6px 10px;cursor:pointer;font-size:13px;white-space:nowrap;flex-shrink:0;">
-                    📷 Cámara
-                </button>
-            </div>
         </div>
 
         {{-- Agregar producto (formulario original; se abre solo al escanear) --}}
@@ -1655,6 +1605,33 @@ hr.dv{border-top-color:#e8eef6;}
     </div>
 </div>
 
+{{-- ══════════ PERSONAL QUE ARMÓ + TIEMPO DE ARMADO ══════════ --}}
+<div class="lc-card lc-band">
+    <div class="lc-band-l">
+        <div class="lc-band-ic"><svg class="lc-i"><use href="#lc-user"/></svg></div>
+        <div style="min-width:0;">
+            <small class="k">Personal que armó la orden</small>
+            <b>{{ $lcPersonasN > 0 ? $lcPersonasN . ($lcPersonasN === 1 ? ' persona' : ' personas') : 'Sin registrar' }}</b>
+            <div class="names">
+                @if($lcPersonasN > 0)
+                    @foreach($lcPersonas as $pn => $pc){{ $pn }}@if(!$loop->last) · @endif @endforeach
+                @else
+                    El nombre de quien arma se muestra cuando la línea lo registra.
+                @endif
+            </div>
+        </div>
+    </div>
+    <div class="lc-band-r">
+        <span class="lc-pill time" title="Del primer al último despacho registrado{{ $lcEnCurso ? ' (aún en curso)' : '' }}">
+            <svg class="lc-i"><use href="#lc-timer"/></svg>
+            Tiempo de armado:
+            <b class="lc-num">{{ $lcTiempoArmado ?? '—' }}</b>
+            @if($lcTiempoArmado && $lcEnCurso)<em style="font-style:normal;font-weight:600;opacity:.8;">(en curso)</em>@endif
+        </span>
+        <span class="lc-pill">{{ $completados }} / {{ $totalItems }} productos completos</span>
+    </div>
+</div>
+
 {{-- ══════════ LÍNEA DE ESTADO ══════════ --}}
 <div class="lc-card" style="padding:6px 10px;margin-bottom:12px;">
     <div class="lc-steps">
@@ -1671,10 +1648,6 @@ hr.dv{border-top-color:#e8eef6;}
 {{-- ══════════ ACCIONES ══════════ --}}
 <div class="lc-actions">
     <button type="button" class="lc-btn white" onclick="lcPicking()"><svg class="lc-i"><use href="#lc-printer"/></svg> Imprimir picking</button>
-
-    @if($lcEsAdmin)
-        <span class="lc-btn white" style="cursor:default;">📦 Asignación manual de lotes por producto</span>
-    @endif
 
     @if($lcRutaGuia)
         <a href="{{ $lcRutaGuia }}" class="lc-btn white"><svg class="lc-i"><use href="#lc-truck"/></svg> Generar guía</a>
@@ -1720,37 +1693,6 @@ hr.dv{border-top-color:#e8eef6;}
 
 </div>{{-- /.lc --}}
 
-{{-- ── Modal cámara ── --}}
-<div id="modalCamara" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;flex-direction:column;align-items:center;justify-content:center;padding:1rem;">
-    <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;width:100%;max-width:420px;overflow:hidden;">
-        <div style="background:#1e293b;padding:.75rem 1rem;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;">
-            <div style="display:flex;align-items:center;gap:8px;">
-                <div class="scan-led"></div>
-                <span style="color:#7eb8f7;font-size:13px;font-weight:600;">Escáner de cámara</span>
-            </div>
-            <button onclick="cerrarCamara()" style="background:none;border:none;color:#94a3b8;font-size:20px;cursor:pointer;line-height:1;padding:2px 6px;">✕</button>
-        </div>
-        <div style="position:relative;background:#000;">
-            <video id="videoEscan" style="width:100%;display:block;max-height:300px;object-fit:cover;" autoplay playsinline muted></video>
-            <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;">
-                <div style="width:220px;height:110px;border:2px solid #22c55e;border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.45);position:relative;">
-                    <span style="position:absolute;top:-2px;left:-2px;width:18px;height:18px;border-top:3px solid #22c55e;border-left:3px solid #22c55e;border-radius:3px 0 0 0;"></span>
-                    <span style="position:absolute;top:-2px;right:-2px;width:18px;height:18px;border-top:3px solid #22c55e;border-right:3px solid #22c55e;border-radius:0 3px 0 0;"></span>
-                    <span style="position:absolute;bottom:-2px;left:-2px;width:18px;height:18px;border-bottom:3px solid #22c55e;border-left:3px solid #22c55e;border-radius:0 0 0 3px;"></span>
-                    <span style="position:absolute;bottom:-2px;right:-2px;width:18px;height:18px;border-bottom:3px solid #22c55e;border-right:3px solid #22c55e;border-radius:0 0 3px 0;"></span>
-                    <div style="position:absolute;left:0;right:0;height:2px;background:#22c55e;box-shadow:0 0 8px #22c55e;animation:scanAnim 2s ease-in-out infinite;top:0;"></div>
-                </div>
-            </div>
-        </div>
-        <div style="padding:.75rem 1rem;border-top:1px solid #334155;">
-            <div id="scanResultado" style="font-size:12px;color:#94a3b8;text-align:center;min-height:24px;">
-                Apunta la cámara al código de barras
-            </div>
-            <select id="selectCamara" style="display:none;width:100%;margin-top:8px;padding:6px 8px;background:#1e293b;border:1px solid #334155;color:#c8daf0;border-radius:4px;font-size:12px;"></select>
-        </div>
-    </div>
-</div>
-
 {{-- ── Modal editar lote / vencimiento ── --}}
 @if($lcEsAdmin)
 <div id="modalLote" class="modal-overlay">
@@ -1787,9 +1729,6 @@ hr.dv{border-top-color:#e8eef6;}
 @endif
 
 </div>{{-- fin pg --}}
-
-{{-- ZXing CDN --}}
-<script src="https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js"></script>
 
 <script>
 /* ============================================================
@@ -1844,125 +1783,6 @@ if (lcModalLote) {
     });
 }
 
-/* ── Scanner (teclado / lector físico) ── */
-document.getElementById('scanner').addEventListener('keypress', function(e) {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    var codigo = this.value.trim();
-    if (!codigo) return;
-
-    fetch('/buscar-producto/' + codigo)
-        .then(function(res){ return res.json(); })
-        .then(function(data) {
-            if (!data) { alert('❌ Producto no encontrado'); return; }
-            var sel = document.querySelector('select[name="product_id"]');
-            if (sel) {
-                for (var o of sel.options) {
-                    if (o.value == data.id) { sel.value = data.id; break; }
-                }
-            }
-            var precioInput = document.querySelector('input[name="precio_unitario"]');
-            if (precioInput && data.precio) precioInput.value = data.precio;
-            var cantInput = document.querySelector('input[name="cantidad_solicitada"]');
-            if (cantInput) { cantInput.focus(); cantInput.select(); }
-        })
-        .catch(function() {
-            console.warn('Error buscando producto');
-        });
-
-    this.value = '';
-});
-
-/* ── Cámara ZXing ── */
-var codeReader  = null;
-var streamActual = null;
-
-function abrirCamara() {
-    document.getElementById('modalCamara').style.display = 'flex';
-    iniciarEscaneo();
-}
-
-function cerrarCamara() {
-    document.getElementById('modalCamara').style.display = 'none';
-    detenerStream();
-}
-
-function detenerStream() {
-    if (codeReader) { codeReader.reset(); codeReader = null; }
-    if (streamActual) { streamActual.getTracks().forEach(function(t){ t.stop(); }); streamActual = null; }
-    var video = document.getElementById('videoEscan');
-    if (video) video.srcObject = null;
-}
-
-function iniciarEscaneo() {
-    var resultado = document.getElementById('scanResultado');
-    var selectCam = document.getElementById('selectCamara');
-
-    if (typeof ZXing === 'undefined') {
-        resultado.innerHTML = '<span style="color:#ef4444;">Error: librería no cargada</span>';
-        return;
-    }
-
-    codeReader = new ZXing.BrowserMultiFormatReader();
-    resultado.textContent = 'Iniciando cámara...';
-
-    codeReader.listVideoInputDevices().then(function(devices) {
-        if (!devices || devices.length === 0) {
-            resultado.innerHTML = '<span style="color:#ef4444;">No se encontró cámara</span>';
-            return;
-        }
-        if (devices.length > 1) {
-            selectCam.style.display = 'block';
-            selectCam.innerHTML = '';
-            devices.forEach(function(d, i) {
-                var opt = document.createElement('option');
-                opt.value = d.deviceId;
-                opt.textContent = d.label || ('Cámara ' + (i + 1));
-                if (d.label && d.label.toLowerCase().includes('back')) opt.selected = true;
-                selectCam.appendChild(opt);
-            });
-            selectCam.onchange = function() {
-                codeReader.reset();
-                empezarConDispositivo(this.value);
-            };
-            empezarConDispositivo(selectCam.value);
-        } else {
-            empezarConDispositivo(devices[0].deviceId);
-        }
-    }).catch(function(err) {
-        resultado.innerHTML = '<span style="color:#ef4444;">Sin permiso de cámara</span>';
-        console.error(err);
-    });
-}
-
-function empezarConDispositivo(deviceId) {
-    var video     = document.getElementById('videoEscan');
-    var resultado = document.getElementById('scanResultado');
-    resultado.textContent = 'Apunta la cámara al código de barras';
-
-    codeReader.decodeFromVideoDevice(deviceId, video, function(result, err) {
-        if (result) {
-            var codigo = result.getText();
-            resultado.innerHTML = '✅ <strong style="color:#22c55e;">' + codigo + '</strong>';
-            if (navigator.vibrate) navigator.vibrate(120);
-            cerrarCamara();
-
-            var inputScanner = document.getElementById('scanner');
-            inputScanner.value = codigo;
-            inputScanner.dispatchEvent(new KeyboardEvent('keypress', {
-                key:'Enter', code:'Enter', keyCode:13, which:13, bubbles:true
-            }));
-        }
-        if (err && !(err instanceof ZXing.NotFoundException)) {
-            console.warn(err);
-        }
-    });
-}
-
-/* Cerrar modal al tocar fuera */
-document.getElementById('modalCamara').addEventListener('click', function(e) {
-    if (e.target === this) cerrarCamara();
-});
 </script>
 
 <script>
@@ -2083,17 +1903,6 @@ function lcExportCSV() {
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
 }
 
-/* ── Scanner: abre el panel "Agregar producto" antes del handler original ──
-   (el handler original rellena producto/precio y enfoca la cantidad; el panel debe estar visible) */
-(function () {
-    var sc = document.getElementById('scanner');
-    if (!sc) return;
-    sc.addEventListener('keypress', function (e) {
-        if (e.key !== 'Enter') return;
-        if ((this.value || '').trim() === '') return;
-        document.getElementById('lcAddBox').classList.add('open');
-    }, true);
-})();
 </script>
 
 
@@ -2219,12 +2028,19 @@ function lcMarcarCierreCargando(form){
 #lcTabla>tbody{display:none;}
 .lc.vista-lista #lcTabla>tbody{display:block;}
 .lc.vista-lista .lc-grid{display:none;}
-.lc #lcTabla>tbody.open{display:block;position:fixed;top:3vh;left:50%;transform:translateX(-50%);width:min(1040px,96vw);max-height:94vh;overflow-y:auto;overscroll-behavior:contain;z-index:1001;margin:0;box-shadow:0 24px 60px rgba(10,30,60,.35);}
-.lc-fondo{display:none;position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:1000;}
+.lc #lcTabla>tbody.open{display:block;position:fixed;top:11vh;left:50%;transform:translateX(-50%);width:min(1040px,96vw);max-height:86vh;overflow-y:auto;overscroll-behavior:contain;z-index:100001;margin:0;box-shadow:0 24px 60px rgba(10,30,60,.35);}
+.lc-fondo{display:none;position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:100000;}
 .lc-fondo.on{display:block;}
 .lc-cerrar{display:none;margin-left:auto;flex-shrink:0;width:36px;height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.15);color:#fff;font-size:18px;cursor:pointer;}
 tbody.open .lc-cerrar{display:block;}
-#modalLote,#modalCamara{z-index:10000!important;}
+#modalLote{z-index:100010!important;}
+/* Cabecera compacta */
+.lc-top{margin-bottom:12px;padding-bottom:2px;}
+.lc .lc-kpis{gap:10px;margin-bottom:12px;}
+.lc .lc-k{padding:9px 12px;}
+.lc .lc-k-ic{width:36px;height:36px;border-radius:9px;}
+.lc .lc-k b{font-size:19px;}
+.lc .lc-k small.s{display:none;}
 </style>
 <div class="lc-fondo" id="lcFondo"></div>
 <script>
@@ -2234,15 +2050,27 @@ tbody.open .lc-cerrar{display:block;}
     var rows = Array.prototype.slice.call(document.querySelectorAll('#lcTabla tr.lc-row'));
     var tiles = [];
 
+    var elevados = [];
+    function elevar() {
+        for (var el = raiz; el && el !== document.body; el = el.parentElement) {
+            elevados.push([el, el.style.position, el.style.zIndex]);
+            if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+            el.style.zIndex = '100000';
+        }
+    }
+    function bajar() {
+        elevados.forEach(function (x) { x[0].style.position = x[1]; x[0].style.zIndex = x[2]; });
+        elevados = [];
+    }
     function guardar(v) { try { v ? sessionStorage.setItem(CLAVE, v) : sessionStorage.removeItem(CLAVE); } catch (e) {} }
     function cerrar() {
         document.querySelectorAll('#lcTabla > tbody.open').forEach(function (t) { t.classList.remove('open'); });
-        fondo.classList.remove('on'); document.body.style.overflow = ''; guardar(null);
+        bajar(); fondo.classList.remove('on'); document.body.style.overflow = ''; guardar(null);
     }
     function abrir(row) {
         cerrar();
         row.parentElement.classList.add('open');
-        fondo.classList.add('on'); document.body.style.overflow = 'hidden'; guardar(row.id);
+        elevar(); fondo.classList.add('on'); document.body.style.overflow = 'hidden'; guardar(row.id);
     }
     function pintar(i) {
         var row = rows[i], t = tiles[i];
