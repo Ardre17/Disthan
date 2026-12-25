@@ -1168,16 +1168,20 @@ hr.dv{border-top-color:#e8eef6;}
                 <input type="text" id="lcBuscar" placeholder="Buscar producto, SKU o lote..." oninput="lcFiltrar()">
             </div>
 
-            <div class="lc-dd" id="lcDdFiltros">
-                <button type="button" class="lc-btn white sm" style="color:#334155;" onclick="lcDD('lcDdFiltros',event)"><svg class="lc-i"><use href="#lc-filter"/></svg> Filtros <svg class="lc-i"><use href="#lc-chev"/></svg></button>
-                <div class="lc-dd-menu" onclick="event.stopPropagation()">
-                    <span class="lc-dd-lbl">Estado</span>
-                    <select class="lc-sel" style="width:100%;" id="lcEstado" onchange="lcFiltrar()">
+            <select class="lc-sel" id="lcEstado" onchange="lcFiltrar()">
                         <option value="">Todos los estados</option>
                         <option value="LISTO">Listo</option>
                         <option value="PROCESO">En preparación</option>
                         <option value="PEND">Pendiente</option>
                     </select>
+            <div class="lc-vistas">
+                <button type="button" class="on" data-vista="grid" title="Cuadrícula" aria-label="Ver cuadrícula">▦</button>
+                <button type="button" data-vista="lista" title="Lista detallada" aria-label="Ver lista detallada">☰</button>
+            </div>
+
+            <div class="lc-dd" id="lcDdFiltros">
+                <button type="button" class="lc-btn white sm" style="color:#334155;" onclick="lcDD('lcDdFiltros',event)"><svg class="lc-i"><use href="#lc-filter"/></svg> Filtros <svg class="lc-i"><use href="#lc-chev"/></svg></button>
+                <div class="lc-dd-menu" onclick="event.stopPropagation()">
                     <span class="lc-dd-lbl">Armó</span>
                     <select class="lc-sel" style="width:100%;" id="lcArmoSel" onchange="lcFiltrar()">
                         <option value="">Todo el personal</option>
@@ -1203,6 +1207,8 @@ hr.dv{border-top-color:#e8eef6;}
                 </div>
             </div>
         </div>
+
+        <div class="lc-grid" id="lcGrid"></div>
 
         <div class="lc-scroll">
         <table class="lc-tbl lc-tbl2" id="lcTabla">
@@ -2191,6 +2197,108 @@ function lcMarcarCierreCargando(form){
     }
     return true;
 }
+</script>
+
+
+{{-- ══ Cuadrícula de productos + ventana emergente (solo diseño) ══ --}}
+<style>
+.lc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;}
+.lc-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px 10px;border:2px solid var(--b);background:var(--f);border-radius:12px;cursor:pointer;font-family:inherit;}
+.lc-tile[hidden]{display:none;}
+.lc-tile:hover{box-shadow:0 6px 16px rgba(15,23,42,.12);}
+.lc-tile:focus-visible{outline:3px solid #2563eb;outline-offset:2px;}
+.lc-tile img,.lc-tile .noimg{width:100%;height:92px;object-fit:contain;font-size:48px;line-height:92px;}
+.lc-tile b{font-size:14px;color:#0f1f47;text-align:center;overflow-wrap:anywhere;}
+.lc-tile i{position:absolute;top:7px;right:7px;width:24px;height:24px;border-radius:50%;background:var(--i);color:#fff;font:800 14px/24px system-ui,sans-serif;text-align:center;}
+.lc-tile.LISTO{--b:#4ade80;--f:#dcfce7;--i:#15803d;}
+.lc-tile.PROCESO{--b:#facc15;--f:#fef9c3;--i:#d97706;}
+.lc-tile.PEND{--b:#f87171;--f:#fee2e2;--i:#dc2626;}
+.lc-vistas{display:flex;border:1px solid var(--lc-line);border-radius:9px;overflow:hidden;}
+.lc-vistas button{border:0;background:#fff;padding:8px 13px;font-size:16px;cursor:pointer;color:#334155;}
+.lc-vistas button.on{background:#1d4ed8;color:#fff;}
+#lcTabla>tbody{display:none;}
+.lc.vista-lista #lcTabla>tbody{display:block;}
+.lc.vista-lista .lc-grid{display:none;}
+.lc #lcTabla>tbody.open{display:block;position:fixed;top:3vh;left:50%;transform:translateX(-50%);width:min(1040px,96vw);max-height:94vh;overflow-y:auto;overscroll-behavior:contain;z-index:1001;margin:0;box-shadow:0 24px 60px rgba(10,30,60,.35);}
+.lc-fondo{display:none;position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:1000;}
+.lc-fondo.on{display:block;}
+.lc-cerrar{display:none;margin-left:auto;flex-shrink:0;width:36px;height:36px;border:0;border-radius:8px;background:rgba(255,255,255,.15);color:#fff;font-size:18px;cursor:pointer;}
+tbody.open .lc-cerrar{display:block;}
+#modalLote,#modalCamara{z-index:10000!important;}
+</style>
+<div class="lc-fondo" id="lcFondo"></div>
+<script>
+(function () {
+    var grid = document.getElementById('lcGrid'), fondo = document.getElementById('lcFondo');
+    var raiz = document.querySelector('.lc'), CLAVE = 'lcAbierto:' + location.pathname;
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#lcTabla tr.lc-row'));
+    var tiles = [];
+
+    function guardar(v) { try { v ? sessionStorage.setItem(CLAVE, v) : sessionStorage.removeItem(CLAVE); } catch (e) {} }
+    function cerrar() {
+        document.querySelectorAll('#lcTabla > tbody.open').forEach(function (t) { t.classList.remove('open'); });
+        fondo.classList.remove('on'); document.body.style.overflow = ''; guardar(null);
+    }
+    function abrir(row) {
+        cerrar();
+        row.parentElement.classList.add('open');
+        fondo.classList.add('on'); document.body.style.overflow = 'hidden'; guardar(row.id);
+    }
+    function pintar(i) {
+        var row = rows[i], t = tiles[i];
+        var sol = parseFloat(row.querySelector('.sol-in').value) || 0;
+        var des = parseFloat(row.querySelector('.des-in').value) || 0;
+        var est = (sol > 0 && des >= sol) ? 'LISTO' : (des > 0 ? 'PROCESO' : 'PEND');
+        var txt = { LISTO: ['✓', 'Listo'], PROCESO: ['◷', 'En preparación'], PEND: ['!', 'Pendiente'] }[est];
+        row.dataset.estado = est;
+        t.className = 'lc-tile ' + est;
+        t.querySelector('i').textContent = txt[0];
+        t.title = row.dataset.nombre + ' · ' + txt[1];
+        t.setAttribute('aria-label', t.title);
+    }
+
+    rows.forEach(function (row, i) {
+        var t = document.createElement('button'); t.type = 'button';
+        var img = row.querySelector('.lc-thumb img'), foto;
+        if (img) { foto = img.cloneNode(); foto.removeAttribute('loading'); }
+        else { foto = document.createElement('span'); foto.className = 'noimg'; foto.textContent = '📦'; }
+        var sku = document.createElement('b'); sku.textContent = row.dataset.sku || row.dataset.nombre;
+        t.append(document.createElement('i'), foto, sku);
+        t.addEventListener('click', function () { abrir(row); });
+        grid.appendChild(t); tiles.push(t);
+
+        var x = document.createElement('button'); x.type = 'button'; x.className = 'lc-cerrar';
+        x.textContent = '✕'; x.setAttribute('aria-label', 'Cerrar'); x.addEventListener('click', cerrar);
+        row.children[1].appendChild(x);
+        pintar(i);
+        // La sincronización en vivo actualiza data-sub en cada consulta: ahí se repinta.
+        new MutationObserver(function () { pintar(i); }).observe(row, { attributes: true, attributeFilter: ['data-sub'] });
+    });
+
+    var filtrarOriginal = window.lcFiltrar;
+    window.lcFiltrar = function () {
+        filtrarOriginal();
+        rows.forEach(function (row, i) { tiles[i].hidden = row.style.display === 'none'; });
+    };
+
+    document.querySelectorAll('.lc-vistas button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            cerrar();
+            raiz.classList.toggle('vista-lista', b.dataset.vista === 'lista');
+            document.querySelectorAll('.lc-vistas button').forEach(function (o) { o.classList.toggle('on', o === b); });
+        });
+    });
+    fondo.addEventListener('click', cerrar);
+    document.addEventListener('keydown', function (e) {
+        var lote = document.getElementById('modalLote');
+        if (e.key === 'Escape' && !(lote && lote.style.display === 'flex')) cerrar();
+    });
+
+    // Tras guardar (la página recarga) se vuelve a abrir el mismo producto.
+    var previo = null; try { previo = sessionStorage.getItem(CLAVE); } catch (e) {}
+    var fila = previo && document.getElementById(previo);
+    if (fila) abrir(fila);
+})();
 </script>
 
 @endsection
