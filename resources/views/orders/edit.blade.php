@@ -1935,15 +1935,21 @@ html, body {
 .oc-product-modal-content .oc-panel>.distan-confirm-box,.oc-product-modal-content .oc-panel>.oc-form,.oc-product-modal-content .oc-panel>.oc-reservation-panel{grid-column:1!important;grid-row:auto!important;width:100%;min-width:0;}
 /* La apertura del producto es de consulta. Los formularios solo aparecen al pulsar Editar. */
 .oc-product-modal-content .oc-form,.oc-product-modal-content .oc-reservation-panel,.oc-product-modal-content .distan-confirm-box{display:none!important;}
+/* Consulta: solo se ven las tres tarjetas compactas, como en la vista local.
+   Peso, cajas y migración permanecen disponibles en la vista de lista. */
+.oc-product-modal-content:not(.is-editing) .oc-info-grid{display:none!important;}
+.oc-product-modal-content.is-editing .oc-info-grid{display:grid!important;}
 .oc-product-modal-content.is-editing .oc-form{display:grid!important;}
 .oc-product-modal-content.is-editing .oc-reservation-panel,.oc-product-modal-content.is-editing .distan-confirm-box{display:block!important;}
 .oc-product-modal-content.is-editing .oc-product-readonly-summary{display:none!important;}
-.oc-product-readonly-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;}
-.oc-product-readonly-card{min-width:0;padding:13px;border:1px solid #dbe5ef;border-radius:11px;background:#fff;}
-.oc-product-readonly-card h4{margin:0 0 9px;color:#1e3a5f;font-size:12px;font-weight:850;}
-.oc-product-readonly-line{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #eef2f7;font-size:11px;color:#64748b;}
+.oc-product-readonly-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;width:100%;}
+.oc-product-readonly-card{min-width:0;min-height:112px;padding:11px 12px;border:1px solid #dce5ed;border-top:3px solid var(--summary-accent,#0f766e);border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+.oc-product-readonly-card:nth-child(2){--summary-accent:#2563eb;}
+.oc-product-readonly-card:nth-child(3){--summary-accent:#a34b0b;}
+.oc-product-readonly-card h4{margin:0 0 8px;color:var(--summary-accent,#0f766e);font-size:11px;font-weight:850;}
+.oc-product-readonly-line{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #eef2f7;font-size:10px;color:#64748b;}
 .oc-product-readonly-line:last-child{border-bottom:0;}
-.oc-product-readonly-line b{color:#1e293b;text-align:right;overflow-wrap:anywhere;}
+.oc-product-readonly-line b{color:#1e293b;text-align:right;overflow-wrap:anywhere;font-weight:750;}
 .oc-product-modal-actions{display:flex;align-items:center;gap:8px;margin-left:auto;}
 .oc-product-modal-edit{border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:8px 13px;background:#fff;color:#173461;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;}
 .oc-product-modal-edit:hover{background:#eaf2ff;}
@@ -1963,6 +1969,7 @@ html, body {
  .oc-product-modal-content .oc-panel>.info-strip.oc-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
  .oc-product-modal-content .oc-form .fields-box.oc-fields-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
  .oc-product-modal-content .oc-supplies-editor{grid-template-columns:minmax(0,1fr)!important;}
+ .oc-product-readonly-summary{grid-template-columns:1fr!important;}
 }
 </style>
 
@@ -5870,40 +5877,49 @@ function ocMarcarCierreCargando(form){
         document.body.style.overflow='';
     };
     function ocModalText(cell){return (cell?.innerText||cell?.textContent||'—').replace(/\s+/g,' ').trim()||'—';}
-    function ocBuildReadOnlySummary(panel){
+    function ocBuildReadOnlySummary(panel,row){
         let summary=panel.querySelector('.oc-product-readonly-summary');
         if(!summary){summary=document.createElement('div');summary.className='oc-product-readonly-summary';}
         summary.replaceChildren();
         const form=panel.querySelector('.oc-form');
         const val=(selector,fallback='—')=>{const el=form?.querySelector(selector);return el?(String(el.value||'').trim()||fallback):fallback;};
+        const cell=(index)=>ocModalText(row?.children?.[index]);
         const addCard=(title,lines)=>{
             const card=document.createElement('section');card.className='oc-product-readonly-card';
             const h=document.createElement('h4');h.textContent=title;card.appendChild(h);
             lines.forEach(([label,value])=>{const line=document.createElement('div');line.className='oc-product-readonly-line';const a=document.createElement('span');a.textContent=label;const b=document.createElement('b');b.textContent=value;line.append(a,b);card.appendChild(line);});
             summary.appendChild(card);
         };
-        const info=panel.querySelector('.oc-info-grid');
-        if(info){
-            const labels=['Stock disponible','Peso','Cajas solicitadas','Cajas despachadas','Cantidad migrada','Avance'];
-            const lines=Array.from(info.querySelectorAll('.oc-info-card,.oc-info-progress')).map((el,i)=>[labels[i]||'Dato',ocModalText(el)]);
-            addCard('Información del producto',lines);
-        }
+        // Tarjeta 1: ubicación / asignación, sin repetir los indicadores superiores.
+        addCard('📍 Ubicaciones y asignación',[
+            ['Paleta',cell(11)],
+            ['Ubicación',cell(12)],
+            ['Lote',cell(8)],
+            ['Vencimiento',cell(9)]
+        ]);
+        // Tarjeta 2: suministros guardados del producto.
         const caja=form?.querySelector('[name="caja_id"]');
         const cajaTxt=caja?.selectedOptions?.[0]?.textContent?.trim()||'No utiliza caja';
         const cajaQty=val('[name="caja_cantidad"]','0');
         const sepRows=Array.from(form?.querySelectorAll('[data-separators-list] .oc-separator-row')||[]).map((r,i)=>{
             const sel=r.querySelector('select');const qty=r.querySelector('input[type="number"]');
-            return 'Separador '+(i+1)+': '+(sel?.selectedOptions?.[0]?.textContent?.trim()||'Sin seleccionar')+' · '+(qty?.value||'0');
+            return (sel?.selectedOptions?.[0]?.textContent?.trim()||'Separador '+(i+1))+' · '+(qty?.value||'0');
         });
-        addCard('Suministros registrados',[['Caja',cajaTxt],['Cantidad de cajas',cajaQty],['Separadores',sepRows.length?sepRows.join(' | '):'Sin separadores']]);
-        const paleta=val('[name="paleta"]');
-        const lote=val('[name="lote"]');
-        const venc=val('[name="fecha_vencimiento"]');
-        const prod=val('[name="fecha_produccion"]');
-        addCard('Trazabilidad',[['Paleta',paleta],['Lote',lote],['Fecha de producción',prod],['Vencimiento',venc]]);
-        const subtotal=panel.querySelector('.oc-form-subtotal strong')?.textContent?.trim()||'—';
-        addCard('Importe',[['Subtotal despachado',subtotal]]);
-        const first=panel.querySelector('.oc-panel>.info-strip.oc-info-grid');
+        addCard('📦 Suministros opcionales',[
+            ['Caja utilizada',cajaTxt],
+            ['Cantidad de cajas',cajaQty],
+            ['Separadores',sepRows.length?sepRows.join(' · '):'Sin separadores']
+        ]);
+        // Tarjeta 3: estado del retiro real, sin volver a mostrar pedido/avance.
+        const despachado=cell(4);
+        const pendiente=cell(6);
+        const despNum=Number(String(despachado).replace(/[^0-9,.-]/g,'').replace(',','.'))||0;
+        addCard('🚚 Retiros reales',[
+            ['Unidades retiradas',despachado],
+            ['Pendiente de retiro',pendiente],
+            ['Registro',despNum>0?'Retiro registrado':'Sin retiros registrados']
+        ]);
+        const first=panel.querySelector('.oc-info-grid');
         if(first) first.insertAdjacentElement('afterend',summary); else panel.prepend(summary);
     }
     window.ocAbrirModalProducto=function(id){
@@ -5944,7 +5960,7 @@ function ocMarcarCierreCargando(form){
         panel.parentNode.insertBefore(ocModalPlaceholder,panel);
         ocModalOrigin={panel:panel,id:id};
         ocModalBody.appendChild(panel);
-        ocBuildReadOnlySummary(panel);
+        ocBuildReadOnlySummary(panel,row);
         ocSetModalMode(false);
         ocProductModal.classList.add('is-open');
         ocProductModal.setAttribute('aria-hidden','false');
