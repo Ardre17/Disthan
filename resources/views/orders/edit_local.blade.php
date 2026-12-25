@@ -142,6 +142,8 @@ document.addEventListener('change',function(e){
           heading.className='lc-fefo-retired-title';
           heading.textContent='Retiros reales registrados · '+fmt(pickings.reduce((sum,p)=>sum+(Number(p.quantity)||0),0))+' unidades';
           retired.appendChild(heading);
+          const retN=document.getElementById('lcRetN-'+item.id);
+          if(retN) retN.textContent=fmt(pickings.reduce((sum,p)=>sum+(Number(p.quantity)||0),0))+' unidades';
           if(pickings.length){
             const table=document.createElement('table'); table.className='lc-fefo-table';
             const thead=document.createElement('thead'); thead.innerHTML='<tr><th>Ubicación</th><th>Lote</th><th>Vencimiento</th><th>Cantidad retirada</th><th>Operario</th><th>Fecha</th></tr>'; table.appendChild(thead);
@@ -785,6 +787,58 @@ hr.dv{border-top-color:#e8eef6;}
 @keyframes erpLogoSpin{to{transform:rotate(360deg)}}@keyframes erpLogoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}@keyframes erpLogoSlide{0%{margin-left:-40%}100%{margin-left:100%}}
 @media(max-width:600px){.erp-product-panel{min-width:0}}
 
+/* ══ Productos como tarjetas (solo diseño) ══ */
+.lc-main{overflow:visible;}
+.lc .lc-scroll{overflow:visible;border:0;}
+#lcTabla{display:block;min-width:0;}
+#lcTabla>thead{display:none;}
+#lcTabla>tbody{display:block;border:1px solid #dbe5f3;border-radius:14px;background:#f8fbff;margin-bottom:16px;padding-bottom:10px;}
+#lcTabla>tbody>tr{display:block;}
+#lcTabla>tbody>tr>td{display:block;border:0;background:transparent;padding:0 10px;text-align:left;}
+#lcTabla>tbody>tr.lc-row{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));align-items:stretch;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(1),#lcTabla>tbody>tr.lc-row>td:nth-child(3){display:none;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(2),#lcTabla>tbody>tr.lc-row>td:nth-child(15){grid-row:1;background:#173461;padding:14px 16px;display:flex;align-items:center;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(2){grid-column:1/23;border-radius:13px 0 0 0;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(15){grid-column:23/31;justify-content:flex-end;border-radius:0 13px 0 0;}
+#lcTabla .lc-prod{gap:16px;align-items:center;}
+#lcTabla .lc-thumb{width:68px;height:68px;border-radius:10px;background:#fff;font-size:28px;}
+#lcTabla .lc-thumb img{object-fit:contain;}
+#lcTabla .lc-pname{color:#fff;font-size:16px;}
+#lcTabla .lc-psku{color:#bfd0ee;font-size:12px;margin-top:2px;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(n+4):nth-child(-n+7),#lcTabla>tbody>tr.lc-row>td:nth-child(13),#lcTabla>tbody>tr.lc-row>td:nth-child(14){grid-row:2;grid-column:span 5;margin:10px 4px 0;padding:10px 12px;border:1px solid #dbe5f3;border-radius:10px;background:#fff;font-size:17px;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(13){order:1;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(14){order:2;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(n+8):nth-child(-n+12){grid-row:3;grid-column:span 6;order:3;margin:8px 4px 0;padding:6px 12px;font-size:12px;}
+#lcTabla>tbody>tr.lc-row>td::before{display:block;font:700 11px/1.4 system-ui,sans-serif;color:#64748b;margin-bottom:3px;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(4)::before{content:'Pedido';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(5)::before{content:'Despachado';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(6)::before{content:'Pendiente';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(7)::before{content:'Avance';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(8)::before{content:'Lote';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(9)::before{content:'Vencimiento';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(10)::before{content:'Octógonos';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(11)::before{content:'Últ. despacho';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(12)::before{content:'Armó';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(13)::before{content:'Subtotal';}
+#lcTabla>tbody>tr.lc-row>td:nth-child(14)::before{content:'Monto de pérdida';}
+#lcTabla>tbody>tr.lc-row .num-input{text-align:left;}
+#lcTabla .lc-octs{justify-content:flex-start;}
+.lc-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:10px;}
+.lc-opt{background:#fff;border:1px solid #dbe5f3;border-top:3px solid var(--c);border-radius:11px;padding:12px;display:flex;flex-direction:column;gap:3px;}
+.lc-opt-t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:12.5px;color:var(--c);}
+.lc-opt>b{font-size:15px;}
+.lc-opt>small{font-size:11px;color:#64748b;flex:1;}
+.lc-opt>button{margin-top:8px;display:flex;justify-content:center;align-items:center;gap:7px;padding:9px;border:0;border-radius:8px;background:var(--c);color:#fff;font-weight:700;font-size:12px;cursor:pointer;}
+.lc-opt>button.on{filter:brightness(.8);}
+.lc-pp{display:none;margin-top:10px;}
+.lc-pp.on{display:block;}
+.lc-actbtn{background:#fff;color:#173461;}
+.lc-dd-item.danger{color:#dc2626;}
+@media(max-width:700px){
+#lcTabla>tbody>tr.lc-row>td:nth-child(2){grid-column:1/31;border-radius:13px 13px 0 0;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(15){grid-row:2;grid-column:1/31;border-radius:0;padding-top:0;}
+#lcTabla>tbody>tr.lc-row>td:nth-child(n+4):nth-child(-n+14):not(:nth-child(15)){grid-row:auto;grid-column:span 15;}
+}
 </style>
 <noscript><style>.erp-view-loader{display:none!important}</style></noscript>
 <div class="erp-view-loader" id="erpViewLoader" role="status" aria-live="polite">
@@ -1150,8 +1204,6 @@ hr.dv{border-top-color:#e8eef6;}
             </div>
         </div>
 
-        <div class="scroll-hint-mobile">← desliza horizontalmente →</div>
-
         <div class="lc-scroll">
         <table class="lc-tbl lc-tbl2" id="lcTabla">
             <thead>
@@ -1173,7 +1225,6 @@ hr.dv{border-top-color:#e8eef6;}
                     <th>Acciones</th>
                 </tr>
             </thead>
-            <tbody>
             @foreach($order->details as $item)
             @php
                 $pct = $item->cantidad_solicitada > 0
@@ -1241,6 +1292,7 @@ hr.dv{border-top-color:#e8eef6;}
                     $lcOctKeys[$ok] = $oNorm;
                 }
             @endphp
+                <tbody>
                 <tr class="lc-row" id="row-{{ $item->id }}" data-order-detail="{{ $item->id }}"
                     data-estado="{{ $lcEstK }}"
                     data-nombre="{{ $item->product->nombre }}"
@@ -1259,7 +1311,7 @@ hr.dv{border-top-color:#e8eef6;}
                     <td>
                         <div class="lc-prod">
                             <div class="lc-thumb">@if($lcThumb)<img src="{{ $lcThumb }}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('📦'))">@else 📦 @endif</div>
-                            <div class="lc-pname">{{ $item->product->nombre }}</div>
+                            <div><div class="lc-pname">{{ $item->product->nombre }}</div><div class="lc-psku">{{ $item->product->sku ?? '—' }}</div></div>
 
                         </div>
                     </td>
@@ -1344,17 +1396,19 @@ hr.dv{border-top-color:#e8eef6;}
 
                     <td>
                         <div class="lc-acts">
-                            <select class="lc-action-select" data-label-url="{{ route('orders.etiqueta.local', $item) }}" aria-label="Acciones del producto" onchange="lcAccionProducto(this, {{ $item->id }})">
-                                <option value="">Acciones…</option>
-                                @if($lcEsAdmin)
-                                    <option value="edit">Editar</option>
-                                    <option value="save">Guardar</option>
-                                    <option value="dates">Editar fechas</option>
-                                    <option value="delete">Borrar</option>
-                                @endif
-                                <option value="label">Imprimir etiqueta</option>
-                                <option value="picking">Imprimir picking</option>
-                            </select>
+                            <div class="lc-dd" id="lcDdP-{{ $item->id }}">
+                                <button type="button" class="lc-btn sm lc-actbtn" onclick="lcDD('lcDdP-{{ $item->id }}',event)">⋯ Acciones <svg class="lc-i"><use href="#lc-chev"/></svg></button>
+                                <div class="lc-dd-menu" onclick="event.stopPropagation()">
+                                    @if($lcEsAdmin)
+                                    <button type="button" class="lc-dd-item" onclick="this.closest('.lc-dd').classList.remove('open');lcAccionProducto({value:'edit',dataset:{labelUrl:'{{ route('orders.etiqueta.local', $item) }}'}},{{ $item->id }})"><svg class="lc-i"><use href="#lc-pencil"/></svg> Editar</button>
+                                    <button type="button" class="lc-dd-item" onclick="this.closest('.lc-dd').classList.remove('open');lcAccionProducto({value:'save',dataset:{labelUrl:'{{ route('orders.etiqueta.local', $item) }}'}},{{ $item->id }})"><svg class="lc-i"><use href="#lc-save"/></svg> Guardar</button>
+                                    <button type="button" class="lc-dd-item" onclick="this.closest('.lc-dd').classList.remove('open');lcAccionProducto({value:'dates',dataset:{labelUrl:'{{ route('orders.etiqueta.local', $item) }}'}},{{ $item->id }})"><svg class="lc-i"><use href="#lc-cal"/></svg> Editar fechas</button>
+                                    <button type="button" class="lc-dd-item danger" onclick="this.closest('.lc-dd').classList.remove('open');lcAccionProducto({value:'delete',dataset:{labelUrl:'{{ route('orders.etiqueta.local', $item) }}'}},{{ $item->id }})"><svg class="lc-i"><use href="#lc-trash"/></svg> Borrar</button>
+                                    @endif
+                                    <button type="button" class="lc-dd-item" onclick="this.closest('.lc-dd').classList.remove('open');lcAccionProducto({value:'label',dataset:{labelUrl:'{{ route('orders.etiqueta.local', $item) }}'}},{{ $item->id }})"><svg class="lc-i"><use href="#lc-file"/></svg> Imprimir etiqueta</button>
+                                    <button type="button" class="lc-dd-item" onclick="this.closest('.lc-dd').classList.remove('open');lcAccionProducto({value:'picking',dataset:{labelUrl:'{{ route('orders.etiqueta.local', $item) }}'}},{{ $item->id }})"><svg class="lc-i"><use href="#lc-printer"/></svg> Imprimir picking</button>
+                                </div>
+                            </div>
                             @if($lcEsAdmin)
                                 <button type="button" class="lc-fechas" data-item-id="{{ $item->id }}" data-lote="{{ $loteItem ?? '' }}" data-fecha-produccion="{{ $item->fecha_produccion ? \Carbon\Carbon::parse($item->fecha_produccion)->format('Y-m-d') : '' }}" data-fecha-vencimiento="{{ $fechaVenc ? \Carbon\Carbon::parse($fechaVenc)->format('Y-m-d') : '' }}" onclick="abrirModalLoteDesdeBoton(this)" hidden></button>
                                 <form id="delete-{{ $item->id }}" method="POST" action="{{ route('orders.details.destroy',$item) }}" onsubmit="return confirm('¿Eliminar {{ addslashes($item->product->nombre) }}?')" style="display:none;">@csrf @method('DELETE')</form>
@@ -1363,18 +1417,43 @@ hr.dv{border-top-color:#e8eef6;}
                         </div>
                     </td>
                 </tr>
-                <tr class="lc-confirm-row" data-order-detail="{{ $item->id }}">
-                    <td colspan="14" style="padding:0 12px 10px;border-bottom:1px solid #e2e8f0;">
-                        <div class="distan-confirm-box" data-confirm-url="{{ route('preparation.confirmInformation', $item) }}" data-migrate-url="{{ route('preparation.migrateConfirmedInformation', $item) }}" data-csrf="{{ csrf_token() }}" data-requested="{{ $item->cantidad_solicitada }}" data-prepared="{{ $item->cantidad_preparada ?? 0 }}" data-is-admin="{{ $lcEsAdmin ? '1' : '0' }}"></div>
-                    </td>
-                </tr>
                 @php
                     $lcFefo = collect(data_get($fefoPorDetalle ?? collect(), $item->id . '.partidas', []));
                     $lcFefoFaltante = (float) data_get($fefoPorDetalle ?? collect(), $item->id . '.faltante', 0);
                 @endphp
+                @php
+                    $lcCons = collect(($suministrosDetalle ?? collect())->get($item->id, collect()));
+                    $lcCj = $lcCons->firstWhere('tipo_material', 'CAJA');
+                    $lcCjNom = $lcCj ? (collect($cajasInventario ?? [])->firstWhere('id', $lcCj->caja_id)->nombre ?? 'Caja registrada') : 'No utiliza caja';
+                    $lcNSep = $lcCons->where('tipo_material', 'SEPARADOR')->count();
+                    $lcP1 = $lcFefo->first();
+                @endphp
                 <tr class="lc-fefo-row" data-fefo-detail="{{ $item->id }}">
                     <td colspan="15">
-                        <details class="lc-fefo-details">
+                        <div class="lc-opts">
+                            <div class="lc-opt" style="--c:#0f766e">
+                                <span class="lc-opt-t">📍 Ubicaciones y asignación</span>
+                                <b>{{ number_format((float)$lcFefo->sum('cantidad_retirar'), 2) }} u. asignadas</b>
+                                <small>{{ $lcFefo->count() }} partida(s){{ $lcP1 ? ' · '.$lcP1->ubicacion : '' }}@if($lcFefoFaltante > 0) · Faltan {{ number_format($lcFefoFaltante, 2) }} u.@endif</small>
+                                <button type="button" onclick="lcPanel(this,'ubi')">{{ $lcEsAdmin ? 'Gestionar asignación' : 'Ver ubicaciones' }}</button>
+                            </div>
+                            @if($lcEsAdmin)
+                            <div class="lc-opt" style="--c:#1d4ed8">
+                                <span class="lc-opt-t">📦 Suministros opcionales</span>
+                                <b>{{ $lcCjNom }}</b>
+                                <small>Cantidad de cajas: {{ $lcCj->cantidad ?? 0 }} · {{ $lcNSep }} separador(es)</small>
+                                <button type="button" onclick="if(lcPanel(this,'sum')&&!document.getElementById('lc-separadores-{{ $item->id }}').children.length)lcAgregarSeparador({{ $item->id }})">＋ Agregar separador</button>
+                            </div>
+                            @endif
+                            <div class="lc-opt" style="--c:#9a4a12">
+                                <span class="lc-opt-t">🚚 Retiros reales</span>
+                                <b id="lcRetN-{{ $item->id }}">0 unidades</b>
+                                <small>Registra el retiro desde Mobile.</small>
+                                <button type="button" onclick="lcPanel(this,'ret')">🔍 Ver retiros</button>
+                            </div>
+                        </div>
+                        <div class="lc-pp" data-pp="ubi">
+                        <details class="lc-fefo-details" open>
                             <summary>📍 Ubicaciones de retiro · {{ $lcFefo->count() }} partida(s)
                                 <span class="lc-fefo-summary">{{ number_format((float)$lcFefo->sum('cantidad_retirar'), 2) }} u. asignadas</span>
                                 @if($lcFefoFaltante > 0)<span class="lc-fefo-warning">Faltan {{ number_format($lcFefoFaltante, 2) }} u.</span>@endif
@@ -1414,6 +1493,9 @@ hr.dv{border-top-color:#e8eef6;}
                                 </div>
                             </div>
                         @endif
+                        </div>
+                        <div class="lc-pp" data-pp="ret"><div class="lc-fefo-retired"><div class="lc-fefo-empty">Todavía no hay retiros reales registrados desde Mobile.</div></div></div>
+                        <div class="lc-pp" data-pp="sum">
                         @if($lcEsAdmin)
                             @php
                                 $lcConsumos = collect(($suministrosDetalle ?? collect())->get($item->id, collect()));
@@ -1471,10 +1553,16 @@ hr.dv{border-top-color:#e8eef6;}
                                 </div>
                             </template>
                         @endif
+                        </div>
                     </td>
                 </tr>
+                <tr class="lc-confirm-row" data-order-detail="{{ $item->id }}">
+                    <td colspan="14" style="padding:0 12px 10px;border-bottom:1px solid #e2e8f0;">
+                        <div class="distan-confirm-box" data-confirm-url="{{ route('preparation.confirmInformation', $item) }}" data-migrate-url="{{ route('preparation.migrateConfirmedInformation', $item) }}" data-csrf="{{ csrf_token() }}" data-requested="{{ $item->cantidad_solicitada }}" data-prepared="{{ $item->cantidad_preparada ?? 0 }}" data-is-admin="{{ $lcEsAdmin ? '1' : '0' }}"></div>
+                    </td>
+                </tr>
+                </tbody>
             @endforeach
-            </tbody>
         </table>
         </div>
         <div class="lc-empty" id="lcVacio">Ningún producto coincide con la búsqueda o el filtro.</div>
@@ -1896,6 +1984,7 @@ function lcFiltrar() {
         var okArm = !arm || (arm === '__sin__' ? !tr.dataset.armo : tr.dataset.armo === arm);
         var ok = (!q || (tr.dataset.search || '').indexOf(q) !== -1) && (!est || tr.dataset.estado === est) && okArm;
         tr.style.display = ok ? '' : 'none';
+        tr.parentElement.style.display = tr.style.display;
         if (ok) n++;
     });
     document.getElementById('lcVacio').style.display = n ? 'none' : 'block';
@@ -1917,6 +2006,15 @@ function lcAccionProducto(select, id) {
         if (button) abrirModalLoteDesdeBoton(button);
         else alert('La edición de fechas no está disponible para esta línea.');
     }
+}
+/* Abre/cierra el detalle de cada tarjeta. Devuelve true si quedó abierto. */
+function lcPanel(btn, name) {
+    var td = btn.closest('td'), pane = td.querySelector('[data-pp="' + name + '"]');
+    var abrir = !pane.classList.contains('on');
+    td.querySelectorAll('.lc-pp').forEach(function (p) { p.classList.remove('on'); });
+    td.querySelectorAll('.lc-opt > button').forEach(function (b) { b.classList.remove('on'); });
+    if (abrir) { pane.classList.add('on'); btn.classList.add('on'); }
+    return abrir;
 }
 function lcPicking() {
     var w = window.open('', '_blank');
