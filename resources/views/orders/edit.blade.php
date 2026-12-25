@@ -438,16 +438,20 @@ hr.dv{border:none;border-top:1px solid #f1f5f9;}
 ══════════════════════════════ */
 .pm-overlay {
     display:none; position:fixed; inset:0;
-    background:rgba(0,0,0,.45); z-index:1000;
-    align-items:center; justify-content:center; padding:16px;
+    background:rgba(15,23,42,.62); z-index:2147483000 !important;
+    align-items:center; justify-content:center; padding:clamp(10px,2vw,24px);
+    isolation:isolate; overscroll-behavior:contain;
 }
 .pm-overlay.open { display:flex; }
 .pm-modal {
-    background:#fff; border-radius:14px;
-    width:480px; max-width:100%; max-height:90vh;
-    overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.2);
-    animation:mIn .16s ease;
+    background:#fff; border-radius:16px;
+    width:min(760px, calc(100vw - 24px)); max-width:100%;
+    max-height:min(92vh, 920px); max-height:min(92dvh, 920px);
+    overflow-y:auto; overscroll-behavior:contain;
+    box-shadow:0 24px 80px rgba(0,0,0,.32);
+    animation:mIn .16s ease; position:relative; z-index:1;
 }
+@media(max-width:640px){.pm-overlay{align-items:flex-end;padding:0}.pm-modal{width:100%;max-height:94dvh;border-radius:18px 18px 0 0}.pm-body{padding:13px}.pm-kpis{gap:6px}.pm-kpi{padding:7px 5px}}
 @keyframes mIn{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
 .pm-header {
     padding:14px 18px; display:flex; align-items:center;
@@ -1485,17 +1489,20 @@ html, body {
         return (int) round(fmod($n * 137.508, 360));
     };
 
-    // Pérdida = pendiente × precio unitario, cuando el despacho está confirmado
-    // o cuando el producto no tiene stock (stock 0) y aún queda pendiente.
-    $ocMontoPerdida = (float) $order->details->sum(function ($d) {
-        $despachado = (float) $d->cantidad_despachada;
-        $pendiente = max((float) $d->cantidad_solicitada - $despachado, 0);
+    // Pérdida valorizada: si el despacho fue confirmado, todo lo pendiente
+    // se considera pérdida. Si no, solo se valoriza la parte que excede el
+    // stock disponible actual. Así también se contemplan faltantes parciales.
+    $ocMontoPerdida = round((float) $order->details->sum(function ($d) {
+        $despachado = (float) ($d->cantidad_despachada ?? 0);
+        $pendiente = max((float) ($d->cantidad_solicitada ?? 0) - $despachado, 0);
+        if ($pendiente <= 0) return 0;
         $confirmado = (bool) ($d->despacho_confirmado ?? false);
         $stockRaw = $d->product->stock ?? null;
-        $sinStock = $stockRaw !== null && (float) $stockRaw <= 0 && $pendiente > 0;
-        if (!$confirmado && !$sinStock) return 0;
-        return round($pendiente * (float) $d->precio_unitario, 2);
-    });
+        $unidadesPerdidas = $confirmado
+            ? $pendiente
+            : ($stockRaw !== null ? max($pendiente - max((float) $stockRaw, 0), 0) : 0);
+        return round($unidadesPerdidas * (float) ($d->precio_unitario ?? 0), 2);
+    }), 2);
     $ocAvance  = $ocSumSol > 0 ? round(($ocSumDesp / $ocSumSol) * 100, 1) : 0;
 
     $ocMaxNum = $paletas->keys()->map(fn($k) => (int) preg_replace('/\D/', '', (string) $k))->max() ?? 0;
@@ -1871,6 +1878,30 @@ html, body {
 .oc-reservation-panel [data-reservation-content] input[type="number"]{width:130px !important;max-width:100%;height:40px;padding:8px 10px !important;font-size:14px;border:1px solid #cbd5e1 !important;border-radius:8px !important;}
 .oc-reservation-panel [data-reservation-content] [data-save-reservation]{min-height:42px;padding:0 20px;font-size:13px;font-weight:700;}
 @media(max-width:700px){.oc-panel > .oc-reservation-panel{padding:14px !important;}.oc-reservation-panel [data-reservation-content] input[type="number"]{width:105px !important;}}
+
+/* Vista de productos en cuadrícula: imagen + SKU, estado por color. */
+.oc-view-switch{display:flex;align-items:center;border:1px solid var(--oc-line);border-radius:9px;overflow:hidden;background:#fff}
+.oc-view-switch button{width:38px;height:36px;border:0;background:#fff;color:#475569;font-size:18px;cursor:pointer}
+.oc-view-switch button.on{background:#1d4ed8;color:#fff}
+.oc-product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;padding:16px}
+.oc-product-tile{position:relative;min-height:150px;border:2px solid var(--tile-color,#dc2626);border-radius:14px;background:var(--tile-bg,#fff1f2);padding:12px 9px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;color:#0f172a;transition:transform .14s,box-shadow .14s;font:inherit}
+.oc-product-tile:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(15,23,42,.12)}
+.oc-product-tile .oc-tile-photo{width:76px;height:76px;border-radius:10px;background:rgba(255,255,255,.75);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.oc-product-tile img{width:100%;height:100%;object-fit:contain}
+.oc-product-tile .oc-tile-noimg{font-size:30px}
+.oc-product-tile strong{font-size:14px;font-weight:850;letter-spacing:.02em}
+.oc-product-tile .oc-tile-state{position:absolute;right:8px;top:8px;width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:var(--tile-color);color:#fff;font-weight:900;font-size:14px}
+.oc-product-tile.is-complete{--tile-color:#16a34a;--tile-bg:#dcfce7}
+.oc-product-tile.is-partial{--tile-color:#eab308;--tile-bg:#fef9c3}
+.oc-product-tile.is-pending{--tile-color:#dc2626;--tile-bg:#fee2e2}
+.oc-product-tile.is-blocked{filter:saturate(.8)}
+.oc-product-tile:disabled{cursor:not-allowed;opacity:.78;transform:none;box-shadow:none}
+.oc-product-tile .oc-tile-lock{font-size:9px;font-weight:800;color:#991b1b;background:#fff;border:1px solid #fecaca;border-radius:99px;padding:2px 6px}
+.oc-grid-empty{padding:24px;text-align:center;color:#64748b}
+.oc-main:not(.oc-list-view) .oc-pane[data-pane="productos"] .oc-scroll{display:none}
+.oc-main.oc-list-view .oc-product-grid,.oc-main.oc-list-view .oc-grid-empty{display:none}
+.oc-main.oc-list-view .oc-pane[data-pane="productos"] .oc-scroll{display:block}
+@media(max-width:560px){.oc-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:11px}.oc-product-tile{min-height:135px}.oc-product-tile .oc-tile-photo{width:68px;height:68px}}
 </style>
 
 {{-- ══════════ CABECERA ══════════ --}}
@@ -2044,15 +2075,7 @@ html, body {
     </div>
 </div>
 
-{{-- ══════════ ESCÁNER (mismo id="scanner") ══════════ --}}
-<div class="oc-scan">
-    <div style="width:10px;height:10px;border-radius:50%;background:#22c55e;flex-shrink:0;animation:pulse 1.5s infinite;"></div>
-    <div style="flex:1;">
-        <div class="scanner-label">📡 Escanear código de barras</div>
-        <input type="text" id="scanner" class="scanner-input" placeholder="Escanea o escribe el código...">
-    </div>
-    <div class="oc-scan-hint">Enter para<br>confirmar</div>
-</div>
+{{-- Escáner retirado: el despacho se gestiona desde el detalle del producto. --}}
 
 {{-- ══════════ IMPORTAR / AGREGAR (formularios originales, se abren desde "Acciones") ══════════ --}}
 <div class="oc-accpanel" id="ocAccPanel">
@@ -2180,6 +2203,10 @@ html, body {
                 </div>
             </div>
 
+            <div class="oc-view-switch" role="group" aria-label="Vista de productos">
+                <button type="button" class="on" data-oc-view="grid" onclick="ocCambiarVistaProductos('grid',this)" title="Cuadrícula">▦</button>
+                <button type="button" data-oc-view="list" onclick="ocCambiarVistaProductos('list',this)" title="Lista detallada">☰</button>
+            </div>
             <button type="button" class="oc-btn" style="color:#334155;" onclick="ocTogglePanel()"><svg class="oc-i"><use href="#oc-sliders"/></svg> Acciones <svg class="oc-i"><use href="#oc-chev"/></svg></button>
         </div>
     </div>
@@ -2205,6 +2232,8 @@ html, body {
                 @endforelse
             </div>
         </section>
+        <div class="oc-product-grid" id="ocProductGrid" aria-label="Productos de la orden"></div>
+        <div class="oc-grid-empty" id="ocGridEmpty" hidden>No hay productos que coincidan con los filtros.</div>
         <div class="oc-scroll oc-scroll-sticky">
             <table class="oc-tbl" id="ocTabla">
                 <thead>
@@ -2256,10 +2285,11 @@ html, body {
                         $ocDespachoConfirmado = (bool) ($detail->despacho_confirmado ?? false);
                         $ocPerdidaConfirmada = $ocDespachoConfirmado && $ocSol > 0 && $ocDesp <= 0;
 
-                        // Stock cero: fila en rojo mientras quede pendiente por despachar
+                        // Marcar faltante cuando el stock disponible no cubre lo pendiente.
                         $ocStockRaw  = $detail->product->stock ?? null;
                         $ocStockCero = $ocStockRaw !== null && (float) $ocStockRaw <= 0;
-                        $ocSinStock  = $ocStockCero && $ocPend > 0;
+                        $ocStockInsuficiente = $ocStockRaw !== null && (float) $ocStockRaw + 0.000001 < $ocPend;
+                        $ocSinStock  = $ocStockInsuficiente && $ocPend > 0;
                         $ocPalH      = $ocPalHue($detail->paleta);
 
                         $ocLotesDespachados = collect($detail->lotes_despachados ?? []);
@@ -2288,6 +2318,9 @@ html, body {
                         data-order-detail="{{ $detail->id }}"
                         data-perdida-confirmada="{{ $ocDespachoConfirmado ? '1' : '0' }}"
                         data-stock-cero="{{ $ocStockCero ? '1' : '0' }}"
+                        data-stock-actual="{{ $ocStockRaw !== null ? (float) $ocStockRaw : '' }}"
+                        data-stock-insuficiente="{{ $ocStockInsuficiente ? '1' : '0' }}"
+                        data-pendiente="{{ number_format($ocPend, 3, '.', '') }}"
                         data-barcode="{{ $detail->product->barcode }}"
                         data-box-barcode="{{ $detail->product->box_barcode }}"
                         data-estado="{{ $s }}"
@@ -2418,13 +2451,10 @@ html, body {
                         <td class="oc-num" style="font-weight:700;white-space:nowrap;">S/ {{ number_format($detail->cantidad_despachada * $detail->precio_unitario,2) }}</td>
 
                         @php
-                            $ocPerdidaItem = ((bool) ($detail->despacho_confirmado ?? false) || $ocSinStock)
-                                ? round(
-                                    max((float) $detail->cantidad_solicitada - (float) $detail->cantidad_despachada, 0)
-                                    * (float) $detail->precio_unitario,
-                                    2
-                                )
-                                : 0;
+                            $ocUnidadesPerdidasItem = (bool) ($detail->despacho_confirmado ?? false)
+                                ? $ocPend
+                                : ($ocStockRaw !== null ? max($ocPend - max((float) $ocStockRaw, 0), 0) : 0);
+                            $ocPerdidaItem = round($ocUnidadesPerdidasItem * (float) $detail->precio_unitario, 2);
                         @endphp
                         <td class="oc-num" style="font-weight:800;white-space:nowrap;color:#dc2626;background:#fef2f2;">
                             S/ {{ number_format($ocPerdidaItem, 2) }}
@@ -2766,7 +2796,7 @@ html, body {
             <span>IGV (18%) <b>S/ {{ number_format($order->igv,2) }}</b></span>
             <span class="tot">Total <b>S/ {{ number_format($order->total,2) }}</b></span>
             <span style="color:#dc2626;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;font-weight:700;">
-                Total de pérdida <b style="margin-left:8px;">S/ {{ number_format($ocMontoPerdida,2) }}</b>
+                Total de pérdida <b data-oc-total-perdida style="margin-left:8px;">S/ {{ number_format($ocMontoPerdida,2) }}</b>
             </span>
         </div>
     </div>
@@ -2798,7 +2828,7 @@ html, body {
                 <div class="pm-title" id="pmTitle"></div>
                 <div class="pm-sub" id="pmSub"></div>
             </div>
-            <button class="pm-close" onclick="document.getElementById('pmOverlay').classList.remove('open')">✕</button>
+            <button type="button" class="pm-close" onclick="cerrarPaletaModal()" aria-label="Cerrar detalle de paleta">✕</button>
         </div>
         <div class="pm-body">
 
@@ -3077,7 +3107,7 @@ html, body {
         ">
             <div style="font-size:13px;font-weight:800;color:#991b1b;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:9px 12px;">
                 Total de pérdida por productos no despachados:
-                <span style="font-size:15px;white-space:nowrap;">S/ {{ number_format($ocMontoPerdida, 2) }}</span>
+                <span data-oc-total-perdida style="font-size:15px;white-space:nowrap;">S/ {{ number_format($ocMontoPerdida, 2) }}</span>
             </div>
 
             <button
@@ -3226,36 +3256,7 @@ html, body {
 </div>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script>
-// ── Scanner ──────────────────────────────────────────────────────────────
-let scanner = document.getElementById('scanner');
-scanner.addEventListener('keydown', function(e){
-    if(e.key !== 'Enter') return;
-    e.preventDefault();
-    let codigo = this.value.trim();
-    if(!codigo) return;
-    let card = document.querySelector(
-        '[data-barcode="' + codigo + '"], [data-box-barcode="' + codigo + '"]');
-    if(card){
-        card.scrollIntoView({ behavior:'smooth', block:'center' });
-        card.style.boxShadow = "0 0 0 3px #2563eb";
-        setTimeout(() => { card.style.boxShadow = ""; }, 1500);
-        let barcode = card.dataset.barcode;
-        let input = document.getElementById('despachado-' + barcode);
-        if(input){ input.focus(); input.select(); }
-        this.value = '';
-        return;
-    }
-    fetch(`/api/producto/${codigo}`)
-        .then(res => res.json())
-        .then(producto => {
-            if(!producto){ alert('Producto no encontrado'); return; }
-            let select = document.querySelector('[name=product_id]');
-            select.value = producto.id;
-            document.querySelector('[name=precio_unitario]').value = producto.precio ?? 0;
-            document.querySelector('[name=cantidad_solicitada]').focus();
-        });
-    this.value = '';
-});
+// Escáner retirado; se conserva el flujo de edición y despacho manual.
 
 // ── Límite de ítems por paleta ─────────────────────────────────────────
 const paletaCounts = {!! $paletaCounts->toJson() !!};
@@ -3441,13 +3442,19 @@ function abrirPaleta(nombre, nItems, totUds, despUds, pesoKg, pct, fillColor, it
         displayValue:true
     });
 
-    document.getElementById('pmOverlay').classList.add('open');
+    const overlay = document.getElementById('pmOverlay');
+    if (overlay && overlay.parentElement !== document.body) document.body.appendChild(overlay);
+    if (overlay) overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
 }
 
+function cerrarPaletaModal() {
+    const overlay = document.getElementById('pmOverlay');
+    if (overlay) overlay.classList.remove('open');
+    document.body.style.overflow = '';
+}
 function cerrarPaleta(e) {
-    if (e.target.id === 'pmOverlay') {
-        document.getElementById('pmOverlay').classList.remove('open');
-    }
+    if (e && e.target && e.target.id === 'pmOverlay') cerrarPaletaModal();
 }
 // =========================================================
 // VISOR 3D DE PALETA — ARMADO MANUAL
@@ -5426,8 +5433,16 @@ function ocLimpiar(){
 }
 function ocTogglePanel(){ document.getElementById('ocAccPanel')?.classList.toggle('open'); }
 function ocIrEscaner(){
-    const el=document.getElementById('scanner');
-    if(el){el.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>el.focus(),300);}
+    const grid=document.getElementById('ocProductGrid');
+    const first=Array.from(document.querySelectorAll('#ocTabla tbody tr.oc-row'))
+        .find(row => (row.dataset.estado||'').toUpperCase() !== 'COMPLETO');
+    if(first){
+        ocCambiarVistaProductos('list');
+        const id=first.dataset.orderDetail;
+        if(id) ocEditar(id);
+        return;
+    }
+    if(grid) grid.scrollIntoView({behavior:'smooth',block:'center'});
 }
 function ocNuevaPaleta(){
     const b=document.getElementById('ocNuevaPaleta');
@@ -5556,10 +5571,16 @@ document.getElementById('modalResumenOrden')?.addEventListener('click', function
         }
 
         // Actualiza el importe de pérdida en pantalla con los valores editados.
-        const perdida = confirmado || marcarRojo || perdidaParcial
-            ? Math.max(solicitado - despachado, 0) * precio
-            : 0;
-        const perdidaCell = row.children[15];
+        const pendiente = Math.max(solicitado - despachado, 0);
+        const stockRaw = row.dataset.stockActual;
+        const stockDisponible = stockRaw === '' || stockRaw == null ? null : Math.max(parseFloat(stockRaw) || 0, 0);
+        const unidadesPerdidas = confirmado
+            ? pendiente
+            : (stockDisponible !== null ? Math.max(pendiente - stockDisponible, 0) : 0);
+        const perdida = unidadesPerdidas * precio;
+        row.dataset.perdida = perdida.toFixed(2);
+        row.dataset.pendiente = pendiente.toFixed(3);
+        const perdidaCell = row.children[16];
         if (perdidaCell) {
             const importe = new Intl.NumberFormat('es-PE', {
                 minimumFractionDigits: 2,
@@ -5567,6 +5588,11 @@ document.getElementById('modalResumenOrden')?.addEventListener('click', function
             }).format(perdida);
             perdidaCell.textContent = 'S/ ' + importe;
         }
+        const totalPerdida = Array.from(document.querySelectorAll('#ocTabla tbody tr.oc-row'))
+            .reduce((sum, itemRow) => sum + (parseFloat(itemRow.dataset.perdida) || 0), 0);
+        document.querySelectorAll('[data-oc-total-perdida]').forEach(el => {
+            el.textContent = 'S/ ' + new Intl.NumberFormat('es-PE', {minimumFractionDigits:2, maximumFractionDigits:2}).format(totalPerdida);
+        });
     }
 
     document.addEventListener('input', function (event) {
@@ -5651,6 +5677,97 @@ function ocMarcarCierreCargando(form){
     }
     return true;
 }
+</script>
+
+<script>
+(function(){
+    const main = document.querySelector('.oc-main');
+    const grid = document.getElementById('ocProductGrid');
+    const empty = document.getElementById('ocGridEmpty');
+    const table = document.getElementById('ocTabla');
+    if(!main || !grid || !table) return;
+
+    function paintTile(tile,row){
+        const state=(row.dataset.estado||'').toUpperCase();
+        tile.classList.remove('is-complete','is-partial','is-pending','is-blocked');
+        if(state==='COMPLETO') tile.classList.add('is-complete');
+        else if(state==='PARCIAL') tile.classList.add('is-partial');
+        else tile.classList.add('is-pending');
+        const blocked=row.dataset.stockInsuficiente==='1';
+        tile.classList.toggle('is-blocked',blocked);
+        tile.disabled=blocked;
+        tile.dataset.stockInsuficiente=blocked?'1':'0';
+        tile.querySelector('.oc-tile-state').textContent=state==='COMPLETO'?'✓':(state==='PARCIAL'?'◷':'!');
+        const lock=tile.querySelector('.oc-tile-lock');
+        if(lock) lock.hidden=!blocked;
+        tile.title=blocked?'Stock insuficiente para cubrir la cantidad pendiente':'Abrir detalle del producto';
+    }
+
+    Array.from(table.querySelectorAll('tbody tr.oc-row')).forEach(row=>{
+        const id=row.dataset.orderDetail;
+        const img=row.querySelector('.oc-thumb img');
+        const sku=(row.children[2]?.textContent||row.dataset.barcode||'SKU').trim();
+        const tile=document.createElement('button');
+        tile.type='button';
+        tile.className='oc-product-tile';
+        tile.dataset.detailId=id;
+        tile.innerHTML='<span class="oc-tile-state">!</span><span class="oc-tile-photo"></span><strong></strong><span class="oc-tile-lock" hidden>STOCK INSUFICIENTE</span>';
+        const photo=tile.querySelector('.oc-tile-photo');
+        if(img){const copy=img.cloneNode(true);copy.removeAttribute('loading');photo.appendChild(copy)}
+        else {const fallback=document.createElement('span');fallback.className='oc-tile-noimg';fallback.textContent='📦';photo.appendChild(fallback)}
+        tile.querySelector('strong').textContent=sku;
+        tile.addEventListener('click',()=>{
+            // Se conserva el detalle original de la fila y sus formularios; se abre en vista lista.
+            ocCambiarVistaProductos('list');
+            ocVer(id);
+        });
+        grid.appendChild(tile);
+        paintTile(tile,row);
+        new MutationObserver(()=>paintTile(tile,row)).observe(row,{attributes:true,attributeFilter:['data-estado','data-stock-insuficiente','data-pendiente']});
+    });
+
+    window.ocCambiarVistaProductos=function(view,button){
+        main.classList.toggle('oc-list-view',view==='list');
+        document.querySelectorAll('[data-oc-view]').forEach(b=>b.classList.toggle('on',b.dataset.ocView===view));
+        if(view==='list') document.getElementById('ocTabla')?.scrollIntoView({behavior:'smooth',block:'start'});
+    };
+
+    const baseFilter=window.ocFiltrar;
+    if(typeof baseFilter==='function'){
+        window.ocFiltrar=function(){
+            baseFilter();
+            let visible=0;
+            grid.querySelectorAll('.oc-product-tile').forEach(tile=>{
+                const row=document.querySelector('#ocTabla tbody tr.oc-row[data-order-detail="'+tile.dataset.detailId+'"]');
+                const show=!!row && row.style.display!=='none';
+                tile.hidden=!show;
+                if(show) visible++;
+            });
+            if(empty) empty.hidden=visible!==0;
+        };
+    }
+
+    // Actualizar color y bloqueo visual tras cambios de cantidad en formularios.
+    document.addEventListener('input',function(e){
+        if(!['cantidad_solicitada','cantidad_despachada'].includes(e.target.name)) return;
+        const form=e.target.closest('form[data-detail-form]');
+        const detail=form?.closest('.oc-detail');
+        const id=detail?.dataset.orderDetail;
+        const row=id?document.querySelector('.oc-row[data-order-detail="'+id+'"]'):null;
+        const tile=id?grid.querySelector('[data-detail-id="'+id+'"]'):null;
+        if(!row||!tile) return;
+        const sol=parseFloat(form.querySelector('[name="cantidad_solicitada"]')?.value)||0;
+        const desp=parseFloat(form.querySelector('[name="cantidad_despachada"]')?.value)||0;
+        row.dataset.estado=sol>0&&desp>=sol?'COMPLETO':(desp>0?'PARCIAL':'INCOMPLETO');
+        const stock=row.dataset.stockActual===''?null:Math.max(parseFloat(row.dataset.stockActual)||0,0);
+        row.dataset.stockInsuficiente=stock!==null && Math.max(sol-desp,0)>stock?'1':'0';
+        paintTile(tile,row);
+    });
+
+    document.addEventListener('keydown',function(e){if(e.key==='Escape') cerrarPaletaModal();});
+    // Vista inicial: cuadrícula de productos.
+    ocCambiarVistaProductos('grid');
+})();
 </script>
 
 @endsection
