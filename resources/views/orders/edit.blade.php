@@ -1904,12 +1904,13 @@ html, body {
 @media(max-width:560px){.oc-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:11px}.oc-product-tile{min-height:135px}.oc-product-tile .oc-tile-photo{width:68px;height:68px}}
 
 
-/* Modal de detalle de producto abierto desde la cuadrícula.
-   Mantiene el detalle original y sus formularios; no interviene en el modal de paletas. */
-.oc-product-modal-overlay{position:fixed;inset:0;z-index:100500;display:none;align-items:flex-start;justify-content:center;padding:14px 12px 24px;background:rgba(15,23,42,.58);backdrop-filter:blur(2px);overflow-y:auto;}
+/* Modal de producto: composición propia, independiente de la tabla original.
+   Se traslada únicamente .oc-panel al contenedor; la fila permanece en la tabla.
+   No modifica ni comparte estilos con el modal de paletas. */
+.oc-product-modal-overlay{position:fixed;inset:0;z-index:100500;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.58);backdrop-filter:blur(2px);overflow:auto;}
 .oc-product-modal-overlay.is-open{display:flex;}
-.oc-product-modal{width:min(1060px,calc(100vw - 24px));max-height:calc(100vh - 28px);margin:auto 0;background:#f7fafc;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 24px 70px rgba(15,23,42,.38);overflow:hidden;display:flex;flex-direction:column;}
-.oc-product-modal-head{display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 16px;background:#173461;color:#fff;}
+.oc-product-modal{width:min(820px,calc(100vw - 32px));max-height:calc(100vh - 32px);margin:auto;background:#f7fafc;border:1px solid #cbd5e1;border-radius:14px;box-shadow:0 24px 70px rgba(15,23,42,.38);overflow:hidden;display:flex;flex-direction:column;}
+.oc-product-modal-head{display:flex;align-items:center;gap:12px;min-height:68px;padding:12px 16px;background:#173461;color:#fff;flex:0 0 auto;}
 .oc-product-modal-photo{width:48px;height:48px;flex:0 0 48px;border-radius:9px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#334155;font-size:25px;}
 .oc-product-modal-photo img{width:100%;height:100%;object-fit:contain;}
 .oc-product-modal-heading{min-width:0;flex:1;}
@@ -1918,38 +1919,50 @@ html, body {
 .oc-product-modal-status{display:inline-flex;align-items:center;margin-top:4px;padding:2px 7px;border-radius:99px;background:#dbeafe;color:#1e40af;font-size:9px;font-weight:800;}
 .oc-product-modal-close{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:8px;background:rgba(255,255,255,.16);color:#fff;font-size:21px;cursor:pointer;}
 .oc-product-modal-close:hover{background:rgba(255,255,255,.26);}
-.oc-product-modal-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:9px 10px 4px;background:#f7fafc;}
+.oc-product-modal-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:9px 10px 4px;background:#f7fafc;flex:0 0 auto;}
 .oc-product-modal-metric{min-width:0;min-height:56px;padding:8px 9px;border:1px solid #dbe3ec;border-radius:9px;background:#fff;}
 .oc-product-modal-metric span{display:block;margin-bottom:5px;color:#64748b;font-size:9px;font-weight:700;}
 .oc-product-modal-metric b{display:block;color:#172033;font-size:13px;font-weight:850;overflow-wrap:anywhere;}
 .oc-product-modal-metric:nth-child(3) b{color:#d97706;}
 .oc-product-modal-metric:nth-child(4) b{color:#dc2626;}
-.oc-product-modal-meta{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:5px 12px 10px;background:#f7fafc;}
+.oc-product-modal-meta{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:5px 12px 10px;background:#f7fafc;flex:0 0 auto;}
 .oc-product-modal-meta div{min-width:0;font-size:10px;color:#64748b;}
 .oc-product-modal-meta b{display:block;margin-top:2px;color:#334155;font-size:10px;font-weight:650;overflow-wrap:anywhere;}
-.oc-product-modal-body{min-height:0;overflow:auto;padding:0 9px 10px;background:#f7fafc;}
-.oc-product-modal-body table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;}
-.oc-product-modal-body .oc-detail{display:table-row!important;}
-.oc-product-modal-body .oc-detail>td{padding:0!important;border:0!important;background:transparent!important;}
-.oc-product-modal-body .oc-panel{display:grid;grid-template-columns:minmax(0,1fr)!important;gap:10px;width:100%;}
-.oc-product-modal-body .oc-panel>.info-strip.oc-info-grid{grid-column:1;grid-row:auto;display:none!important;}
-.oc-product-modal-body .oc-panel>.distan-confirm-box{grid-column:1;}
-.oc-product-modal-body .oc-panel>.oc-form{grid-column:1;}
-.oc-product-modal-body .oc-panel>.oc-reservation-panel{grid-column:1;}
-.oc-product-modal-body .oc-form{grid-template-columns:repeat(4,minmax(0,1fr));}
-.oc-product-modal-body .oc-form .fields-box.oc-fields-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
-.oc-product-modal-body .oc-reservation-panel{margin-top:0!important;}
-.oc-product-modal-body .oc-detail.oc-readonly .oc-form input:not([type=hidden]),.oc-product-modal-body .oc-detail.oc-readonly .oc-form select{pointer-events:none;}
+.oc-product-modal-body{display:block;min-height:0;overflow:auto;padding:0 10px 12px;background:#f7fafc;overscroll-behavior:contain;}
+.oc-product-modal-content{display:block;width:100%;min-width:0;}
+.oc-product-modal-content>.oc-panel{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px;width:100%;min-width:0;margin:0;padding:0;align-items:stretch;}
+.oc-product-modal-content .oc-panel>.info-strip.oc-info-grid{display:grid!important;grid-column:1!important;grid-row:auto!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%;min-width:0;margin:0;}
+.oc-product-modal-content .oc-panel>.distan-confirm-box,.oc-product-modal-content .oc-panel>.oc-form,.oc-product-modal-content .oc-panel>.oc-reservation-panel{grid-column:1!important;grid-row:auto!important;width:100%;min-width:0;}
+/* La apertura del producto es de consulta. Los formularios solo aparecen al pulsar Editar. */
+.oc-product-modal-content .oc-form,.oc-product-modal-content .oc-reservation-panel,.oc-product-modal-content .distan-confirm-box{display:none!important;}
+.oc-product-modal-content.is-editing .oc-form{display:grid!important;}
+.oc-product-modal-content.is-editing .oc-reservation-panel,.oc-product-modal-content.is-editing .distan-confirm-box{display:block!important;}
+.oc-product-modal-content.is-editing .oc-product-readonly-summary{display:none!important;}
+.oc-product-readonly-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;}
+.oc-product-readonly-card{min-width:0;padding:13px;border:1px solid #dbe5ef;border-radius:11px;background:#fff;}
+.oc-product-readonly-card h4{margin:0 0 9px;color:#1e3a5f;font-size:12px;font-weight:850;}
+.oc-product-readonly-line{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #eef2f7;font-size:11px;color:#64748b;}
+.oc-product-readonly-line:last-child{border-bottom:0;}
+.oc-product-readonly-line b{color:#1e293b;text-align:right;overflow-wrap:anywhere;}
+.oc-product-modal-actions{display:flex;align-items:center;gap:8px;margin-left:auto;}
+.oc-product-modal-edit{border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:8px 13px;background:#fff;color:#173461;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;}
+.oc-product-modal-edit:hover{background:#eaf2ff;}
+.oc-product-modal-content .oc-form .fields-box.oc-fields-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%;min-width:0;}
+.oc-product-modal-content .oc-supplies-editor{width:100%;min-width:0;}
+.oc-product-modal-content .oc-reservation-panel{margin-top:0!important;width:100%;min-width:0;}
+.oc-product-modal-content .oc-reservation-panel [data-reservation-content]{overflow-x:auto;}
+.oc-product-modal-content .oc-detail.oc-readonly .oc-form input:not([type=hidden]),.oc-product-modal-content .oc-detail.oc-readonly .oc-form select{pointer-events:none;}
 @media(max-width:760px){
- .oc-product-modal-overlay{padding:8px 6px;}
+ .oc-product-modal-overlay{align-items:flex-start;padding:8px 6px;}
  .oc-product-modal{width:calc(100vw - 12px);max-height:calc(100vh - 16px);border-radius:11px;}
  .oc-product-modal-head{padding:10px;gap:9px;}
  .oc-product-modal-photo{width:42px;height:42px;flex-basis:42px;}
  .oc-product-modal-heading strong{font-size:12px;}
  .oc-product-modal-metrics{grid-template-columns:repeat(3,minmax(0,1fr));}
  .oc-product-modal-meta{grid-template-columns:repeat(3,minmax(0,1fr));}
- .oc-product-modal-body .oc-form{grid-template-columns:1fr 1fr;}
- .oc-product-modal-body .oc-form .fields-box.oc-fields-grid{grid-template-columns:1fr 1fr!important;}
+ .oc-product-modal-content .oc-panel>.info-strip.oc-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+ .oc-product-modal-content .oc-form .fields-box.oc-fields-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+ .oc-product-modal-content .oc-supplies-editor{grid-template-columns:minmax(0,1fr)!important;}
 }
 </style>
 
@@ -5826,29 +5839,78 @@ function ocMarcarCierreCargando(form){
         ocProductModal.innerHTML = '<section class="oc-product-modal" role="dialog" aria-modal="true" aria-labelledby="ocProductModalTitle">' +
             '<header class="oc-product-modal-head"><div class="oc-product-modal-photo" id="ocProductModalPhoto">📦</div>' +
             '<div class="oc-product-modal-heading"><strong id="ocProductModalTitle">Detalle del producto</strong><small id="ocProductModalSku"></small><span class="oc-product-modal-status" id="ocProductModalStatus"></span></div>' +
-            '<button type="button" class="oc-product-modal-close" id="ocProductModalClose" aria-label="Cerrar detalle">×</button></header>' +
+            '<div class="oc-product-modal-actions"><button type="button" class="oc-product-modal-edit" id="ocProductModalEdit">Editar</button>' +
+            '<button type="button" class="oc-product-modal-close" id="ocProductModalClose" aria-label="Cerrar detalle">×</button></div></header>' +
             '<div class="oc-product-modal-metrics" id="ocProductModalMetrics"></div>' +
             '<div class="oc-product-modal-meta" id="ocProductModalMeta"></div>' +
-            '<div class="oc-product-modal-body"><table><tbody id="ocProductModalBody"></tbody></table></div></section>';
+            '<div class="oc-product-modal-body"><div class="oc-product-modal-content" id="ocProductModalBody"></div></div></section>';
         document.body.appendChild(ocProductModal);
     }
     const ocModalBody = ocProductModal.querySelector('#ocProductModalBody');
+    let ocModalEditing = false;
+    const ocModalEditButton = ocProductModal.querySelector('#ocProductModalEdit');
+    function ocSetModalMode(editing){
+        ocModalEditing=!!editing;
+        ocModalBody.classList.toggle('is-editing',ocModalEditing);
+        ocModalEditButton.textContent=ocModalEditing?'Volver a consulta':'Editar';
+        ocModalEditButton.setAttribute('aria-pressed',ocModalEditing?'true':'false');
+        if(ocModalOrigin?.id) ocSetReadOnly(ocModalOrigin.id,!ocModalEditing);
+    }
     const ocCerrarModalProducto = ()=>{
         if(!ocModalOrigin || !ocModalPlaceholder) { ocProductModal.classList.remove('is-open'); return; }
-        const detail=ocModalOrigin.detail;
-        detail.classList.remove('open');
-        ocModalPlaceholder.parentNode?.insertBefore(detail,ocModalPlaceholder.nextSibling);
+        const panel=ocModalOrigin.panel;
+        if(ocModalOrigin.id) ocSetReadOnly(ocModalOrigin.id,true);
+        ocModalPlaceholder.parentNode?.insertBefore(panel,ocModalPlaceholder.nextSibling);
         ocModalPlaceholder.remove();
-        ocModalOrigin=null; ocModalPlaceholder=null;
+        ocModalOrigin=null; ocModalPlaceholder=null; ocModalEditing=false;
+        ocModalBody.classList.remove('is-editing');
+        ocModalEditButton.textContent='Editar';
         ocProductModal.classList.remove('is-open');
         ocProductModal.setAttribute('aria-hidden','true');
         document.body.style.overflow='';
     };
     function ocModalText(cell){return (cell?.innerText||cell?.textContent||'—').replace(/\s+/g,' ').trim()||'—';}
+    function ocBuildReadOnlySummary(panel){
+        let summary=panel.querySelector('.oc-product-readonly-summary');
+        if(!summary){summary=document.createElement('div');summary.className='oc-product-readonly-summary';}
+        summary.replaceChildren();
+        const form=panel.querySelector('.oc-form');
+        const val=(selector,fallback='—')=>{const el=form?.querySelector(selector);return el?(String(el.value||'').trim()||fallback):fallback;};
+        const addCard=(title,lines)=>{
+            const card=document.createElement('section');card.className='oc-product-readonly-card';
+            const h=document.createElement('h4');h.textContent=title;card.appendChild(h);
+            lines.forEach(([label,value])=>{const line=document.createElement('div');line.className='oc-product-readonly-line';const a=document.createElement('span');a.textContent=label;const b=document.createElement('b');b.textContent=value;line.append(a,b);card.appendChild(line);});
+            summary.appendChild(card);
+        };
+        const info=panel.querySelector('.oc-info-grid');
+        if(info){
+            const labels=['Stock disponible','Peso','Cajas solicitadas','Cajas despachadas','Cantidad migrada','Avance'];
+            const lines=Array.from(info.querySelectorAll('.oc-info-card,.oc-info-progress')).map((el,i)=>[labels[i]||'Dato',ocModalText(el)]);
+            addCard('Información del producto',lines);
+        }
+        const caja=form?.querySelector('[name="caja_id"]');
+        const cajaTxt=caja?.selectedOptions?.[0]?.textContent?.trim()||'No utiliza caja';
+        const cajaQty=val('[name="caja_cantidad"]','0');
+        const sepRows=Array.from(form?.querySelectorAll('[data-separators-list] .oc-separator-row')||[]).map((r,i)=>{
+            const sel=r.querySelector('select');const qty=r.querySelector('input[type="number"]');
+            return 'Separador '+(i+1)+': '+(sel?.selectedOptions?.[0]?.textContent?.trim()||'Sin seleccionar')+' · '+(qty?.value||'0');
+        });
+        addCard('Suministros registrados',[['Caja',cajaTxt],['Cantidad de cajas',cajaQty],['Separadores',sepRows.length?sepRows.join(' | '):'Sin separadores']]);
+        const paleta=val('[name="paleta"]');
+        const lote=val('[name="lote"]');
+        const venc=val('[name="fecha_vencimiento"]');
+        const prod=val('[name="fecha_produccion"]');
+        addCard('Trazabilidad',[['Paleta',paleta],['Lote',lote],['Fecha de producción',prod],['Vencimiento',venc]]);
+        const subtotal=panel.querySelector('.oc-form-subtotal strong')?.textContent?.trim()||'—';
+        addCard('Importe',[['Subtotal despachado',subtotal]]);
+        const first=panel.querySelector('.oc-panel>.info-strip.oc-info-grid');
+        if(first) first.insertAdjacentElement('afterend',summary); else panel.prepend(summary);
+    }
     window.ocAbrirModalProducto=function(id){
         const detail=document.getElementById('oc-det-'+id);
+        const panel=detail?.querySelector('.oc-panel');
         const row=table.querySelector('tbody tr.oc-row[data-order-detail="'+id+'"]');
-        if(!detail||!row||row.dataset.stockInsuficiente==='1') return;
+        if(!detail||!panel||!row||row.dataset.stockInsuficiente==='1') return;
         if(ocModalOrigin) ocCerrarModalProducto();
         const cells=row.children;
         const productCell=cells[1];
@@ -5876,12 +5938,14 @@ function ocMarcarCierreCargando(form){
             const item=document.createElement('div');const name=document.createElement('span');name.textContent=label;
             const value=document.createElement('b');value.textContent=ocModalText(cells[index]);item.append(name,value);meta.appendChild(item);
         });
+        // Se mueve el DIV .oc-panel, no el TR/TD de la tabla. Así el modal
+        // obtiene ancho real completo y evita el estrechamiento por colspan.
         ocModalPlaceholder=document.createComment('detalle-producto-modal-'+id);
-        detail.parentNode.insertBefore(ocModalPlaceholder,detail);
-        ocModalOrigin={detail:detail};
-        ocModalBody.appendChild(detail);
-        detail.classList.add('open');
-        ocSetReadOnly(id,true);
+        panel.parentNode.insertBefore(ocModalPlaceholder,panel);
+        ocModalOrigin={panel:panel,id:id};
+        ocModalBody.appendChild(panel);
+        ocBuildReadOnlySummary(panel);
+        ocSetModalMode(false);
         ocProductModal.classList.add('is-open');
         ocProductModal.setAttribute('aria-hidden','false');
         document.body.style.overflow='hidden';
@@ -5889,6 +5953,7 @@ function ocMarcarCierreCargando(form){
         ocModalCloseButton.focus();
     };
     const ocModalCloseButton=ocProductModal.querySelector('#ocProductModalClose');
+    ocModalEditButton.addEventListener('click',function(){ocSetModalMode(!ocModalEditing);});
     ocModalCloseButton.addEventListener('click',ocCerrarModalProducto);
     ocProductModal.addEventListener('click',function(e){if(e.target===ocProductModal)ocCerrarModalProducto();});
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&ocProductModal.classList.contains('is-open')){e.stopPropagation();ocCerrarModalProducto();}});
