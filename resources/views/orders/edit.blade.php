@@ -5882,12 +5882,16 @@ function ocMarcarCierreCargando(form){
     }
     function ocSetModalMode(editing){
         ocModalEditing=!!editing;
+        ocModalBody.dataset.sec='';
+        ocModalBody.querySelectorAll('.oc-product-readonly-card button').forEach(x=>x.classList.remove('on'));
         ocModalBody.classList.toggle('is-editing',ocModalEditing);
         if(ocModalOrigin?.id) ocSetReadOnly(ocModalOrigin.id,!ocModalEditing);
     }
     const ocCerrarModalProducto = ()=>{
         if(!ocModalOrigin || !ocModalPlaceholder) { ocProductModal.classList.remove('is-open'); return; }
         const panel=ocModalOrigin.panel;
+        panel.querySelector('.oc-product-readonly-summary')?.remove();
+        ocModalBody.dataset.sec='';
         if(ocModalOrigin.id) ocSetReadOnly(ocModalOrigin.id,true);
         ocModalPlaceholder.parentNode?.insertBefore(panel,ocModalPlaceholder.nextSibling);
         ocModalPlaceholder.remove();
@@ -5947,14 +5951,15 @@ function ocMarcarCierreCargando(form){
             if(sec==='ubi' && !panel.querySelector('.oc-reservation-panel')) return;
             const b=document.createElement('button');b.type='button';b.textContent=texto;
             b.addEventListener('click',()=>{
-                let destino;
-                if(sec==='sum'){ ocSetModalMode(true); destino=panel.querySelector('.oc-supplies-editor'); }
-                else{
-                    const body=panel.parentElement;
-                    body.dataset.sec=body.dataset.sec===sec?'':sec;
-                    destino=panel.querySelector(sec==='ubi'?'.oc-reservation-panel':'.oc-info-grid');
-                    if(sec==='ubi' && body.dataset.sec) destino.querySelector('[data-load-reservation]')?.click();
-                }
+                const body=panel.parentElement;
+                const abrir=body.dataset.sec!==sec;
+                ocSetModalMode(false);
+                body.dataset.sec=abrir?sec:'';
+                summary.querySelectorAll('button').forEach(x=>x.classList.toggle('on',abrir && x===b));
+                if(!abrir) return;
+                if(sec==='sum') ocSetReadOnly(ocModalOrigin.id,false);
+                const destino=panel.querySelector(sec==='ubi'?'.oc-reservation-panel':(sec==='sum'?'.oc-supplies-editor':'.distan-confirm-box'));
+                if(sec==='ubi') destino.querySelector('[data-load-reservation]')?.click();
                 setTimeout(()=>destino?.scrollIntoView({behavior:'smooth',block:'nearest'}),50);
             });
             card.appendChild(b);
@@ -6090,7 +6095,14 @@ function ocMarcarCierreCargando(form){
 .oc-product-readonly-line{font-size:11.5px;}
 .oc-product-readonly-card>button{margin-top:auto;padding:9px;border:0;border-radius:8px;background:var(--summary-accent,#0f766e);color:#fff;font-weight:700;font-size:12px;cursor:pointer;}
 .oc-product-modal-content[data-sec="ubi"] .oc-reservation-panel{display:block!important;}
-.oc-product-modal-content[data-sec="ret"] .oc-info-grid{display:grid!important;}
+.oc-product-modal-content:not(.is-editing) .oc-panel>.info-strip.oc-info-grid{display:none!important;}
+.oc-product-modal-content[data-sec="ret"] .distan-confirm-box{display:block!important;}
+.oc-product-modal-content[data-sec="sum"] .oc-form{display:grid!important;}
+.oc-product-modal-content[data-sec="sum"] .oc-fields-grid>:not(.oc-supplies-editor):not(.oc-form-save){display:none!important;}
+.oc-product-modal-content[data-sec="sum"] .oc-fields-grid .oc-form-save{grid-column:1 / -1!important;justify-content:flex-end;}
+.oc-product-modal-content[data-sec="sum"] .oc-form-save .btn{width:auto;padding:0 20px;}
+.oc-product-modal-content[data-sec="sum"] .oc-fields-grid .oc-supplies-editor{background:#fff;}
+.oc-product-readonly-card>button.on{filter:brightness(.8);}
 @media(max-width:760px){.oc-product-modal-photo{width:48px;height:48px;flex-basis:48px;}}
 /* Ventanas en la capa superior: nunca quedan debajo del menú */
 .pm-overlay[popover],.p3d-overlay[popover],.et-overlay[popover],.oc-product-modal-overlay[popover],#modalResumenOrden[popover]{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;}
