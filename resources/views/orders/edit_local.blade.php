@@ -2049,6 +2049,8 @@ tbody.open .lc-cerrar{display:block;}
     var raiz = document.querySelector('.lc'), CLAVE = 'lcAbierto:' + location.pathname;
     var rows = Array.prototype.slice.call(document.querySelectorAll('#lcTabla tr.lc-row'));
     var tiles = [];
+    // El fondo debe quedar en la misma capa que la ventana (debajo de ella).
+    raiz.appendChild(fondo);
 
     var elevados = [];
     function elevar() {
