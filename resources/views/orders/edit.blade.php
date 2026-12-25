@@ -6178,4 +6178,24 @@ function ocMarcarCierreCargando(form){
 })();
 </script>
 
+<style>
+/* Barra en vivo + botones en el espacio libre junto a "Avance de la orden" */
+.oc-side{display:flex;flex-direction:column;gap:14px;}
+.oc-side .distan-prep-live{margin:0;flex-direction:column;align-items:stretch;gap:10px;border-radius:14px;}
+.oc-side .dpl-progress{flex:none;width:100%;}
+.oc-side .dpl-pct{text-align:right;}
+.oc-side .oc-head-r{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;}
+.oc-side .oc-head-r>.oc-btn,.oc-side .oc-head-r .oc-dd>.oc-btn{width:100%;justify-content:center;min-height:42px;}
+</style>
+<script>
+(function(){
+    var top=document.querySelector('.oc-top'), live=document.getElementById('distanPrepLive'), botones=document.querySelector('.oc-head-r');
+    if(!top || !botones) return;
+    var caja=document.createElement('div'); caja.className='oc-side';
+    if(live) caja.appendChild(live);
+    caja.appendChild(botones);
+    top.insertBefore(caja, top.children[2] || null);
+})();
+</script>
+
 @endsection
