@@ -1402,6 +1402,8 @@ html, body {
 
 </style>
 <noscript><style>.erp-view-loader{display:none!important}</style></noscript>
+<style>/* Respaldo: el cargador se oculta solo aunque falle cualquier script */
+.erp-view-loader{animation:erpFin .3s 4s forwards}@keyframes erpFin{to{opacity:0;visibility:hidden;pointer-events:none}}</style>
 <div class="erp-view-loader" id="erpViewLoader" role="status" aria-live="polite">
     <div class="erp-view-loader-logo"><span class="erp-view-loader-ring"></span>
         @if($erpLogoUrl)<img src="{{ $erpLogoUrl }}" alt="Logo DISTAN">@else{!! $erpLogoSvg !!}@endif
@@ -1994,8 +1996,3 @@ html, body {
 
         @if($ocRutaGuia)
             <a href="{{ $ocRutaGuia }}" class="oc-btn"><svg class="oc-i"><use href="#oc-truck"/></svg> Generar guía</a>
-        @else
-            <button type="button" class="oc-btn is-off" disabled title="Ruta de guía sin configurar"><svg class="oc-i"><use href="#oc-truck"/></svg> Generar guía</button>
-        @endif
-
-        
