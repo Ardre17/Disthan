@@ -1212,6 +1212,10 @@ hr.dv{border-top-color:#e8eef6;}
                 $lcSubt   = round($lcDesp * (float) ($item->precio_unitario ?? 0), 2);
                 $lcStockRaw = $item->product->stock ?? null;
                 $lcStockCero = $lcStockRaw !== null && (float) $lcStockRaw <= 0;
+                // Mismo criterio que SUPERMERCADO: stock global contra unidades pendientes.
+                $lcStockInsuficiente = $lcStockRaw !== null
+                    && $lcPend > 0
+                    && ((float) $lcStockRaw + 0.000001 < $lcPend);
                 $lcPerdidaItem = ((bool) ($item->despacho_confirmado ?? false) || !empty($item->informacion_migrada_at) || ($lcStockCero && $lcPend > 0))
                     ? round($lcPend * (float) $item->precio_unitario, 2)
                     : 0;
@@ -1260,6 +1264,9 @@ hr.dv{border-top-color:#e8eef6;}
                     data-armo-txt="{{ $lcArmoN ?? '' }}"
                     data-sub="{{ number_format((float) $lcSubt, 2, '.', '') }}"
                     data-perdida="{{ number_format((float) $lcPerdidaItem, 2, '.', '') }}"
+                    data-stock-actual="{{ $lcStockRaw !== null ? number_format((float) $lcStockRaw, 3, '.', '') : '' }}"
+                    data-stock-insuficiente="{{ $lcStockInsuficiente ? '1' : '0' }}"
+                    data-pendiente="{{ number_format((float) $lcPend, 3, '.', '') }}"
                     data-search="{{ mb_strtolower($item->product->nombre.' '.($item->product->sku ?? '').' '.($loteItem ?? '').' '.($lcArmoN ?? '')) }}">
 
                     <td class="lc-num idx">{{ $loop->iteration }}</td>
@@ -2022,6 +2029,10 @@ function lcMarcarCierreCargando(form){
 .lc-tile.LISTO{--b:#4ade80;--f:#dcfce7;--i:#15803d;}
 .lc-tile.PROCESO{--b:#facc15;--f:#fef9c3;--i:#d97706;}
 .lc-tile.PEND{--b:#f87171;--f:#fee2e2;--i:#dc2626;}
+.lc-tile.BLOQUEADA{--b:#ef4444;--f:#f1f5f9;--i:#991b1b;opacity:.62;filter:grayscale(.55);cursor:not-allowed;box-shadow:none!important;transform:none!important;}
+.lc-tile:disabled{cursor:not-allowed;pointer-events:none;}
+.lc-tile .lc-tile-lock{display:inline-flex;align-items:center;justify-content:center;padding:3px 7px;border:1px solid #fecaca;border-radius:99px;background:#fff1f2;color:#991b1b;font-size:9px;font-weight:900;letter-spacing:.02em;line-height:1.2;}
+.lc-tile .lc-tile-lock[hidden]{display:none!important;}
 .lc-vistas{display:flex;border:1px solid var(--lc-line);border-radius:9px;overflow:hidden;}
 .lc-vistas button{border:0;background:#fff;padding:8px 13px;font-size:16px;cursor:pointer;color:#334155;}
 .lc-vistas button.on{background:#1d4ed8;color:#fff;}
@@ -2076,14 +2087,48 @@ tbody.open .lc-cerrar{display:block;}
     }
     function pintar(i) {
         var row = rows[i], t = tiles[i];
-        var sol = parseFloat(row.querySelector('.sol-in').value) || 0;
-        var des = parseFloat(row.querySelector('.des-in').value) || 0;
+        if (!row || !t) return;
+
+        var solInput = row.querySelector('.sol-in');
+        var desInput = row.querySelector('.des-in');
+        var sol = parseFloat(solInput && solInput.value) || 0;
+        var des = parseFloat(desInput && desInput.value) || 0;
+        var pendiente = Math.max(sol - des, 0);
+
+        // Reproduce la validación de SUPERMERCADO: el stock global debe cubrir
+        // todo lo pendiente de esta línea. Un producto sin stock también queda bloqueado.
+        var stockRaw = row.dataset.stockActual;
+        var stock = stockRaw === '' || stockRaw == null ? null : Math.max(parseFloat(stockRaw) || 0, 0);
+        var bloqueada = pendiente > 0.000001
+            && stock !== null
+            && (stock <= 0 || stock + 0.000001 < pendiente);
+
         var est = (sol > 0 && des >= sol) ? 'LISTO' : (des > 0 ? 'PROCESO' : 'PEND');
         var txt = { LISTO: ['✓', 'Listo'], PROCESO: ['◷', 'En preparación'], PEND: ['!', 'Pendiente'] }[est];
+
         row.dataset.estado = est;
-        t.className = 'lc-tile ' + est;
-        t.querySelector('i').textContent = txt[0];
-        t.title = row.dataset.nombre + ' · ' + txt[1];
+        row.dataset.pendiente = pendiente.toFixed(3);
+        row.dataset.stockInsuficiente = bloqueada ? '1' : '0';
+
+        t.className = 'lc-tile ' + est + (bloqueada ? ' BLOQUEADA' : '');
+        t.disabled = bloqueada;
+        t.setAttribute('aria-disabled', bloqueada ? 'true' : 'false');
+        t.querySelector('i').textContent = bloqueada ? '🔒' : txt[0];
+
+        var lock = t.querySelector('.lc-tile-lock');
+        if (lock) {
+            lock.hidden = !bloqueada;
+            lock.textContent = stock !== null && stock <= 0 ? 'SIN STOCK' : 'STOCK INSUFICIENTE';
+        }
+
+        var sku = row.dataset.sku || row.dataset.nombre || 'Producto';
+        var stockInfo = stock === null ? '' : ' · Stock: ' + stock.toLocaleString('es-PE');
+        var motivo = stock !== null && stock <= 0
+            ? 'Sin stock disponible'
+            : 'Stock disponible insuficiente para cubrir las ' + pendiente.toLocaleString('es-PE') + ' unidades pendientes';
+        t.title = bloqueada
+            ? row.dataset.nombre + ' · ' + motivo + stockInfo
+            : row.dataset.nombre + ' · ' + txt[1] + stockInfo;
         t.setAttribute('aria-label', t.title);
     }
 
@@ -2093,16 +2138,27 @@ tbody.open .lc-cerrar{display:block;}
         if (img) { foto = img.cloneNode(); foto.removeAttribute('loading'); }
         else { foto = document.createElement('span'); foto.className = 'noimg'; foto.textContent = '📦'; }
         var sku = document.createElement('b'); sku.textContent = row.dataset.sku || row.dataset.nombre;
-        t.append(document.createElement('i'), foto, sku);
-        t.addEventListener('click', function () { abrir(row); });
+        var state = document.createElement('i');
+        var lock = document.createElement('span');
+        lock.className = 'lc-tile-lock';
+        lock.hidden = true;
+        lock.textContent = 'STOCK INSUFICIENTE';
+        t.append(state, foto, sku, lock);
+        t.addEventListener('click', function () {
+            if (t.disabled || row.dataset.stockInsuficiente === '1') return;
+            abrir(row);
+        });
         grid.appendChild(t); tiles.push(t);
 
         var x = document.createElement('button'); x.type = 'button'; x.className = 'lc-cerrar';
         x.textContent = '✕'; x.setAttribute('aria-label', 'Cerrar'); x.addEventListener('click', cerrar);
         row.children[1].appendChild(x);
         pintar(i);
-        // La sincronización en vivo actualiza data-sub en cada consulta: ahí se repinta.
-        new MutationObserver(function () { pintar(i); }).observe(row, { attributes: true, attributeFilter: ['data-sub'] });
+        // Repintar si cambia el despacho, pendiente o el importe durante la sincronización en vivo.
+        new MutationObserver(function () { pintar(i); }).observe(row, {
+            attributes: true,
+            attributeFilter: ['data-sub', 'data-pendiente', 'data-stock-insuficiente', 'data-stock-actual']
+        });
     });
 
     var filtrarOriginal = window.lcFiltrar;
