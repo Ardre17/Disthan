@@ -72,19 +72,56 @@
         .timer-history{margin-top:2px}
         @media(max-width:480px){.timer-pause-form{grid-template-columns:1fr}.timer-clock{font-size:22px}}
 
+
+/* ══ Diseño DISTAN móvil ══ */
+:root{--blue:#0d47a1;--navy:#0b2d63;--ink:#0b2349;--bg:#f4f8fd;--line:#dce6f4}
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+.wrap,.m-shell{max-width:760px;margin:auto;padding:0 12px}
+.m-bar{display:flex;align-items:center;gap:12px;padding:10px 2px}.m-back{font-size:30px;line-height:1;text-decoration:none;color:var(--navy);padding:0 6px}
+.m-logo{font-weight:900;font-size:21px;color:var(--blue)}.m-brand{border-left:1px solid var(--line);padding-left:12px;display:flex;align-items:center;font-weight:800;color:#2e7d32}.m-brand img{height:38px;max-width:130px;object-fit:contain}
+.m-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.m-tabs a{text-align:center;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:11px;padding:11px 4px;color:var(--ink);font-weight:750;font-size:13px}.m-tabs a.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.m-hero{background:linear-gradient(120deg,#0b2d63,#1565c0);color:#fff;border-radius:16px;padding:16px;margin-bottom:12px}.m-hero-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.m-hero h1{margin:0;font-size:23px}.m-hero p{margin:2px 0 0;font-size:12px;opacity:.9}.m-pill{background:#fff5dc;color:#8a5a00;border-radius:20px;padding:4px 11px;font-size:11px;font-weight:850;white-space:nowrap}
+.m-meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px;border-top:1px solid #ffffff30;padding-top:11px}.m-meta span{display:block;font-size:10px;opacity:.75}.m-meta b{font-size:12px;overflow-wrap:anywhere}
+.panel{border-radius:14px;padding:13px}.section-head h2{font-size:15px}
+.m-kpis{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin-top:12px}.m-kpis>div+div{border-left:1px solid var(--line)}.m-kpis i{font-style:normal;color:var(--blue);font-size:17px;display:block}.m-kpis b{display:block;font-size:17px}.m-kpis span{font-size:10px;color:var(--muted)}
+.btn{background:var(--blue)}.btn.secondary{background:#fff;color:var(--blue);border:1px solid #b8cdf0}.btn.ghost{background:#fff;color:var(--blue)}.btn.timer-start,.btn.timer-resume{background:#168653}.btn.timer-pause{background:#b77909}.btn.timer-stop{background:#475569}
+.product-list{grid-template-columns:minmax(0,1fr)!important}
+.product.complete{border-color:#9fd8b6}.product.partial{border-color:#f0cf7a}.product.pending{border-color:#dce6f4}
+.stats .stat{background:#eef4fd;border:1px solid var(--line)}.stats .stat b{color:var(--blue)}.stats .stat.done{background:#eaf7ef}.stats .stat.done b{color:#168653}.stats .stat.left{background:#fff5e8}.stats .stat.left b{color:#c25b00}
+.physical-panel{background:#f5fbf7}.picking-panel:not(.physical-panel){background:#fff9ec;border-color:#f3ddaa}
+.timer-panel .btn,.actions .btn{width:100%}
+.m-toggle{border:0;background:transparent;font-size:22px;line-height:1;color:var(--muted);padding:6px;cursor:pointer;transition:transform .2s}.product:not(.collapsed) .m-toggle{transform:rotate(180deg)}
+.product.collapsed>:not(.product-top){display:none!important}
+.m-foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px max(10px,env(safe-area-inset-bottom));z-index:900}.m-foot>div{max-width:740px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px}.m-foot b{display:block;font-size:13px}.m-foot small{color:var(--muted)}
+.toast{bottom:92px}
+@media(max-width:420px){.m-meta{grid-template-columns:1fr 1fr}.product-photo,.product-photo-placeholder{width:54px;height:54px;flex-basis:54px}}
 </style>
 </head>
 <body>
-<nav class="nav">
-    <a href="{{ route('mobile.home') }}">⌂ Inicio</a>
-    <a href="{{ route('mobile.products.index') }}">▤ Productos</a>
-    <a class="active" href="{{ route('mobile.orders.index') }}">▦ Pedidos</a>
-</nav>
-<header class="hero">
-    <a class="back" href="{{ route('mobile.orders.index') }}">‹ Volver a pedidos</a>
-    <h1>{{ $order->numero_orden ?: 'Pedido #'.$order->id }}</h1>
-    <div class="hero-sub">{{ $order->client->razon_social ?? 'Cliente no disponible' }} · Armado de pedido</div>
-</header>
+<div class="m-shell">
+    <div class="m-bar">
+        <a class="m-back" href="{{ route('mobile.orders.index') }}" aria-label="Volver a pedidos">‹</a>
+        <span class="m-logo">DISTAN</span>
+        <span class="m-brand"><img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil" onerror="this.replaceWith('Valle Fértil')"></span>
+    </div>
+    <nav class="m-tabs">
+        <a href="{{ route('mobile.home') }}">⌂ Inicio</a>
+        <a href="{{ route('mobile.products.index') }}">▤ Productos</a>
+        <a class="on" href="{{ route('mobile.orders.index') }}">▦ Pedidos</a>
+    </nav>
+    <header class="m-hero">
+        <div class="m-hero-top">
+            <div><h1>{{ $order->numero_orden ?: 'Pedido #'.$order->id }}</h1><p>{{ $order->client->razon_social ?? 'Cliente no disponible' }} · Armado de pedido</p></div>
+            <span class="m-pill">{{ str_replace('_',' ', $order->estado ?? 'SIN ESTADO') }}</span>
+        </div>
+        <div class="m-meta">
+            <div><span>Fecha de pedido</span><b>{{ $order->fecha_pedido ? \Carbon\Carbon::parse($order->fecha_pedido)->format('d/m/Y') : '—' }}</b></div>
+            <div><span>Entrega</span><b>{{ $order->fecha_entrega ? \Carbon\Carbon::parse($order->fecha_entrega)->format('d/m/Y') : '—' }}</b></div>
+            <div><span>Tipo</span><b>{{ str_replace('_',' ', $order->tipo_orden ?? '—') }}</b></div>
+            @if($order->order_interna)<div><span>Referencia interna</span><b>{{ $order->order_interna }}</b></div>@endif
+        </div>
+    </header>
+</div>
 <main class="wrap">
     @if(session('success'))<div class="flash ok">✓ {{ session('success') }}</div>@endif
     @if($errors->any())<div class="flash error">@foreach($errors->all() as $error)<div>{{ $error }}</div>@endforeach</div>@endif
@@ -106,26 +143,17 @@
         Todas las órdenes y los productos son auditados y cada movimiento queda registrado en DISTAN. Verifica cuidadosamente el producto, código, lote, fechas y cantidades antes de confirmar. Cualquier error u omisión puede afectar la trazabilidad y tu ficha de progreso de pedidos.
     </section>
 
-    <section class="panel">
-        <div class="section-head"><h2>Información del pedido</h2><span class="badge">{{ str_replace('_',' ', $order->estado ?? 'SIN ESTADO') }}</span></div>
-        <div class="meta-grid">
-            <div><span class="label">Tipo de pedido</span><div class="value">{{ str_replace('_',' ', $order->tipo_orden ?? '—') }}</div></div>
-            <div><span class="label">Fecha de pedido</span><div class="value">{{ $order->fecha_pedido ? \Carbon\Carbon::parse($order->fecha_pedido)->format('d/m/Y') : '—' }}</div></div>
-            <div><span class="label">Fecha de entrega</span><div class="value">{{ $order->fecha_entrega ? \Carbon\Carbon::parse($order->fecha_entrega)->format('d/m/Y') : '—' }}</div></div>
-            <div><span class="label">Referencia interna</span><div class="value">{{ $order->order_interna ?: '—' }}</div></div>
-        </div>
-        @if($order->observaciones)<div class="warning amber"><b>Observaciones:</b> {{ $order->observaciones }}</div>@endif
-    </section>
+    @if($order->observaciones)<div class="warning amber" style="margin-bottom:14px"><b>Observaciones:</b> {{ $order->observaciones }}</div>@endif
 
     <section class="panel">
-        <div class="section-head"><h2>Resumen de armado</h2><span class="badge {{ $porcentaje >= 100 ? 'green' : ($porcentaje > 0 ? 'amber' : 'red') }}">{{ number_format($porcentaje,1) }} %</span></div>
-        <div class="kpis">
-            <div class="kpi"><strong>{{ $totalProductos }}</strong><span>Productos en pedido</span></div>
-            <div class="kpi"><strong>{{ $completos }}</strong><span>Armado completo</span></div>
-            <div class="kpi"><strong>{{ $parciales }}</strong><span>Armado parcial</span></div>
-            <div class="kpi"><strong>{{ $pendientes }}</strong><span>Pendientes de iniciar</span></div>
+        <div class="section-head"><h2>Progreso del armado</h2><span class="badge {{ $porcentaje >= 100 ? 'green' : ($porcentaje > 0 ? 'amber' : 'red') }}">{{ number_format($porcentaje,1) }} %</span></div>
+        <div class="progress"><i style="width:{{ $porcentaje }}%"></i></div>
+        <div class="m-kpis">
+            <div><i>⬡</i><b>{{ $totalProductos }}</b><span>Productos</span></div>
+            <div><i>✓</i><b>{{ $completos }}</b><span>Completos</span></div>
+            <div><i>◷</i><b>{{ $pendientes + $parciales }}</b><span>Por completar</span></div>
+            <div><i>≋</i><b>{{ rtrim(rtrim(number_format($totalArmado,3,'.',''), '0'), '.') }} / {{ rtrim(rtrim(number_format($totalSolicitado,3,'.',''), '0'), '.') }}</b><span>Unidades armadas</span></div>
         </div>
-        <div class="overall"><div class="progress-label"><span>Unidades armadas</span><span>{{ rtrim(rtrim(number_format($totalArmado,3,'.',''), '0'), '.') }} / {{ rtrim(rtrim(number_format($totalSolicitado,3,'.',''), '0'), '.') }}</span></div><div class="progress"><i style="width:{{ $porcentaje }}%"></i></div></div>
     </section>
 
     <section class="panel" id="panelEscaner">
@@ -530,6 +558,11 @@
     </div>
 </main>
 
+<div class="m-foot"><div>
+    <div><b>Armado del pedido</b><small>{{ rtrim(rtrim(number_format($totalArmado,3,'.',''), '0'), '.') }} de {{ rtrim(rtrim(number_format($totalSolicitado,3,'.',''), '0'), '.') }} unidades</small></div>
+    <button type="button" class="btn" onclick="document.getElementById('panelEscaner').scrollIntoView({behavior:'smooth'});document.getElementById('scannerInput').focus({preventScroll:true})">Buscar producto</button>
+</div></div>
+
 <div class="modal" id="modalProductos">
     <div class="dialog products-modal-dialog">
         <div class="dialog-head"><div><h3>Productos de esta orden</h3><div class="small muted">Consulta nombres, imágenes y avance sin desplazarte por toda la pantalla.</div></div><button class="close" type="button" onclick="cerrarModal('modalProductos')" aria-label="Cerrar">×</button></div>
@@ -606,6 +639,7 @@
         if(!card)return false;
         cards.forEach(c=>c.classList.remove('selected'));
         card.classList.add('selected');
+        card.classList.remove('collapsed');
         card.scrollIntoView({behavior:'smooth',block:'center'});
         const nombre=card.querySelector('h3')?.textContent || 'Producto';
         const stock=Math.max(0,parseFloat(card.dataset.stock)||0);
@@ -670,6 +704,22 @@
         catch(err){toast(err.message||'No se pudo migrar la información.');btn.disabled=false;btn.textContent='Migrar confirmación';}
     });
     document.querySelectorAll('.entry').forEach(form=>form.addEventListener('submit',e=>{const btn=form.querySelector('button');btn.disabled=true;btn.textContent='Guardando…'}));
+
+    // Tarjetas plegables: se recuerda la abierta para que siga así después de guardar.
+    (function(){
+        const clave='armadoAbierto:'+location.pathname;
+        let previo=null;try{previo=sessionStorage.getItem(clave)}catch(e){}
+        const inicial=cards.find(c=>c.id===previo)||cards[0];
+        cards.forEach(card=>{
+            const btn=document.createElement('button');
+            btn.type='button';btn.className='m-toggle';btn.textContent='⌄';btn.setAttribute('aria-label','Mostrar u ocultar detalle');
+            card.querySelector('.product-top').appendChild(btn);
+            card.classList.toggle('collapsed',card!==inicial);
+            btn.setAttribute('aria-expanded',card===inicial);
+            btn.addEventListener('click',()=>{const cerrada=card.classList.toggle('collapsed');btn.setAttribute('aria-expanded',!cerrada);if(!cerrada){try{sessionStorage.setItem(clave,card.id)}catch(e){}}});
+            card.addEventListener('submit',()=>{try{sessionStorage.setItem(clave,card.id)}catch(e){}});
+        });
+    })();
 </script>
 </body>
 </html>
