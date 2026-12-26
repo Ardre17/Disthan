@@ -72,7 +72,7 @@ a{color:inherit;text-decoration:none}svg.i{width:20px;height:20px;fill:none;stro
             <a href="{{ route('mobile.orders.index') }}"><svg class="i"><use href="#box"/></svg>Pedidos</a>
         </div>
     </details>
-    <span class="logo">DISTAN</span><span class="sub">Valle Fértil</span>
+    <span class="logo">DISTAN</span><span class="sub"><img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil" style="height:36px;max-width:130px;object-fit:contain;display:block" onerror="this.replaceWith('Valle Fértil')"></span>
 </div>
 <nav class="tabs">
     <a href="{{ route('mobile.home') }}"><svg class="i"><use href="#home"/></svg>Inicio</a>
