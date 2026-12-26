@@ -2155,9 +2155,13 @@ tbody.open .lc-cerrar{display:block;}
         row.children[1].appendChild(x);
         pintar(i);
         // Repintar si cambia el despacho, pendiente o el importe durante la sincronización en vivo.
+        // Observar únicamente data-sub, que actualiza la sincronización en vivo.
+        // pintar() modifica data-pendiente y data-stock-insuficiente; observarlos
+        // aquí provocaría un ciclo infinito de MutationObserver y dejaría activo
+        // el indicador de carga.
         new MutationObserver(function () { pintar(i); }).observe(row, {
             attributes: true,
-            attributeFilter: ['data-sub', 'data-pendiente', 'data-stock-insuficiente', 'data-stock-actual']
+            attributeFilter: ['data-sub']
         });
     });
 
