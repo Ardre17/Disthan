@@ -2752,6 +2752,7 @@ html, body {
                                 <section class="oc-reservation-panel" data-reservation-panel
                                     data-stocks-url="{{ route('orders.localReservationStocks', $detail) }}"
                                     data-save-url="{{ route('orders.saveLocalReservations', $detail) }}"
+                                    data-requested="{{ (float) $detail->cantidad_solicitada }}"
                                     data-csrf="{{ csrf_token() }}"
                                     style="margin-top:14px;padding:14px;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;">
                                     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
@@ -6151,10 +6152,17 @@ function ocMarcarCierreCargando(form){
             }).filter(function (p) { return p.cantidad > 0; });
             if (!partidas.length) { alert('Ingresa al menos una cantidad para reservar.'); return; }
             const total = partidas.reduce((sum, p) => sum + p.cantidad, 0);
-            const detailRow = panel.closest('.oc-detail');
-            const requestedInput = detailRow && detailRow.querySelector('.oc-form [name="cantidad_solicitada"]');
-            const requested = requestedInput ? Number(requestedInput.value || 0) : 0;
-            if (total > requested + 0.000001) { alert('La suma reservada no puede superar la cantidad solicitada.'); return; }
+            // La cantidad solicitada se entrega directamente desde Blade en el panel.
+            // Así la validación no depende de encontrar el formulario dentro de la fila expandible.
+            const requested = Number(panel.dataset.requested || 0);
+            if (!Number.isFinite(requested) || requested <= 0) {
+                alert('No se pudo leer la cantidad solicitada de este producto. Actualiza la página e inténtalo nuevamente.');
+                return;
+            }
+            if (total > requested + 0.000001) {
+                alert('La suma reservada (' + total + ') no puede superar la cantidad solicitada (' + requested + ').');
+                return;
+            }
             saveBtn.disabled = true; saveBtn.textContent = 'Guardando...';
             try {
                 const response = await fetch(panel.dataset.saveUrl, {
