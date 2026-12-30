@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class PalletController extends Controller
@@ -53,6 +54,161 @@ class PalletController extends Controller
         $ordenes = $this->ordenesActivas();
 
         return view('pallets.simulador', compact('ordenes', 'resultado') + ['ordenSeleccionada' => $order]);
+    }
+
+    /**
+     * Fano propone una distribución orientativa para órdenes sin pallets históricos.
+     * Laravel valida las cantidades y evita que la IA invente SKU o exceda las cajas preparables.
+     */
+    public function analizarConFano(Request $request)
+    {
+        $data = $request->validate([
+            'order_id' => ['required', 'integer', 'exists:orders,id'],
+        ]);
+
+        $order = Order::with(['client', 'details.product.logistic'])->findOrFail($data['order_id']);
+        abort_unless($this->esOrdenSimulable($order), 403, 'Solo se pueden analizar órdenes activas de supermercado.');
+
+        if (!config('openai.api_key')) {
+            return response()->json(['message' => 'No se encontró OPENAI_API_KEY en la configuración de DISTAN.'], 503);
+        }
+
+        $resultado = $this->calcularResultado($order);
+        if (count($resultado['pallets']) > 0) {
+            return response()->json(['message' => 'Esta orden ya tiene pallets históricos. Se conserva esa distribución y no se reemplaza con una propuesta de IA.'], 422);
+        }
+        if (empty($resultado['productos'])) {
+            return response()->json(['message' => 'La orden no contiene productos para distribuir.'], 422);
+        }
+
+        $historico = DB::table('orders as o')
+            ->join('order_details as od', 'od.order_id', '=', 'o.id')
+            ->join('products as p', 'p.id', '=', 'od.product_id')
+            ->where('o.client_id', $order->client_id)
+            ->where('o.id', '<>', $order->id)
+            ->whereRaw("UPPER(COALESCE(o.tipo_orden, '')) = 'SUPERMERCADO'")
+            ->whereNotNull('od.paleta')
+            ->whereRaw("TRIM(od.paleta) <> ''")
+            ->select('o.numero_orden', 'od.paleta', 'p.sku', 'p.nombre')
+            ->selectRaw('SUM(od.cantidad_solicitada::numeric / NULLIF(p.cantidad_por_caja, 0)) AS cajas')
+            ->whereRaw('COALESCE(p.cantidad_por_caja, 0) > 0')
+            ->groupBy('o.id', 'o.numero_orden', 'od.paleta', 'p.id', 'p.sku', 'p.nombre')
+            ->orderByDesc('o.id')
+            ->limit(500)
+            ->get()
+            ->groupBy(fn ($row) => ($row->numero_orden ?: 'ORD-'.$order->client_id).' / '.$row->paleta)
+            ->map(fn ($items, $pallet) => [
+                'pallet_historico' => $pallet,
+                'productos' => $items->map(fn ($item) => [
+                    'sku' => $item->sku,
+                    'producto' => $item->nombre,
+                    'cajas' => round((float) $item->cajas, 2),
+                ])->values()->all(),
+            ])->values()->all();
+
+        $productosIA = collect($resultado['productos'])->filter(fn ($p) => $p['preparables'] > 0)->map(fn ($p) => [
+            'sku' => (string) ($p['sku'] ?? ''),
+            'nombre' => $p['nombre'],
+            'cajas_preparables' => round((float) $p['cajas'], 2),
+            'unidades_preparables' => (int) round($p['preparables']),
+            'peso_total_kg' => round((float) $p['peso_kg'], 2),
+            'unidades_por_caja' => (int) $p['unidades_por_caja'],
+            'categoria' => $p['categoria'] ?? null,
+            'logistica_registrada' => $p['logistica'] ?? null,
+        ])->values()->all();
+
+        $payload = [
+            'orden' => $order->numero_orden ?? ('#'.$order->id),
+            'cliente' => $order->client?->nombre_comercial ?? $order->client?->razon_social ?? 'Supermercado',
+            'productos_disponibles' => $productosIA,
+            'total_cajas_preparables' => round((float) $resultado['total_cajas'], 2),
+            'total_peso_kg' => round((float) $resultado['total_peso_kg'], 2),
+            'estimacion_historica' => $resultado['prediccion'],
+            'pallets_historicos_comparables' => $historico,
+        ];
+
+        $prompt = "Actúa como Fano, asistente de planificación logística de DISTAN (Perú). Propón una distribución de los productos disponibles en pallets mixtos, basándote en los ejemplos históricos suministrados. Devuelve ÚNICAMENTE JSON válido con esta estructura: {\"resumen\":\"...\",\"pallets\":[{\"codigo\":\"P01\",\"productos\":[{\"sku\":\"SKU_EXACTO\",\"cajas\":12.5}],\"justificacion\":\"...\",\"advertencias\":[\"...\"]}],\"advertencias_generales\":[\"...\"],\"nivel_confianza\":\"baja|media|alta\"}. REGLAS OBLIGATORIAS: usa exclusivamente los SKU recibidos; cada SKU debe aparecer como máximo una vez; no excedas las cajas_preparables de cada SKU; la suma asignada de cada SKU debe ser igual a sus cajas_preparables (si no es posible, explica el faltante en advertencias y no lo inventes); no inventes dimensiones, medidas, altura, límites de peso ni compatibilidad no presentes en los datos. Los aliños de 2 litros identificables por SKU/nombre deben tratarse con prudencia y no agruparse automáticamente con productos incompatibles; como referencia operativa conocida, su carga habitual es hasta 60 cajas por pallet, pero no la extrapoles a otros productos. Los ejemplos históricos muestran agrupaciones, no prueban por sí solos capacidad física. Si faltan datos logísticos, dilo expresamente y marca la confianza baja. No afirmes que una propuesta está validada físicamente. Distribuye todos los SKU disponibles de forma razonable, intentando aprovechar pallets mixtos según agrupaciones históricas. Datos JSON:\n".json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+        try {
+            $response = Http::withToken(config('openai.api_key'))
+                ->acceptJson()->asJson()->timeout(150)
+                ->post('https://api.openai.com/v1/responses', [
+                    'model' => config('openai.model', 'gpt-5.4'),
+                    'input' => $prompt,
+                    'store' => false,
+                    'max_output_tokens' => 2200,
+                    'text' => ['format' => ['type' => 'json_object']],
+                ]);
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json(['message' => 'No se pudo conectar con Fano. Inténtalo nuevamente.'], 502);
+        }
+
+        if (!$response->successful()) {
+            report(new \RuntimeException('Fano pallets OpenAI error '.$response->status().': '.($response->json('error.message') ?? 'sin detalle')));
+            return response()->json(['message' => 'Fano no pudo completar el análisis (HTTP '.$response->status().'). Revisa los logs de Render.'], 502);
+        }
+
+        $body = $response->json();
+        $text = (string) ($body['output_text'] ?? '');
+        if ($text === '') {
+            foreach (($body['output'] ?? []) as $item) {
+                foreach (($item['content'] ?? []) as $content) {
+                    if (($content['type'] ?? '') === 'output_text') $text = (string) ($content['text'] ?? '');
+                }
+            }
+        }
+        $proposal = json_decode($text, true);
+        if (!is_array($proposal) || !isset($proposal['pallets']) || !is_array($proposal['pallets'])) {
+            return response()->json(['message' => 'Fano devolvió una respuesta que no se pudo interpretar. Vuelve a intentarlo.'], 502);
+        }
+
+        $allowed = collect($productosIA)->keyBy('sku');
+        $seen = [];
+        $validatedPallets = [];
+        foreach ($proposal['pallets'] as $index => $pallet) {
+            $rows = [];
+            $totalCajas = 0;
+            $totalPeso = 0;
+            foreach (($pallet['productos'] ?? []) as $item) {
+                $sku = (string) ($item['sku'] ?? '');
+                $cajas = (float) ($item['cajas'] ?? 0);
+                if (!$allowed->has($sku) || isset($seen[$sku]) || $cajas <= 0) {
+                    continue;
+                }
+                $source = $allowed->get($sku);
+                if ($cajas > (float) $source['cajas_preparables'] + 0.01) {
+                    $cajas = (float) $source['cajas_preparables'];
+                }
+                $seen[$sku] = true;
+                $peso = $source['cajas_preparables'] > 0
+                    ? $source['peso_total_kg'] * ($cajas / $source['cajas_preparables'])
+                    : 0;
+                $rows[] = ['sku' => $sku, 'nombre' => $source['nombre'], 'cajas' => round($cajas, 2), 'peso_kg' => round($peso, 2)];
+                $totalCajas += $cajas;
+                $totalPeso += $peso;
+            }
+            if ($rows) {
+                $validatedPallets[] = [
+                    'codigo' => 'P'.str_pad((string) (count($validatedPallets) + 1), 2, '0', STR_PAD_LEFT),
+                    'productos' => $rows,
+                    'total_cajas' => round($totalCajas, 2),
+                    'peso_kg' => round($totalPeso, 2),
+                    'justificacion' => (string) ($pallet['justificacion'] ?? ''),
+                    'advertencias' => array_values(array_filter($pallet['advertencias'] ?? [], 'is_string')),
+                ];
+            }
+        }
+
+        $faltantesIA = $allowed->keys()->diff(array_keys($seen))->values()->all();
+        return response()->json([
+            'resumen' => (string) ($proposal['resumen'] ?? 'Propuesta orientativa de distribución.'),
+            'pallets' => $validatedPallets,
+            'advertencias_generales' => array_values(array_filter($proposal['advertencias_generales'] ?? [], 'is_string')),
+            'nivel_confianza' => in_array($proposal['nivel_confianza'] ?? '', ['baja', 'media', 'alta'], true) ? $proposal['nivel_confianza'] : 'baja',
+            'skus_sin_asignar' => $faltantesIA,
+            'nota_validacion' => 'La propuesta fue filtrada para aceptar únicamente SKU de esta orden y no superar sus cajas disponibles. No constituye validación física de carga.',
+        ]);
     }
 
     /**
@@ -136,6 +292,8 @@ class PalletController extends Controller
                 'cajas' => $cajas,
                 'peso_kg' => $pesoKg,
                 'pallet_historico' => $palletHistorico ?: null,
+                'categoria' => $product->categoria ?? null,
+                'logistica' => $product->logistic ? $product->logistic->toArray() : null,
             ];
             $productos[] = $fila;
 
