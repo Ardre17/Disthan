@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class PalletController extends Controller
 {
@@ -20,13 +21,7 @@ class PalletController extends Controller
 
     public function simulador(Request $request)
     {
-        $ordenes = Order::with('client')
-            ->whereRaw("UPPER(COALESCE(tipo_orden, '')) = ?", ['SUPERMERCADO'])
-            ->whereRaw("UPPER(COALESCE(estado, '')) <> ?", ['COMPLETO'])
-            ->orderByDesc('fecha_entrega')
-            ->orderByDesc('id')
-            ->get();
-
+        $ordenes = $this->ordenesActivas();
         $resultado = null;
         $ordenSeleccionada = null;
 
@@ -41,7 +36,6 @@ class PalletController extends Controller
         return view('pallets.simulador', compact('ordenes', 'resultado', 'ordenSeleccionada'));
     }
 
-    /** Simula con stock actual y conserva los grupos históricos P01, P02, etc. */
     public function simular(Request $request)
     {
         $request->validate([
@@ -50,12 +44,56 @@ class PalletController extends Controller
 
         $order = Order::with(['client', 'details.product.logistic'])->findOrFail($request->order_id);
 
-        if (strtoupper((string) $order->tipo_orden) !== 'SUPERMERCADO'
-            || strtoupper((string) $order->estado) === 'COMPLETO') {
+        if (!$this->esOrdenSimulable($order)) {
             return redirect()->route('pallets.simulador')
                 ->with('error', 'Solo se pueden simular órdenes activas de supermercado.');
         }
 
+        $resultado = $this->calcularResultado($order);
+        $ordenes = $this->ordenesActivas();
+
+        return view('pallets.simulador', compact('ordenes', 'resultado') + ['ordenSeleccionada' => $order]);
+    }
+
+    /**
+     * Genera un PDF A4 independiente de la vista de pantalla.
+     * Recalcula con el stock actual al momento de descargar.
+     */
+    public function pdf(Order $order)
+    {
+        $order->load(['client', 'details.product.logistic']);
+
+        abort_unless($this->esOrdenSimulable($order), 404);
+
+        $resultado = $this->calcularResultado($order);
+        $pdf = Pdf::loadView('pallets.pdf', [
+            'orden' => $order,
+            'resultado' => $resultado,
+        ])->setPaper('a4', 'portrait');
+
+        $numero = preg_replace('/[^A-Za-z0-9_-]/', '-', (string) ($order->numero_orden ?? $order->id));
+
+        return $pdf->download('Simulacion-Pallets-' . $numero . '.pdf');
+    }
+
+    private function ordenesActivas()
+    {
+        return Order::with('client')
+            ->whereRaw("UPPER(COALESCE(tipo_orden, '')) = ?", ['SUPERMERCADO'])
+            ->whereRaw("UPPER(COALESCE(estado, '')) <> ?", ['COMPLETO'])
+            ->orderByDesc('fecha_entrega')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    private function esOrdenSimulable(Order $order): bool
+    {
+        return strtoupper((string) $order->tipo_orden) === 'SUPERMERCADO'
+            && strtoupper((string) $order->estado) !== 'COMPLETO';
+    }
+
+    private function calcularResultado(Order $order): array
+    {
         $stockRestante = [];
         $productos = [];
         $grupos = [];
@@ -174,7 +212,7 @@ class PalletController extends Controller
             }
         }
 
-        $resultado = [
+        return [
             'productos' => $productos,
             'pallets' => $pallets,
             'sin_asignacion' => $sinAsignacion,
@@ -189,12 +227,6 @@ class PalletController extends Controller
             'fecha_simulacion' => now(),
         ];
 
-        $ordenes = Order::with('client')
-            ->whereRaw("UPPER(COALESCE(tipo_orden, '')) = ?", ['SUPERMERCADO'])
-            ->whereRaw("UPPER(COALESCE(estado, '')) <> ?", ['COMPLETO'])
-            ->orderByDesc('fecha_entrega')->orderByDesc('id')->get();
-
-        return view('pallets.simulador', compact('ordenes', 'resultado') + ['ordenSeleccionada' => $order]);
     }
 
     /** Percentil lineal simple sobre valores ya ordenados. */
