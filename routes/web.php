@@ -416,6 +416,9 @@ Route::prefix('pallets')->group(function () {
     Route::post('/simulador', [PalletController::class, 'simular'])
     ->name('pallets.simulador.calcular');
 
+    Route::get('/{order}/simulador/pdf', [PalletController::class, 'pdf'])
+    ->name('pallets.simulador.pdf');
+
 });
 
 Route::resource('dalsa', DalsaController::class)
