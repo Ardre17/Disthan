@@ -201,14 +201,20 @@ class PalletController extends Controller
         }
 
         $faltantesIA = $allowed->keys()->diff(array_keys($seen))->values()->all();
-        return response()->json([
+        $respuestaFano = [
             'resumen' => (string) ($proposal['resumen'] ?? 'Propuesta orientativa de distribución.'),
             'pallets' => $validatedPallets,
             'advertencias_generales' => array_values(array_filter($proposal['advertencias_generales'] ?? [], 'is_string')),
             'nivel_confianza' => in_array($proposal['nivel_confianza'] ?? '', ['baja', 'media', 'alta'], true) ? $proposal['nivel_confianza'] : 'baja',
             'skus_sin_asignar' => $faltantesIA,
             'nota_validacion' => 'La propuesta fue filtrada para aceptar únicamente SKU de esta orden y no superar sus cajas disponibles. No constituye validación física de carga.',
-        ]);
+            'generado_en' => now()->format('d/m/Y H:i'),
+        ];
+
+        // Se conserva la última propuesta de Fano por orden para incorporarla al PDF.
+        session()->put('fano_pallet_proposal_'.$order->id, $respuestaFano);
+
+        return response()->json($respuestaFano);
     }
 
     /**
@@ -222,9 +228,11 @@ class PalletController extends Controller
         abort_unless($this->esOrdenSimulable($order), 404);
 
         $resultado = $this->calcularResultado($order);
+        $analisisFano = session()->get('fano_pallet_proposal_'.$order->id);
         $pdf = Pdf::loadView('pallets.pdf', [
             'orden' => $order,
             'resultado' => $resultado,
+            'analisisFano' => $analisisFano,
         ])->setPaper('a4', 'portrait');
 
         $numero = preg_replace('/[^A-Za-z0-9_-]/', '-', (string) ($order->numero_orden ?? $order->id));
