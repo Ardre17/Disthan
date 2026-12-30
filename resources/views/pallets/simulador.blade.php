@@ -256,6 +256,26 @@
             @endif
         </div>
 
+        @if(empty($resultado['pallets']))
+            <section class="sim-box p-3 mb-4 no-print" id="fano-analysis-panel" style="border:1px solid #d9c9f4;background:linear-gradient(135deg,#fff 0%,#faf7ff 100%)">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                    <div class="d-flex align-items-center gap-3" style="min-width:240px;flex:1">
+                        <img src="{{ asset('images/fano-avatar.png') }}" alt="Fano" style="width:68px;height:68px;object-fit:contain">
+                        <div>
+                            <div class="fw-bold" style="font-size:17px;color:#6337a4">Fano · Asistente de logística</div>
+                            <p class="small sim-muted mt-2">Analiza los productos disponibles, el peso, las cajas y el historial de paletizado para proponer cómo agrupar los SKU por pallet.</p>
+                        </div>
+                    </div>
+                    <button type="button" id="btn-fano-analysis" class="btn" style="background:#7042b5;color:#fff">✦ Analizar y distribuir con Fano</button>
+                </div>
+                <div id="fano-analysis-error" class="alert alert-danger mt-3" style="display:none" role="alert"></div>
+                <div id="fano-analysis-result" class="mt-3" aria-live="polite"></div>
+                <div class="small sim-muted mt-2">La propuesta es referencial. No crea pallets reales, no reserva stock ni modifica inventario.</div>
+            </section>
+        @else
+            <div class="alert alert-info no-print">Esta orden ya cuenta con una distribución histórica de pallets. Fano no la reemplazará automáticamente.</div>
+        @endif
+
         <div class="d-flex flex-wrap justify-content-end gap-2 mb-4 no-print">
             <button type="button" id="btn-excel" class="btn btn-outline-secondary"><svg class="sim-ico me-1" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg> Exportar Excel</button>
             <a href="{{ route('pallets.simulador.pdf', $ordenSeleccionada->id) }}" class="btn btn-outline-secondary"><svg class="sim-ico me-1" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z"/></svg> Imprimir PDF</a>
@@ -305,6 +325,10 @@
                 const button = this;
                 const errorBox = document.getElementById('fano-analysis-error');
                 const resultBox = document.getElementById('fano-analysis-result');
+                if (!errorBox || !resultBox) {
+                    window.alert('No se encontró el panel de resultados de Fano. Actualiza la vista del simulador.');
+                    return;
+                }
                 const orderId = @json($ordenSeleccionada->id);
                 const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
                 const overlay = document.getElementById('fanoLoading');
@@ -322,8 +346,10 @@
                         headers: {'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':token},
                         body: JSON.stringify({order_id: orderId})
                     });
-                    const data = await response.json();
-                    if (!response.ok) throw new Error(data.message || 'No se pudo completar el análisis de Fano.');
+                    let data;
+                    try { data = await response.json(); }
+                    catch (_) { throw new Error('El servidor devolvió una respuesta no válida. Revisa la ruta y los logs de Laravel.'); }
+                    if (!response.ok) throw new Error(data.message || `Fano respondió con error HTTP ${response.status}.`);
                     const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
                     const pallets = (data.pallets || []).map(p => `
                         <div class="sim-pallet mb-3">
