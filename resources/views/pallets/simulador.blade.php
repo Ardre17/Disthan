@@ -299,6 +299,63 @@
     </div>
 
     <script>
+        const fanoAnalysisButton = document.getElementById('btn-fano-analysis');
+        if (fanoAnalysisButton) {
+            fanoAnalysisButton.addEventListener('click', async function () {
+                const button = this;
+                const errorBox = document.getElementById('fano-analysis-error');
+                const resultBox = document.getElementById('fano-analysis-result');
+                const orderId = @json($ordenSeleccionada->id);
+                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
+                const overlay = document.getElementById('fanoLoading');
+                const status = document.getElementById('fanoLoadingStatus');
+                errorBox.style.display = 'none';
+                resultBox.innerHTML = '';
+                button.disabled = true;
+                button.textContent = 'Fano está analizando...';
+                if (overlay) { overlay.classList.add('is-active'); overlay.setAttribute('aria-hidden', 'false'); }
+                if (status) status.textContent = 'Comparando agrupaciones históricas y productos disponibles';
+
+                try {
+                    const response = await fetch(@json(route('pallets.simulador.ia')), {
+                        method: 'POST',
+                        headers: {'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':token},
+                        body: JSON.stringify({order_id: orderId})
+                    });
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.message || 'No se pudo completar el análisis de Fano.');
+                    const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                    const pallets = (data.pallets || []).map(p => `
+                        <div class="sim-pallet mb-3">
+                            <div class="sim-pallet-head"><h5>${esc(p.codigo)}</h5><span class="sim-pill">${p.productos.length} SKU · ${Number(p.total_cajas).toFixed(2)} cajas</span></div>
+                            <div class="table-responsive"><table class="table table-sm"><thead><tr><th>SKU</th><th>Producto</th><th class="text-end">Cajas</th></tr></thead><tbody>
+                            ${p.productos.map(x => `<tr><td><strong>${esc(x.sku)}</strong></td><td>${esc(x.nombre)}</td><td class="text-end">${Number(x.cajas).toFixed(2)}</td></tr>`).join('')}
+                            </tbody></table></div>
+                            <div class="sim-pallet-foot"><span>${Number(p.peso_kg).toFixed(2)} kg estimados</span><span>${esc(p.justificacion)}</span></div>
+                            ${(p.advertencias || []).map(a => `<div class="alert alert-warning m-2">${esc(a)}</div>`).join('')}
+                        </div>`).join('');
+                    const general = (data.advertencias_generales || []).map(a => `<li>${esc(a)}</li>`).join('');
+                    const missing = (data.skus_sin_asignar || []).length ? `<div class="alert alert-warning mt-2">SKU sin asignación en la propuesta: ${data.skus_sin_asignar.map(esc).join(', ')}</div>` : '';
+                    resultBox.innerHTML = `
+                        <div class="sim-box p-3">
+                            <div class="d-flex align-items-center gap-3 mb-3"><img src="${@json(asset('images/fano-avatar.png'))}" alt="Fano" style="width:54px;height:54px;object-fit:contain"><div><strong style="color:#6337a4">Propuesta de Fano</strong><div class="small sim-muted">Confianza declarada: ${esc(data.nivel_confianza)}</div></div></div>
+                            <p class="mb-3">${esc(data.resumen)}</p>
+                            <div class="sim-grid">${pallets || '<p>No se generaron grupos válidos.</p>'}</div>
+                            ${general ? `<div class="alert alert-warning mt-2"><strong>Observaciones de Fano</strong><ul class="mb-0">${general}</ul></div>` : ''}
+                            ${missing}
+                            <div class="small sim-muted mt-2">${esc(data.nota_validacion)}</div>
+                        </div>`;
+                } catch (error) {
+                    errorBox.textContent = error.message;
+                    errorBox.style.display = 'block';
+                } finally {
+                    if (overlay) { overlay.classList.remove('is-active'); overlay.setAttribute('aria-hidden', 'true'); }
+                    button.disabled = false;
+                    button.textContent = '✦ Analizar y distribuir con Fano';
+                }
+            });
+        }
+
         const fanoForm = document.querySelector('form[action="{{ route('pallets.simulador.calcular') }}"]');
         if (fanoForm) {
             fanoForm.addEventListener('submit', function () {
