@@ -88,6 +88,8 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
 .po-btn.green{background:#16a34a;color:#fff;}
 .po-btn.white{background:#fff;color:var(--po-blue);border-color:#cfe0fb;}
 .po-btn.red{background:#fff5f5;color:#b91c1c;border-color:#fecaca;}
+.po-btn.pallet-sim{background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;border-color:#6d28d9;box-shadow:0 3px 8px rgba(109,40,217,.18);}
+.po-btn.pallet-sim:hover{filter:brightness(1.06);box-shadow:0 4px 12px rgba(109,40,217,.25);}
 .po-btn.sm{padding:8px 13px;font-size:12px;}
 
 /* KPIs */
@@ -314,6 +316,12 @@ hr.div{border:none;border-top:1px solid #f1f5f9;}
     <div class="po-head-r">
         {{-- IMPORTAR PEDIDO DESDE PDF --}}
         <a href="{{ route('orders.importPdf') }}" class="po-btn white"><svg class="po-i"><use href="#po-file"/></svg> Importar pedido PDF</a>
+
+        {{-- SIMULADOR DE PALLETS --}}
+        <a href="{{ route('pallets.simulador') }}" class="po-btn pallet-sim">
+            <svg class="po-i"><use href="#po-box"/></svg>
+            Simulador de pallets
+        </a>
 
         {{-- STOCK DE PEDIDOS --}}
         <button type="button" onclick="abrirStockPedidos()" class="po-btn white"><svg class="po-i"><use href="#po-box"/></svg> Stock de pedidos</button>
