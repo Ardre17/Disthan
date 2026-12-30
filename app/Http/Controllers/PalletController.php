@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PalletController extends Controller
 {
@@ -130,22 +131,61 @@ class PalletController extends Controller
         if (count($sinAsignacion)) {
             $advertencias[] = count($sinAsignacion) . ' producto(s) preparables no tienen pallet histórico asignado. Se muestran aparte y no se inventa una ubicación ni se suman como pallets.';
         }
-        if (!count($grupos)) {
-            $advertencias[] = 'Esta orden no tiene grupos históricos de pallets. No es posible calcular un total fiable sin reglas logísticas completas.';
+        $pallets = array_values($grupos);
+        $prediccion = null;
+
+        // Si la orden todavía no tiene pallets asignados, estimar usando órdenes
+        // históricas del mismo cliente (SPSA/VEA u otro supermercado), sin inventar
+        // la composición de cada pallet.
+        if (!count($pallets)) {
+            $historico = DB::table('orders as o')
+                ->join('order_details as od', 'od.order_id', '=', 'o.id')
+                ->join('products as p', 'p.id', '=', 'od.product_id')
+                ->where('o.client_id', $order->client_id)
+                ->where('o.id', '<>', $order->id)
+                ->whereRaw("UPPER(COALESCE(o.tipo_orden, '')) = 'SUPERMERCADO'")
+                ->whereNotNull('od.paleta')
+                ->whereRaw("TRIM(od.paleta) <> ''")
+                ->whereRaw('COALESCE(p.cantidad_por_caja, 0) > 0')
+                ->selectRaw('o.id as order_id, od.paleta, SUM(od.cantidad_solicitada::numeric / NULLIF(p.cantidad_por_caja, 0)) as cajas_pallet')
+                ->groupBy('o.id', 'od.paleta')
+                ->havingRaw('SUM(od.cantidad_solicitada::numeric / NULLIF(p.cantidad_por_caja, 0)) > 0')
+                ->get();
+
+            $cargasHistoricas = $historico->pluck('cajas_pallet')->map(fn($v) => (float) $v)->filter(fn($v) => $v > 0)->sort()->values()->all();
+            if (count($cargasHistoricas) >= 3 && $totales['cajas'] > 0) {
+                $mediana = $this->percentil($cargasHistoricas, 0.50);
+                $p25 = $this->percentil($cargasHistoricas, 0.25);
+                $p75 = $this->percentil($cargasHistoricas, 0.75);
+                $estimado = max(1, (int) ceil($totales['cajas'] / max(1, $mediana)));
+                $minimo = max(1, (int) ceil($totales['cajas'] / max(1, $p75)));
+                $maximo = max($estimado, (int) ceil($totales['cajas'] / max(1, $p25)));
+                $prediccion = [
+                    'pallets_estimados' => $estimado,
+                    'minimo' => min($minimo, $maximo),
+                    'maximo' => $maximo,
+                    'cajas_mediana_historica' => $mediana,
+                    'pallets_historicos_analizados' => count($cargasHistoricas),
+                    'tipo' => 'historica',
+                ];
+                $advertencias[] = 'Estimación estadística basada en la mediana y dispersión de cajas por pallet de órdenes anteriores del mismo cliente. No define todavía la composición SKU por pallet; validar dimensiones, peso y estabilidad antes de preparar.';
+            } else {
+                $advertencias[] = 'No hay suficientes pallets históricos comparables de este cliente para calcular una estimación fiable. Se muestran las cantidades disponibles, pero no se inventa un total de pallets.';
+            }
         }
 
-        $pallets = array_values($grupos);
         $resultado = [
             'productos' => $productos,
             'pallets' => $pallets,
             'sin_asignacion' => $sinAsignacion,
             'total_pallets' => count($pallets),
+            'prediccion' => $prediccion,
             'total_unidades_preparables' => $totales['unidades_preparables'],
             'total_unidades_pendientes' => $totales['unidades_pendientes'],
             'total_cajas' => $totales['cajas'],
             'total_peso_kg' => $totales['peso_kg'],
             'advertencias' => array_values(array_unique($advertencias)),
-            'supera_limite' => count($pallets) > 16,
+            'supera_limite' => ($prediccion['pallets_estimados'] ?? count($pallets)) > 16,
             'fecha_simulacion' => now(),
         ];
 
@@ -155,6 +195,20 @@ class PalletController extends Controller
             ->orderByDesc('fecha_entrega')->orderByDesc('id')->get();
 
         return view('pallets.simulador', compact('ordenes', 'resultado') + ['ordenSeleccionada' => $order]);
+    }
+
+    /** Percentil lineal simple sobre valores ya ordenados. */
+    private function percentil(array $valores, float $p): float
+    {
+        $n = count($valores);
+        if ($n === 0) return 0;
+        if ($n === 1) return (float) $valores[0];
+        $pos = ($n - 1) * $p;
+        $inferior = (int) floor($pos);
+        $superior = (int) ceil($pos);
+        if ($inferior === $superior) return (float) $valores[$inferior];
+        $peso = $pos - $inferior;
+        return (float) $valores[$inferior] * (1 - $peso) + (float) $valores[$superior] * $peso;
     }
 
     public function generar(Order $order)
