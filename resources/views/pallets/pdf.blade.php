@@ -109,6 +109,55 @@
 </tbody></table>
 @endif
 
+
+@if(!empty($analisisFano))
+<h2>Análisis y distribución propuesta por Fano · IA logística</h2>
+<div class="notice">
+    <strong>Confianza declarada:</strong> {{ ucfirst($analisisFano['nivel_confianza'] ?? 'baja') }}
+    @if(!empty($analisisFano['generado_en'])) · <strong>Analizado:</strong> {{ $analisisFano['generado_en'] }} @endif
+    <br><strong>Resumen:</strong> {{ $analisisFano['resumen'] ?? 'Propuesta orientativa de distribución.' }}
+</div>
+@if(!empty($analisisFano['pallets']))
+@foreach($analisisFano['pallets'] as $pallet)
+<div class="pallet">
+    <div class="pallet-head">{{ $pallet['codigo'] ?? 'Pallet' }} <span>{{ number_format($pallet['total_cajas'] ?? 0, 2) }} cajas · {{ number_format($pallet['peso_kg'] ?? 0, 2) }} kg · {{ count($pallet['productos'] ?? []) }} SKU</span></div>
+    <table class="items">
+        <thead><tr><th width="18%">SKU</th><th>Producto</th><th class="num" width="18%">Cajas asignadas</th><th class="num" width="18%">Peso estimado</th></tr></thead>
+        <tbody>
+        @foreach(($pallet['productos'] ?? []) as $producto)
+        <tr>
+            <td>{{ $producto['sku'] ?? '—' }}</td>
+            <td>{{ $producto['nombre'] ?? '—' }}</td>
+            <td class="num">{{ number_format($producto['cajas'] ?? 0, 2) }}</td>
+            <td class="num">{{ number_format($producto['peso_kg'] ?? 0, 2) }} kg</td>
+        </tr>
+        @endforeach
+        </tbody>
+    </table>
+    @if(!empty($pallet['justificacion']))<div style="padding:7px 9px;background:#f0f7f2"><strong>Criterio de agrupación:</strong> {{ $pallet['justificacion'] }}</div>@endif
+    @if(!empty($pallet['advertencias']))<div style="padding:7px 9px;background:#fff7e6">@foreach($pallet['advertencias'] as $aviso)• {{ $aviso }}<br>@endforeach</div>@endif
+</div>
+@endforeach
+@else
+<div class="notice">Fano no devolvió pallets válidos para esta orden.</div>
+@endif
+@if(!empty($analisisFano['skus_sin_asignar']))
+<h2>SKU que Fano no pudo asignar</h2>
+<table class="items"><thead><tr><th>SKU</th><th>Producto</th></tr></thead><tbody>
+@foreach($analisisFano['skus_sin_asignar'] as $sku)
+<tr><td>{{ $sku }}</td><td>{{ collect($resultado['productos'])->firstWhere('sku', $sku)['nombre'] ?? 'No identificado' }}</td></tr>
+@endforeach
+</tbody></table>
+@endif
+@if(!empty($analisisFano['advertencias_generales']))
+<h2>Observaciones generales de Fano</h2>
+@foreach($analisisFano['advertencias_generales'] as $advertencia)<div style="margin:4px 0">• {{ $advertencia }}</div>@endforeach
+@endif
+<div class="notice">{{ $analisisFano['nota_validacion'] ?? 'Propuesta referencial no validada físicamente.' }} La propuesta no reserva stock, no descuenta inventario ni crea pallets reales.</div>
+@else
+<div class="notice"><strong>Análisis de Fano no incluido:</strong> no existe una propuesta IA guardada para esta orden en esta sesión. Ejecuta primero «Analizar y distribuir con Fano» y luego descarga el PDF.</div>
+@endif
+
 <h2>Resumen de stock por producto</h2>
 <table class="items">
 <thead><tr><th>SKU / Producto</th><th class="num">Solicitado</th><th class="num">Stock inicial</th><th class="num">A preparar</th><th class="num">Pendiente</th><th class="num">Cajas</th><th>Pallet</th></tr></thead>
