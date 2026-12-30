@@ -419,6 +419,10 @@ Route::prefix('pallets')->group(function () {
     Route::get('/{order}/simulador/pdf', [PalletController::class, 'pdf'])
     ->name('pallets.simulador.pdf');
 
+    Route::post('/simulador/analisis-ia', [PalletController::class, 'analizarConFano'])
+    ->middleware('auth')
+    ->name('pallets.simulador.ia');
+
 });
 
 Route::resource('dalsa', DalsaController::class)
