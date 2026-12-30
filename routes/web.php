@@ -416,12 +416,13 @@ Route::prefix('pallets')->group(function () {
     Route::post('/simulador', [PalletController::class, 'simular'])
     ->name('pallets.simulador.calcular');
 
+    // Análisis de distribución logística con Fano (IA).
+    Route::post('/simulador/analisis-ia', [PalletController::class, 'analizarConFano'])
+        ->middleware('auth')
+        ->name('pallets.simulador.ia');
+
     Route::get('/{order}/simulador/pdf', [PalletController::class, 'pdf'])
     ->name('pallets.simulador.pdf');
-
-    Route::post('/simulador/analisis-ia', [PalletController::class, 'analizarConFano'])
-    ->middleware('auth')
-    ->name('pallets.simulador.ia');
 
 });
 
