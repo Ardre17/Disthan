@@ -47,10 +47,26 @@
         @if($resultado['total_pallets'] > 0)
             @if($resultado['supera_limite'])<div class="alert alert-warning">La orden tiene {{ $resultado['total_pallets'] }} grupos históricos, {{ $resultado['total_pallets'] - 16 }} por encima de la referencia de 16.</div>
             @else<div class="alert alert-success">Se identificaron {{ $resultado['total_pallets'] }} pallets a partir de las asignaciones históricas de esta orden. Las cantidades se recalcularon con el stock actual.</div>@endif
-        @else<div class="alert alert-warning">No hay una distribución histórica para esta orden. No se muestra un total de pallets inventado.</div>@endif
+        @elseif(!empty($resultado['prediccion']))
+            @if($resultado['supera_limite'])<div class="alert alert-warning">La estimación es de {{ $resultado['prediccion']['pallets_estimados'] }} pallets, por encima de la referencia de 16. Es una proyección estadística, no una distribución física confirmada.</div>
+            @else<div class="alert alert-info">Orden sin pallets asignados: se calculó una estimación a partir del historial del mismo cliente y las cajas disponibles según el stock actual.</div>@endif
+        @else<div class="alert alert-warning">No hay una distribución histórica ni suficientes datos comparables para estimar los pallets.</div>@endif
+
+        @if(!empty($resultado['prediccion']))
+            <div class="card sim-card mb-4"><div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                    <div><div class="sim-muted small fw-semibold text-uppercase">Predicción de pallets · basada en historial</div>
+                        <div class="display-5 fw-bold">{{ $resultado['prediccion']['pallets_estimados'] }} <span class="fs-5 fw-normal">pallets estimados</span></div>
+                        <div class="text-muted">Rango orientativo: {{ $resultado['prediccion']['minimo'] }} a {{ $resultado['prediccion']['maximo'] }} pallets</div>
+                    </div>
+                    <div class="text-md-end"><div class="small sim-muted">Base de cálculo</div><strong>{{ $resultado['prediccion']['pallets_historicos_analizados'] }} pallets históricos</strong><div class="small sim-muted">Mediana: {{ number_format($resultado['prediccion']['cajas_mediana_historica'], 1) }} cajas por pallet</div></div>
+                </div>
+                <hr><p class="small mb-0">La predicción estima solamente la cantidad total. No asigna todavía los SKU a posiciones P01, P02, etc. La distribución física requiere validar dimensiones, peso, altura y compatibilidad de mezcla.</p>
+            </div></div>
+        @endif
 
         <div class="row g-3 mb-4">
-            <div class="col-md-3"><div class="card sim-card sim-kpi"><div class="card-body"><div class="sim-muted small">Pallets históricos identificados</div><div class="value">{{ $resultado['total_pallets'] }}</div></div></div></div>
+            <div class="col-md-3"><div class="card sim-card sim-kpi"><div class="card-body"><div class="sim-muted small">{{ !empty($resultado['prediccion']) ? 'Pallets estimados' : 'Pallets históricos identificados' }}</div><div class="value">{{ !empty($resultado['prediccion']) ? $resultado['prediccion']['pallets_estimados'] : $resultado['total_pallets'] }}</div></div></div></div>
             <div class="col-md-3"><div class="card sim-card sim-kpi"><div class="card-body"><div class="sim-muted small">Unidades preparables</div><div class="value">{{ number_format($resultado['total_unidades_preparables'],0) }}</div></div></div></div>
             <div class="col-md-3"><div class="card sim-card sim-kpi"><div class="card-body"><div class="sim-muted small">Unidades pendientes por stock</div><div class="value">{{ number_format($resultado['total_unidades_pendientes'],0) }}</div></div></div></div>
             <div class="col-md-3"><div class="card sim-card sim-kpi"><div class="card-body"><div class="sim-muted small">Peso estimado de producto</div><div class="value">{{ number_format($resultado['total_peso_kg'],2) }} <small class="fs-6">kg</small></div></div></div></div>
@@ -80,7 +96,7 @@
 
         @if(count($resultado['advertencias']))<div class="card sim-card mb-4"><div class="card-header bg-white fw-semibold">Observaciones</div><div class="card-body"><ul class="mb-0">@foreach($resultado['advertencias'] as $advertencia)<li>{{ $advertencia }}</li>@endforeach</ul></div></div>@endif
         <p class="small sim-muted print-only">Documento referencial. Se conserva la agrupación histórica de order_details.paleta y se recalculan cantidades con el stock actual. No reserva stock, no descuenta inventario ni crea pallets reales.</p>
-        <p class="small sim-muted no-print">La simulación conserva los grupos históricos existentes. Los productos sin asignación se muestran aparte; no se les inventa un pallet.</p>
+        <p class="small sim-muted no-print">Si la orden ya tiene pallets asignados, se conserva esa agrupación. Si no tiene asignaciones, se estima solo el total mediante históricos comparables; no se inventa la composición física de cada pallet.</p>
     </div>
     @endif
 </div>
