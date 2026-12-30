@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 
 class PalletController extends Controller
 {
@@ -18,14 +17,11 @@ class PalletController extends Controller
         return view('pallets.configuracion');
     }
 
-    /**
-     * Muestra las órdenes activas de supermercado disponibles para simular.
-     */
     public function simulador(Request $request)
     {
         $ordenes = Order::with('client')
-            ->whereRaw('UPPER(COALESCE(tipo_orden, \'\')) = ?', ['SUPERMERCADO'])
-            ->whereRaw('UPPER(COALESCE(estado, \'\')) <> ?', ['COMPLETO'])
+            ->whereRaw("UPPER(COALESCE(tipo_orden, '')) = ?", ['SUPERMERCADO'])
+            ->whereRaw("UPPER(COALESCE(estado, '')) <> ?", ['COMPLETO'])
             ->orderByDesc('fecha_entrega')
             ->orderByDesc('id')
             ->get();
@@ -35,27 +31,23 @@ class PalletController extends Controller
 
         if ($request->filled('orden')) {
             $ordenSeleccionada = $ordenes->firstWhere('id', (int) $request->orden);
-
             if (!$ordenSeleccionada) {
                 return redirect()->route('pallets.simulador')
-                    ->with('error', 'La orden seleccionada no está activa o no es una orden de supermercado.');
+                    ->with('error', 'La orden seleccionada no está activa o no es de supermercado.');
             }
         }
 
         return view('pallets.simulador', compact('ordenes', 'resultado', 'ordenSeleccionada'));
     }
 
-    /**
-     * Calcula una propuesta sin reservar ni descontar inventario.
-     */
+    /** Simula con stock actual y conserva los grupos históricos P01, P02, etc. */
     public function simular(Request $request)
     {
         $request->validate([
             'order_id' => ['required', 'integer', 'exists:orders,id'],
         ]);
 
-        $order = Order::with(['client', 'details.product.logistic'])
-            ->findOrFail($request->order_id);
+        $order = Order::with(['client', 'details.product.logistic'])->findOrFail($request->order_id);
 
         if (strtoupper((string) $order->tipo_orden) !== 'SUPERMERCADO'
             || strtoupper((string) $order->estado) === 'COMPLETO') {
@@ -65,124 +57,106 @@ class PalletController extends Controller
 
         $stockRestante = [];
         $productos = [];
-        $pallets = [];
+        $grupos = [];
+        $sinAsignacion = [];
         $advertencias = [];
-        $totalUnidadesPreparables = 0;
-        $totalUnidadesPendientes = 0;
-        $totalCajas = 0;
-        $totalPesoKg = 0;
-        $numeroPallet = 1;
+        $totales = [
+            'unidades_preparables' => 0,
+            'unidades_pendientes' => 0,
+            'cajas' => 0,
+            'peso_kg' => 0,
+        ];
 
         foreach ($order->details as $detail) {
             $product = $detail->product;
             if (!$product) {
-                $advertencias[] = 'Hay un detalle de la orden sin producto asociado (detalle #' . $detail->id . ').';
+                $advertencias[] = 'Detalle #' . $detail->id . ' no tiene producto asociado.';
                 continue;
             }
 
             $solicitadas = max(0, (float) $detail->cantidad_solicitada);
-            $stockActual = max(0, (float) $product->stock);
-
-            // El stock se comparte entre líneas si el mismo producto aparece más de una vez.
-            if (!array_key_exists($product->id, $stockRestante)) {
-                $stockRestante[$product->id] = $stockActual;
-            }
-
+            $stockInicial = max(0, (float) $product->stock);
+            $stockRestante[$product->id] ??= $stockInicial;
             $preparables = min($solicitadas, $stockRestante[$product->id]);
             $stockRestante[$product->id] = max(0, $stockRestante[$product->id] - $preparables);
             $pendientes = max(0, $solicitadas - $preparables);
-
-            $unidadesPorCaja = max(1, (int) ($product->cantidad_por_caja ?: 1));
-            $cajas = $preparables / $unidadesPorCaja;
-            $cajasSolicitadas = $solicitadas / $unidadesPorCaja;
-            $logistica = $product->logistic;
-            $capacidad = (float) ($logistica?->max_cajas_pallet ?? 0);
-            $capacidadValida = $logistica && $logistica->activo && $capacidad > 0;
-
-            if ($preparables > 0) {
-                if ($capacidadValida) {
-                    $cantidadPalletsProducto = (int) ceil($cajas / $capacidad);
-                    $metodo = 'Capacidad logística registrada';
-                } else {
-                    // Sin capacidad validada no se presume que los SKU puedan compartir pallet.
-                    $cantidadPalletsProducto = 1;
-                    $metodo = 'Estimación provisional: falta capacidad logística';
-                    $advertencias[] = $product->nombre . ': no tiene una capacidad de cajas por pallet activa. Se considera provisionalmente 1 pallet para este producto.';
-                }
-
-                for ($i = 0; $i < $cantidadPalletsProducto; $i++) {
-                    $cajasEnPallet = $capacidadValida
-                        ? min($capacidad, max(0, $cajas - ($i * $capacidad)))
-                        : $cajas;
-
-                    $pallets[] = [
-                        'numero' => $numeroPallet++,
-                        'producto' => $product->nombre,
-                        'sku' => $product->sku,
-                        'cajas' => $cajasEnPallet,
-                        'capacidad' => $capacidadValida ? $capacidad : null,
-                        'metodo' => $metodo,
-                    ];
-                }
-            } else {
-                $cantidadPalletsProducto = 0;
-                $metodo = 'Sin stock disponible';
-            }
-
+            $unidadesCaja = max(1, (int) ($product->cantidad_por_caja ?: 1));
+            $cajas = $preparables / $unidadesCaja;
             $pesoKg = ($preparables * (float) ($product->peso ?? 0)) / 1000;
+            $palletHistorico = trim((string) ($detail->paleta ?? ''));
 
-            $productos[] = [
+            $fila = [
+                'detalle_id' => $detail->id,
                 'nombre' => $product->nombre,
                 'sku' => $product->sku,
                 'solicitadas' => $solicitadas,
-                'stock_inicial' => $stockActual,
+                'stock_inicial' => $stockInicial,
                 'preparables' => $preparables,
                 'pendientes' => $pendientes,
-                'unidades_por_caja' => $unidadesPorCaja,
-                'cajas_solicitadas' => $cajasSolicitadas,
+                'unidades_por_caja' => $unidadesCaja,
                 'cajas' => $cajas,
                 'peso_kg' => $pesoKg,
-                'pallets' => $cantidadPalletsProducto,
-                'capacidad' => $capacidadValida ? $capacidad : null,
-                'metodo' => $metodo,
+                'pallet_historico' => $palletHistorico ?: null,
             ];
+            $productos[] = $fila;
 
-            $totalUnidadesPreparables += $preparables;
-            $totalUnidadesPendientes += $pendientes;
-            $totalCajas += $cajas;
-            $totalPesoKg += $pesoKg;
+            $totales['unidades_preparables'] += $preparables;
+            $totales['unidades_pendientes'] += $pendientes;
+            $totales['cajas'] += $cajas;
+            $totales['peso_kg'] += $pesoKg;
+
+            if ($preparables <= 0) {
+                continue;
+            }
+
+            if ($palletHistorico !== '') {
+                if (!isset($grupos[$palletHistorico])) {
+                    $grupos[$palletHistorico] = [
+                        'codigo' => $palletHistorico,
+                        'productos' => [],
+                        'total_cajas' => 0,
+                        'peso_kg' => 0,
+                    ];
+                }
+                $grupos[$palletHistorico]['productos'][] = $fila;
+                $grupos[$palletHistorico]['total_cajas'] += $cajas;
+                $grupos[$palletHistorico]['peso_kg'] += $pesoKg;
+            } else {
+                $sinAsignacion[] = $fila;
+            }
         }
 
+        ksort($grupos, SORT_NATURAL);
+        if (count($sinAsignacion)) {
+            $advertencias[] = count($sinAsignacion) . ' producto(s) preparables no tienen pallet histórico asignado. Se muestran aparte y no se inventa una ubicación ni se suman como pallets.';
+        }
+        if (!count($grupos)) {
+            $advertencias[] = 'Esta orden no tiene grupos históricos de pallets. No es posible calcular un total fiable sin reglas logísticas completas.';
+        }
+
+        $pallets = array_values($grupos);
         $resultado = [
             'productos' => $productos,
             'pallets' => $pallets,
+            'sin_asignacion' => $sinAsignacion,
             'total_pallets' => count($pallets),
-            'total_unidades_preparables' => $totalUnidadesPreparables,
-            'total_unidades_pendientes' => $totalUnidadesPendientes,
-            'total_cajas' => $totalCajas,
-            'total_peso_kg' => $totalPesoKg,
+            'total_unidades_preparables' => $totales['unidades_preparables'],
+            'total_unidades_pendientes' => $totales['unidades_pendientes'],
+            'total_cajas' => $totales['cajas'],
+            'total_peso_kg' => $totales['peso_kg'],
             'advertencias' => array_values(array_unique($advertencias)),
             'supera_limite' => count($pallets) > 16,
             'fecha_simulacion' => now(),
         ];
 
         $ordenes = Order::with('client')
-            ->whereRaw('UPPER(COALESCE(tipo_orden, \'\')) = ?', ['SUPERMERCADO'])
-            ->whereRaw('UPPER(COALESCE(estado, \'\')) <> ?', ['COMPLETO'])
-            ->orderByDesc('fecha_entrega')
-            ->orderByDesc('id')
-            ->get();
+            ->whereRaw("UPPER(COALESCE(tipo_orden, '')) = ?", ['SUPERMERCADO'])
+            ->whereRaw("UPPER(COALESCE(estado, '')) <> ?", ['COMPLETO'])
+            ->orderByDesc('fecha_entrega')->orderByDesc('id')->get();
 
-        return view('pallets.simulador', [
-            'ordenes' => $ordenes,
-            'resultado' => $resultado,
-            'ordenSeleccionada' => $order,
-        ]);
+        return view('pallets.simulador', compact('ordenes', 'resultado') + ['ordenSeleccionada' => $order]);
     }
 
-    /**
-     * Mantiene la ruta antigua sin depender del modelo inexistente PalletType.
-     */
     public function generar(Order $order)
     {
         return redirect()->route('pallets.simulador', ['orden' => $order->id]);
