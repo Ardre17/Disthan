@@ -73,6 +73,22 @@
         .sim-table th{white-space:nowrap;font-size:.82rem;color:#475569}
         .sim-table td{vertical-align:middle}
         .print-only{display:none}
+
+        /* Pantalla de carga de Fano: reutiliza el recurso gráfico institucional */
+        .fano-loading{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(8,20,48,.58);backdrop-filter:blur(5px)}
+        .fano-loading.is-active{display:flex}
+        .fano-loading-card{width:min(440px,100%);background:#fff;border:1px solid #e8e5fb;border-radius:22px;padding:28px 26px 24px;text-align:center;box-shadow:0 24px 80px rgba(8,20,48,.28);animation:fanoIn .25s ease-out}
+        .fano-loading-avatar{width:164px;height:164px;object-fit:contain;display:block;margin:0 auto 12px;animation:fanoFloat 2.4s ease-in-out infinite}
+        .fano-loading-kicker{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:20px;background:#f1edff;color:#7042b5;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+        .fano-loading-title{margin:13px 0 6px;color:#172554;font-size:22px;font-weight:800}
+        .fano-loading-copy{color:#64748b;font-size:13px;line-height:1.55;margin:0 auto;max-width:330px}
+        .fano-loading-track{height:7px;background:#eeeaf8;border-radius:20px;overflow:hidden;margin:20px 0 9px}
+        .fano-loading-track span{display:block;width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,#7651c8,#24a6a1);animation:fanoProgress 1.45s ease-in-out infinite}
+        .fano-loading-status{font-size:11px;color:#7c6aa6;font-weight:600;min-height:17px}
+        @keyframes fanoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+        @keyframes fanoProgress{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+        @keyframes fanoIn{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+        @media(prefers-reduced-motion:reduce){.fano-loading-avatar,.fano-loading-track span{animation:none}}
         @media print{
             @page{size:A4 landscape;margin:10mm}
             body{background:#fff!important;font-size:10px}
@@ -94,6 +110,17 @@
             <div><h2 class="mb-0 fw-bold">Simulador de Pallets</h2><div class="sim-muted">Planificación y distribución de productos por pallet</div></div>
         </div>
         <img src="{{ asset('icons/valle-fertil-logo-transparente.png') }}" alt="Valle Fértil" class="sim-logo">
+    </div>
+
+    <div id="fanoLoading" class="fano-loading" role="status" aria-live="polite" aria-hidden="true">
+        <div class="fano-loading-card">
+            <span class="fano-loading-kicker">✦ Fano · IA logística</span>
+            <img src="{{ asset('images/fano-analizando.png') }}" alt="Fano analizando la orden" class="fano-loading-avatar">
+            <h3 class="fano-loading-title">Analizando tu orden...</h3>
+            <p class="fano-loading-copy">Estamos calculando las cantidades disponibles y preparando la distribución de pallets con la información de DISTAN.</p>
+            <div class="fano-loading-track" aria-hidden="true"><span></span></div>
+            <div class="fano-loading-status" id="fanoLoadingStatus">Consultando productos y stock disponible</div>
+        </div>
     </div>
 
     @if(session('error'))<div class="alert alert-danger no-print">{{ session('error') }}</div>@endif
@@ -272,6 +299,35 @@
     </div>
 
     <script>
+        const fanoForm = document.querySelector('form[action="{{ route('pallets.simulador.calcular') }}"]');
+        if (fanoForm) {
+            fanoForm.addEventListener('submit', function () {
+                const overlay = document.getElementById('fanoLoading');
+                const status = document.getElementById('fanoLoadingStatus');
+                const submit = fanoForm.querySelector('button[type="submit"]');
+                if (overlay) {
+                    overlay.classList.add('is-active');
+                    overlay.setAttribute('aria-hidden', 'false');
+                }
+                if (submit) {
+                    submit.disabled = true;
+                    submit.innerHTML = 'Fano está analizando...';
+                }
+                if (status) {
+                    const messages = [
+                        'Consultando productos y stock disponible',
+                        'Revisando la información de la orden',
+                        'Preparando el resultado de la simulación'
+                    ];
+                    let index = 0;
+                    window.setInterval(() => {
+                        index = (index + 1) % messages.length;
+                        status.textContent = messages[index];
+                    }, 1800);
+                }
+            });
+        }
+
         document.getElementById('btn-excel').addEventListener('click', function () {
             const cabecera = ['SKU', 'Producto', 'Solicitado', 'Stock inicial', 'A preparar', 'Pendiente', 'Cajas', 'Pallet histórico'];
             const filas = @json($filasExcel);
