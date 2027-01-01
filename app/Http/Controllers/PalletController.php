@@ -127,7 +127,7 @@ class PalletController extends Controller
             'pallets_historicos_comparables' => $historico,
         ];
 
-        $prompt = "Actúa como Fano, asistente de planificación logística de DISTAN (Perú). Propón una distribución de los productos disponibles en pallets mixtos, basándote en los ejemplos históricos suministrados. Devuelve ÚNICAMENTE JSON válido con esta estructura: {\"resumen\":\"...\",\"pallets\":[{\"codigo\":\"P01\",\"productos\":[{\"sku\":\"SKU_EXACTO\",\"cajas\":12.5}],\"justificacion\":\"...\",\"advertencias\":[\"...\"]}],\"advertencias_generales\":[\"...\"],\"nivel_confianza\":\"baja|media|alta\"}. REGLAS OBLIGATORIAS: usa exclusivamente los SKU recibidos; cada SKU debe aparecer como máximo una vez; no excedas las cajas_preparables de cada SKU; la suma asignada de cada SKU debe ser igual a sus cajas_preparables (si no es posible, explica el faltante en advertencias y no lo inventes); no inventes dimensiones, medidas, altura, límites de peso ni compatibilidad no presentes en los datos. Los aliños de 2 litros identificables por SKU/nombre deben tratarse con prudencia y no agruparse automáticamente con productos incompatibles; como referencia operativa conocida, su carga habitual es hasta 60 cajas por pallet, pero no la extrapoles a otros productos. Los ejemplos históricos muestran agrupaciones, no prueban por sí solos capacidad física. Si faltan datos logísticos, dilo expresamente y marca la confianza baja. No afirmes que una propuesta está validada físicamente. Distribuye todos los SKU disponibles de forma razonable, intentando aprovechar pallets mixtos según agrupaciones históricas. Datos JSON:\n".json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $prompt = "Actúa como Fano, asistente de planificación logística de DISTAN (Perú). Tu tarea es distribuir TODAS las cajas disponibles en pallets mixtos, sin perder, reducir ni ignorar cantidades. Devuelve ÚNICAMENTE JSON válido con esta estructura: {\"resumen\":\"...\",\"pallets\":[{\"codigo\":\"P01\",\"productos\":[{\"sku\":\"SKU_EXACTO\",\"cajas\":12.5}],\"justificacion\":\"...\",\"advertencias\":[\"...\"]}],\"advertencias_generales\":[\"...\"],\"nivel_confianza\":\"baja|media|alta\"}. REGLAS OBLIGATORIAS: 1) Usa exclusivamente los SKU recibidos. 2) La suma de cajas asignadas de cada SKU entre TODOS los pallets debe ser EXACTAMENTE igual a cajas_preparables. 3) Puedes y debes DIVIDIR un mismo SKU entre dos o más pallets cuando sea necesario para aprovechar la capacidad; no elimines remanentes ni redondees hacia abajo. 4) No excedas la cantidad disponible de ningún SKU. 5) Para productos en cajas de 2 litros (identificables por nombre o SKU), aplica una capacidad máxima conjunta de 60 CAJAS de productos de 2 litros por pallet, equivalente a 5 camas de 12 cajas. No excedas 60 cajas de 2 litros en un pallet. 6) Si una combinación suma más de 60 cajas de 2 litros, conserva completas las cantidades de SKU prioritarios y mueve el remanente necesario a otro pallet. Ejemplo obligatorio: si hay 52 cajas de BBQ clásica 2 L y 10 cajas de ketchup 2 L, NO asignes 50 BBQ + 8 ketchup ni descartes 2 ketchup. Una solución válida es 50 BBQ + 10 ketchup en un pallet (60), y las 2 BBQ restantes en otro pallet junto con remanentes de poca cantidad, siempre que el total de productos 2 L de ese otro pallet no supere 60. 7) Intenta agrupar remanentes pequeños en pallets complementarios sin omitirlos. 8) No inventes dimensiones, medidas, altura, límites de peso ni compatibilidad no presentes en los datos. Los ejemplos históricos muestran agrupaciones, no prueban por sí solos capacidad física. Si faltan datos logísticos, dilo expresamente y marca la confianza baja. No afirmes que una propuesta está validada físicamente. Antes de responder, verifica internamente que cada SKU suma exactamente sus cajas_preparables y que cada pallet respeta el máximo de 60 cajas de productos de 2 litros. Datos JSON:\n".json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_PARTIAL_OUTPUT_ON_ERROR);
 
         try {
             $response = Http::withToken(config('openai.api_key'))
@@ -164,30 +164,69 @@ class PalletController extends Controller
         }
 
         $allowed = collect($productosIA)->keyBy('sku');
-        $seen = [];
+        $assignedBySku = [];
         $validatedPallets = [];
-        foreach ($proposal['pallets'] as $index => $pallet) {
-            $rows = [];
-            $totalCajas = 0;
-            $totalPeso = 0;
+        $violations = [];
+
+        foreach (($proposal['pallets'] ?? []) as $palletIndex => $pallet) {
+            $rowsBySku = [];
+            $totalCajas = 0.0;
+            $totalPeso = 0.0;
+            $totalCajas2L = 0.0;
+
             foreach (($pallet['productos'] ?? []) as $item) {
-                $sku = (string) ($item['sku'] ?? '');
+                $sku = trim((string) ($item['sku'] ?? ''));
                 $cajas = (float) ($item['cajas'] ?? 0);
-                if (!$allowed->has($sku) || isset($seen[$sku]) || $cajas <= 0) {
+
+                if (!$allowed->has($sku) || !is_finite($cajas) || $cajas <= 0) {
                     continue;
                 }
+
                 $source = $allowed->get($sku);
-                if ($cajas > (float) $source['cajas_preparables'] + 0.01) {
-                    $cajas = (float) $source['cajas_preparables'];
+                $yaAsignadas = (float) ($assignedBySku[$sku] ?? 0);
+                $disponibles = max(0, (float) $source['cajas_preparables'] - $yaAsignadas);
+                if ($disponibles <= 0.0001) {
+                    continue;
                 }
-                $seen[$sku] = true;
-                $peso = $source['cajas_preparables'] > 0
-                    ? $source['peso_total_kg'] * ($cajas / $source['cajas_preparables'])
+
+                // Permite que el mismo SKU se distribuya en más de un pallet,
+                // pero nunca permite asignar más cajas de las disponibles.
+                $cajas = min($cajas, $disponibles);
+                $assignedBySku[$sku] = $yaAsignadas + $cajas;
+
+                $es2Litros = preg_match('/(?:2\\s*(?:litros?|lts?|lt\\.?|l)\\b)/iu', (string) $source['nombre']) === 1;
+                if ($es2Litros) {
+                    $totalCajas2L += $cajas;
+                }
+
+                $peso = (float) $source['cajas_preparables'] > 0
+                    ? (float) $source['peso_total_kg'] * ($cajas / (float) $source['cajas_preparables'])
                     : 0;
-                $rows[] = ['sku' => $sku, 'nombre' => $source['nombre'], 'cajas' => round($cajas, 2), 'peso_kg' => round($peso, 2)];
+
+                if (!isset($rowsBySku[$sku])) {
+                    $rowsBySku[$sku] = [
+                        'sku' => $sku,
+                        'nombre' => $source['nombre'],
+                        'cajas' => 0.0,
+                        'peso_kg' => 0.0,
+                    ];
+                }
+                $rowsBySku[$sku]['cajas'] += $cajas;
+                $rowsBySku[$sku]['peso_kg'] += $peso;
                 $totalCajas += $cajas;
                 $totalPeso += $peso;
             }
+
+            if ($totalCajas2L > 60.0001) {
+                $violations[] = 'El pallet '.($pallet['codigo'] ?? ('P'.($palletIndex + 1))).' supera el límite operativo de 60 cajas de productos de 2 litros ('.number_format($totalCajas2L, 2).').';
+            }
+
+            $rows = array_values(array_map(function ($row) {
+                $row['cajas'] = round($row['cajas'], 2);
+                $row['peso_kg'] = round($row['peso_kg'], 2);
+                return $row;
+            }, $rowsBySku));
+
             if ($rows) {
                 $validatedPallets[] = [
                     'codigo' => 'P'.str_pad((string) (count($validatedPallets) + 1), 2, '0', STR_PAD_LEFT),
@@ -200,14 +239,78 @@ class PalletController extends Controller
             }
         }
 
-        $faltantesIA = $allowed->keys()->diff(array_keys($seen))->values()->all();
+        if ($violations) {
+            return response()->json([
+                'message' => 'Fano propuso una distribución que supera la capacidad operativa para productos de 2 litros. Vuelve a analizar la orden.',
+                'advertencias' => $violations,
+            ], 422);
+        }
+
+        // Si Fano omitió alguna caja, no se pierde: se incorpora a un pallet
+        // complementario y se deja una advertencia visible para revisión.
+        $remanentes = [];
+        foreach ($allowed as $sku => $source) {
+            $asignadas = (float) ($assignedBySku[$sku] ?? 0);
+            $faltante = round((float) $source['cajas_preparables'] - $asignadas, 2);
+            if ($faltante > 0.01) {
+                $peso = (float) $source['cajas_preparables'] > 0
+                    ? (float) $source['peso_total_kg'] * ($faltante / (float) $source['cajas_preparables'])
+                    : 0;
+                $remanentes[] = [
+                    'sku' => (string) $sku,
+                    'nombre' => $source['nombre'],
+                    'cajas' => $faltante,
+                    'peso_kg' => round($peso, 2),
+                ];
+            }
+        }
+
+        if ($remanentes) {
+            // Separa remanentes de 2 L en pallets complementarios de máximo 60 cajas.
+            $palletRemanente = null;
+            $cajas2LRemanentes = 0.0;
+
+            foreach ($remanentes as $remanente) {
+                $es2Litros = preg_match('/(?:2\\s*(?:litros?|lts?|lt\\.?|l)\\b)/iu', $remanente['nombre']) === 1;
+                if ($es2Litros && $cajas2LRemanentes + $remanente['cajas'] > 60.0001) {
+                    $palletRemanente = null;
+                    $cajas2LRemanentes = 0.0;
+                }
+                if ($palletRemanente === null) {
+                    $validatedPallets[] = [
+                        'codigo' => 'P'.str_pad((string) (count($validatedPallets) + 1), 2, '0', STR_PAD_LEFT),
+                        'productos' => [],
+                        'total_cajas' => 0,
+                        'peso_kg' => 0,
+                        'justificacion' => 'Pallet complementario generado para conservar todas las cajas que Fano dejó sin asignar.',
+                        'advertencias' => ['Remanentes incorporados automáticamente por DISTAN para evitar pérdida de cantidades; revisar la distribución física.'],
+                    ];
+                    $palletRemanente = count($validatedPallets) - 1;
+                }
+
+                $validatedPallets[$palletRemanente]['productos'][] = $remanente;
+                $validatedPallets[$palletRemanente]['total_cajas'] += $remanente['cajas'];
+                $validatedPallets[$palletRemanente]['peso_kg'] += $remanente['peso_kg'];
+                if ($es2Litros) {
+                    $cajas2LRemanentes += $remanente['cajas'];
+                }
+            }
+        }
+
+        foreach ($validatedPallets as &$palletFinal) {
+            $palletFinal['total_cajas'] = round((float) $palletFinal['total_cajas'], 2);
+            $palletFinal['peso_kg'] = round((float) $palletFinal['peso_kg'], 2);
+        }
+        unset($palletFinal);
+
+        $faltantesIA = [];
         $respuestaFano = [
             'resumen' => (string) ($proposal['resumen'] ?? 'Propuesta orientativa de distribución.'),
             'pallets' => $validatedPallets,
             'advertencias_generales' => array_values(array_filter($proposal['advertencias_generales'] ?? [], 'is_string')),
             'nivel_confianza' => in_array($proposal['nivel_confianza'] ?? '', ['baja', 'media', 'alta'], true) ? $proposal['nivel_confianza'] : 'baja',
             'skus_sin_asignar' => $faltantesIA,
-            'nota_validacion' => 'La propuesta fue filtrada para aceptar únicamente SKU de esta orden y no superar sus cajas disponibles. No constituye validación física de carga.',
+            'nota_validacion' => 'DISTAN verifica que se conserve la cantidad total disponible por SKU, permite dividir un SKU entre pallets y controla que los productos identificados como 2 litros no superen 60 cajas por pallet. La distribución sigue siendo orientativa y requiere validación física.',
             'generado_en' => now()->format('d/m/Y H:i'),
         ];
 

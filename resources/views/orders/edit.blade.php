@@ -2375,6 +2375,8 @@ html, body {
                         $ocStockRaw  = $detail->product->stock ?? null;
                         $ocStockCero = $ocStockRaw !== null && (float) $ocStockRaw <= 0;
                         $ocStockInsuficiente = $ocStockRaw !== null && (float) $ocStockRaw + 0.000001 < $ocPend;
+                        // El bloqueo visual solo aplica si no alcanza para completar una caja.
+                        $ocStockBloqueo = $ocStockRaw !== null && (float) $ocStockRaw + 0.000001 < max((float) $cpc, 1);
                         $ocSinStock  = $ocStockInsuficiente && $ocPend > 0;
                         $ocPalH      = $ocPalHue($detail->paleta);
 
@@ -2408,6 +2410,8 @@ html, body {
                         data-stock-cero="{{ $ocStockCero ? '1' : '0' }}"
                         data-stock-actual="{{ $ocStockRaw !== null ? (float) $ocStockRaw : '' }}"
                         data-stock-insuficiente="{{ $ocStockInsuficiente ? '1' : '0' }}"
+                        data-stock-bloqueo="{{ $ocStockBloqueo ? '1' : '0' }}"
+                        data-cantidad-por-caja="{{ max((float) $cpc, 1) }}"
                         data-pendiente="{{ number_format($ocPend, 3, '.', '') }}"
                         data-barcode="{{ $detail->product->barcode }}"
                         data-box-barcode="{{ $detail->product->box_barcode }}"
@@ -5692,10 +5696,11 @@ function ocMarcarCierreCargando(form){
         if(state==='COMPLETO') tile.classList.add('is-complete');
         else if(state==='PARCIAL') tile.classList.add('is-partial');
         else tile.classList.add('is-pending');
-        const blocked=row.dataset.stockInsuficiente==='1';
+        // No bloquear por faltante parcial: solo si el stock no completa una caja.
+        const blocked=row.dataset.stockBloqueo==='1';
         tile.classList.toggle('is-blocked',blocked);
         tile.disabled=blocked;
-        tile.dataset.stockInsuficiente=blocked?'1':'0';
+        tile.dataset.stockBloqueo=blocked?'1':'0';
         tile.querySelector('.oc-tile-state').textContent=state==='COMPLETO'?'✓':(state==='PARCIAL'?'◷':'!');
         const lock=tile.querySelector('.oc-tile-lock');
         if(lock){ lock.hidden=!blocked; lock.textContent=parseFloat(row.dataset.stockActual)<=0?'SIN STOCK':'STOCK INSUFICIENTE'; }
@@ -5721,7 +5726,7 @@ function ocMarcarCierreCargando(form){
         });
         grid.appendChild(tile);
         paintTile(tile,row);
-        new MutationObserver(()=>paintTile(tile,row)).observe(row,{attributes:true,attributeFilter:['data-estado','data-stock-insuficiente','data-pendiente']});
+        new MutationObserver(()=>paintTile(tile,row)).observe(row,{attributes:true,attributeFilter:['data-estado','data-stock-bloqueo','data-pendiente']});
     });
 
     window.ocCambiarVistaProductos=function(view,button){
@@ -5759,6 +5764,8 @@ function ocMarcarCierreCargando(form){
         row.dataset.estado=sol>0&&desp>=sol?'COMPLETO':(desp>0?'PARCIAL':'INCOMPLETO');
         const stock=row.dataset.stockActual===''?null:Math.max(parseFloat(row.dataset.stockActual)||0,0);
         row.dataset.stockInsuficiente=stock!==null && Math.max(sol-desp,0)>stock?'1':'0';
+        const cpc=Math.max(parseFloat(row.dataset.cantidadPorCaja)||1,1);
+        row.dataset.stockBloqueo=stock!==null && stock+0.000001<cpc?'1':'0';
         paintTile(tile,row);
     });
 
@@ -5893,7 +5900,7 @@ function ocMarcarCierreCargando(form){
         const detail=document.getElementById('oc-det-'+id);
         const panel=detail?.querySelector('.oc-panel');
         const row=table.querySelector('tbody tr.oc-row[data-order-detail="'+id+'"]');
-        if(!detail||!panel||!row||row.dataset.stockInsuficiente==='1') return;
+        if(!detail||!panel||!row||row.dataset.stockBloqueo==='1') return;
         if(ocModalOrigin) ocCerrarModalProducto();
         const cells=row.children;
         const productCell=cells[1];

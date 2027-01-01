@@ -2095,13 +2095,14 @@ tbody.open .lc-cerrar{display:block;}
         var des = parseFloat(desInput && desInput.value) || 0;
         var pendiente = Math.max(sol - des, 0);
 
-        // Reproduce la validación de SUPERMERCADO: el stock global debe cubrir
-        // todo lo pendiente de esta línea. Un producto sin stock también queda bloqueado.
+        // En pedidos LOCAL se permite el despacho parcial, incluso por unidades.
+        // Solo se bloquea la selección cuando el stock disponible es exactamente cero.
+        // El stock menor al pendiente se conserva como advertencia visual (rojo).
         var stockRaw = row.dataset.stockActual;
         var stock = stockRaw === '' || stockRaw == null ? null : Math.max(parseFloat(stockRaw) || 0, 0);
         var bloqueada = pendiente > 0.000001
             && stock !== null
-            && (stock <= 0 || stock + 0.000001 < pendiente);
+            && stock <= 0;
 
         var est = (sol > 0 && des >= sol) ? 'LISTO' : (des > 0 ? 'PROCESO' : 'PEND');
         var txt = { LISTO: ['✓', 'Listo'], PROCESO: ['◷', 'En preparación'], PEND: ['!', 'Pendiente'] }[est];
